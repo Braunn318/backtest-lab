@@ -81,6 +81,24 @@ docs/ZADANI_KONTEXT_V3.md část B, docs/ZADANI_LAB_SOUHRN.md §1):
   pathState, firstObstacleTicks, freePathR, slBufferTicks, slZoneCount, beyondStop / beyondTarget /
   behindEntry, koše freePathR / slBufferTicks, tolerance hladin. Nevracet.
 
+Deník 4.8.108 – ověřeno proti živým exportům 6. 12. 2026 (E:/FuturesJournalPRO-Data/ai-export,
+customDataDir deníku; Lab 0.5.203):
+- Swingový deník: `journalType: 'CFD_SWING'` v manifestu i hlavičce exportu (swing obchody deník do
+  exportu zatím nedává). Lab ho PŘESKOČÍ (N.isSwingJournal, hláška N.SWING_NOTE) – ZADANI_SWING_CFD §9.3.
+  Manifest nese u každého deníku journalType (FUTURES_INTRADAY / CFD_SWING), ltaLevels a market.
+- targetLevelN = { type, types[], price }: víc typů (4.8.100), type = types[0]. Lab skupinuje podle type,
+  neznámé klíče a úplnost podle types. targetLevel3+ existují (TP3+), Lab je nečte – plánovaný cíl = cíl 1.
+- Psychika 1–8 (klíče '1'…'8'): psychBefore / psychDuring / psychAfter, den dayNotes[date].psych
+  { before, during, after } → r.dayPsych. Diagnóza: psychBefore a psychDayBefore (rozhodnutí 6. 12.).
+- nearLevels[] navíc source ('lta' / 'snapshot', jen s cenou) a testStateAuto; derived.signalBar,
+  snapshotCoverage, entries; marketSnapshot, ltaMeta, customContext (+ customContextLabels v hlavičce),
+  setupCode2, skippedReason(+Note). Lab je jen načte – nové analýzy z dat trhu (zdroj hladin, signální
+  svíčka) NEZAČÍNAT bez zadání (rozhodnutí 6. 12.).
+- taxonomy může nést __userGroups a `enabled` u skupin – Lab je ignoruje (vypnutý číselník = volba
+  formuláře, jako FJ_tradeCards).
+- Známé v datech Phidias 1 (6. 12.): kontroly 2 / 3 hlásí obchody se dvěma nohami 23. 10.–6. 11., kde
+  exitTicks nesedí s výstupní cenou – chyba dat v deníku, Lab nic nepřepisuje.
+
 ## Struktura
 - main.js – okno, IPC, fs.watch. Jediný zápis: writeViews() → %APPDATA%\backtest-lab\views.json.
   Automatické aktualizace (od 0.5.1, stejně jako deník): electron-updater jen tady; stahuje do vlastní
@@ -266,6 +284,8 @@ docs/ZADANI_KONTEXT_V3.md část B, docs/ZADANI_LAB_SOUHRN.md §1):
 - Fixtury z reálných dat (kdyby byly potřeba) patří do „Claude files/" (gitignore), ne do repa.
 - 0.5.201 (1. 11.): popisky LTA Levels u hladin v blízkosti (taxonomy.LTA_LEVELS z deníku 4.8.99+),
   vydané jako pre-release v0.5.201-test; čeká na ověření uživatelem, pak merge do main.
+- 0.5.203 (6. 12.): dorovnání na deník 4.8.108 (swing pojistka, slovníky, cíl s víc typy, psychika dne
+  v Diagnóze, nová pole jen načtená). 270 testů. Commitnuto na test, nevydáno.
 - 0.5.202 (2. 11.): přepínač jednotky vzdáleností ticky / body (app/units.js, LabUnits.context nad
   výběrem → ctx.units; pohled unitMode). Body jen při jedné společné známé velikosti ticku výběru, jinak
   ticky s poznámkou. Logika (sltp, overview, summary, whatif.describeConfig) bere jednotku volitelně,

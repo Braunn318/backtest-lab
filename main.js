@@ -76,14 +76,17 @@ function listJournals() {
     const data = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
     index = Array.isArray(data?.journals) ? data.journals : [];
   } catch { /* bez indexu se ukážou soubory */ }
-  const names = new Map(index.filter(j => P.isValidJournalId(j?.id)).map(j => [j.id, String(j.name || j.id)]));
+  const valid = index.filter(j => P.isValidJournalId(j?.id));
+  const names = new Map(valid.map(j => [j.id, String(j.name || j.id)]));
+  // Typ deníku z manifestu (deník 4.8.101+): swingový Lab přeskočí (N.isSwingJournal).
+  const types = new Map(valid.filter(j => typeof j.journalType === 'string').map(j => [j.id, j.journalType]));
   const journals = [];
   for (const file of fs.readdirSync(dir)) {
     if (!file.endsWith('.json') || file === 'index.json') continue;
     const id = file.slice(0, -5);
     if (!P.isValidJournalId(id)) continue;
     const stat = fs.statSync(path.join(dir, file));
-    journals.push({ id, name: names.get(id) || id, inIndex: names.has(id), mtime: stat.mtimeMs, size: stat.size });
+    journals.push({ id, name: names.get(id) || id, inIndex: names.has(id), journalType: types.get(id) || null, mtime: stat.mtimeMs, size: stat.size });
   }
   journals.sort((a, b) => (b.inIndex - a.inIndex) || a.name.localeCompare(b.name));
   return { ok: true, dir, origin, journals };

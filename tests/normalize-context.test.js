@@ -358,7 +358,7 @@ test('klíče deníku mají popisek a nejsou neznámé; neznámý typ hladiny se
   assert.deepEqual(r.unknownKeys, []);
   assert.deepEqual(one(long({ trendHtf: 'SIDEWAYS', grade: 'D' })).unknownKeys, [{ field: 'trendHtf', key: 'SIDEWAYS' }, { field: 'grade', key: 'D' }]);
   assert.deepEqual(one(long({ nearLevels: [near('XYZ', 7842)] })).unknownKeys, [{ field: 'nearLevels', key: 'XYZ' }]);
-  assert.equal(L.labelOfField('trendHtf', 'UP'), 'Nahoru');
+  assert.equal(L.labelOfField('trendHtf', 'UP'), 'Long / Nahoru');
   assert.equal(L.labelOfField('entryTestNo', '3+'), '3. a další');
   assert.equal(L.labelOfField('dayTypeActual', 'BALANCE_D'), 'Balance (D)');
   assert.equal(L.labelOf('TEST_STATE', 'UNTESTED'), 'netest');

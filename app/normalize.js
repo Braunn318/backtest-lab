@@ -73,7 +73,10 @@
     'setupCode', 'fillStatus', 'trend', 'maxLevel', 'reason', 'wouldSkipReason',
     'externalAccount', 'mfeTicksSource', 'maeTicksSource',
     'trendHtf', 'grade', 'gradeSetAt', 'absLocation', 'entryTestNo',
-    'comment', 'psychBefore'
+    'comment', 'psychBefore',
+    // Deník 4.8.7 / 4.8.95 / 4.8.96: psychika v průběhu a po výstupu, důvod vědomého
+    // vynechání, sekundární setup. Lab je jen načte (Diagnóza bere psychBefore a psychiku dne).
+    'psychDuring', 'psychAfter', 'skippedReason', 'skippedReasonNote', 'setupCode2'
   ];
   const LIST_FIELDS = ['entryLevels', 'ofConfirm'];
   const NONE_KEY = 'NONE';
@@ -214,12 +217,21 @@
     return 'unknown';
   }
 
+  // Deník 4.8.100: cíl může mít víc typů (`types`, konfluence); `type` = první
+  // z nich, takže analýzy dál skupinují podle `type` (žádné dvojí počítání).
+  // Starý tvar bez `types` = seznam s jedním typem (storedTargetTypes v deníku).
+  function targetTypesOf(value) {
+    if (!value || typeof value !== 'object') return [];
+    if (Array.isArray(value.types)) return value.types.filter(k => typeof k === 'string' && k);
+    return typeof value.type === 'string' && value.type ? [value.type] : [];
+  }
+
   function targetLevelOf(value) {
     if (!value || typeof value !== 'object') return null;
-    const type = textOrNull(value.type);
+    const types = targetTypesOf(value);
     const price = numberOrNull(value.price);
-    if (type == null && price == null) return null;
-    return { type, price };
+    if (!types.length && price == null) return null;
+    return { type: types[0] || null, types, price };
   }
 
   // Plánovaný cíl: typ hladiny, který není „ruční výstup", a cena, která
@@ -301,6 +313,7 @@
   // derived.nearLevels[i] z exportu (kontrola 17). Lab převádí jen v paměti.
 
   const LEGACY_SIDES = ['TG', 'SL'];
+  const NEAR_SOURCES = ['lta', 'snapshot'];
   const LEGACY_NEAR_KEYS = ['srTarget', 'srStopLoss', 'srTargetNone', 'srStopLossNone'];
 
   // numOrNull deníku (bez desetinné čárky – ceny řádků zapisuje deník sám).
@@ -359,6 +372,10 @@
         continue;
       }
       if (testState) row.testState = testState;
+      // Data trhu (deník 4.8.102): odkud řádek přišel (LTA / snímek trhu) a jestli
+      // test / netest doplnil stroj. Ruční řádek nemá ani jedno. Analýzy to zatím nečtou.
+      if (price != null && NEAR_SOURCES.includes(raw.source)) row.source = raw.source;
+      if (testState && raw.testStateAuto === true) row.testStateAuto = true;
       bySignature.set(signature, row);
       rows.push(row);
     }
@@ -553,6 +570,15 @@
   // předchozího a P/L dne před ním (počítá se při čtení – po smazání obchodu
   // se přepočítá samo) a kontext dne, který se připojí ke každému záznamu
   // dne. Bere VŠECHNY záznamy deníku, ne výběr po filtrech pohledu.
+  // Psychika dne (deník 4.8.7): dayNotes[date].psych { before, during, after },
+  // klíče škály '1'…'8'. Cokoli jiného = nevyplněno (null).
+  const PSYCH_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8'];
+  function dayPsychOf(value) {
+    const src = value && typeof value === 'object' ? value : {};
+    const one = v => (v != null && PSYCH_KEYS.includes(String(v).trim()) ? String(v).trim() : null);
+    return { before: one(src.before), during: one(src.during), after: one(src.after) };
+  }
+
   function attachJournalContext(records, dayNotes) {
     const notes = dayNotes && typeof dayNotes === 'object' ? dayNotes : {};
     const byDay = new Map();
@@ -576,6 +602,7 @@
       const note = r.date && Object.prototype.hasOwnProperty.call(notes, r.date) ? notes[r.date] : null;
       const day = note && typeof note === 'object' && note.dayContext && typeof note.dayContext === 'object' ? note.dayContext : null;
       r.hasDayContext = !!day;
+      r.dayPsych = dayPsychOf(note ? note.psych : null);
       for (const field of CONTEXT_V2_FIELDS) {
         if (field.source === 'day') r.ctx[field.key] = ctxOf(day ? day[field.key] : null, field.none);
       }
@@ -608,7 +635,7 @@
     if (!out.ofConfirm.length) missing.push('ofConfirm');
     if (!out.trendHtf) missing.push('trendHtf');
     if (!out.grade) missing.push('grade');
-    if (!out.targetLevel1 || !out.targetLevel1.type || out.targetLevel1.price == null) missing.push('targetLevel1');
+    if (!out.targetLevel1 || !out.targetLevel1.types.length || out.targetLevel1.price == null) missing.push('targetLevel1');
     // Nenaplněný / vynechaný setup vyplněný jako celý hypotetický obchod (má
     // výstupní cenu) se posuzuje jako naplněný.
     if (!out.fillStatus || out.fillStatus === 'FILLED' || out.exitPrice != null) {
@@ -625,10 +652,11 @@
       if (key && L.FIELD_VOCABULARY[field] && !L.isKnownField(field, key)) found.push({ field, key });
     };
     for (const field of ['setupCode', 'trend', 'fillStatus', 'wouldSkipReason', 'maxLevel',
-      'trendHtf', 'grade', 'absLocation', 'entryTestNo']) check(field, out[field]);
+      'trendHtf', 'grade', 'absLocation', 'entryTestNo', 'skippedReason', 'setupCode2',
+      'psychBefore', 'psychDuring', 'psychAfter']) check(field, out[field]);
     for (const field of LIST_FIELDS) for (const key of out[field]) check(field, key);
     for (const row of out.nearLevels) check('nearLevels', row.level);
-    for (const field of ['targetLevel1', 'targetLevel2']) if (out[field]) check(field, out[field].type);
+    for (const field of ['targetLevel1', 'targetLevel2']) if (out[field]) for (const key of out[field].types) check(field, key);
     return found;
   }
 
@@ -638,7 +666,10 @@
   const SYSTEM_FIELDS = new Set([
     'id', 'journalId', 'recordType', 'createdAt', 'updatedAt',
     'sourceEventId', 'sourceEventIds', 'positionId', 'externalAccount',
-    'imageCount', 'legs', 'lastLegExitPrice', 'legacyPointsConvention'
+    'imageCount', 'legs', 'lastLegExitPrice', 'legacyPointsConvention',
+    // Deník 4.8.97–4.8.102: snímky po obchodu, data trhu, původ LTA, id výstupní exekuce.
+    'imageAfterCount', 'marketSnapshot', 'marketLevelsApplied', 'ltaMeta', 'exitExecutionId',
+    'signalBarOffset', 'customContext'
   ]);
 
   function normalizeRecord(raw) {
@@ -674,6 +705,8 @@
       level: row.level,
       price: row.price,
       testState: row.testState || null,
+      testStateAuto: row.testStateAuto === true,
+      source: row.source || null,
       legacySide: row.legacySide || null,
       ticksFromEntry: row.ticksFromEntry != null ? row.ticksFromEntry : null,
       index,
@@ -698,6 +731,7 @@
       out.ctx[field.key] = ctxOf(value, field.none);
     }
     out.hasDayContext = false;
+    out.dayPsych = dayPsychOf(null);
     // Známka: deník neumí ověřit, že vznikla před vstupem. „Změněno dodatečně"
     // (gradeEdited) a „doplněno zpětně" (gradeRetro, dopočet deníku – v backtestu
     // null = nejde ověřit) jdou v analýze stranou.
@@ -793,6 +827,14 @@
     return attachJournalContext((Array.isArray(rawTrades) ? rawTrades : []).map(normalizeRecord), dayNotes);
   }
 
+  // Swingový CFD deník (deník 4.8.101+, journalType CFD_SWING v manifestu i hlavičce
+  // exportu). Lab ho zatím neumí – přeskočí ho a nic nepočítá (ZADANI_SWING_CFD §9.3).
+  const SWING_JOURNAL_TYPE = 'CFD_SWING';
+  const SWING_NOTE = 'Swingový deník — v Labu zatím nepodporováno.';
+  function isSwingJournal(entry, json) {
+    return (!!entry && entry.journalType === SWING_JOURNAL_TYPE) || (!!json && typeof json === 'object' && json.journalType === SWING_JOURNAL_TYPE);
+  }
+
   function normalizeExport(json) {
     const data = json && typeof json === 'object' ? json : {};
     const dayNotes = data.dayNotes && typeof data.dayNotes === 'object' ? data.dayNotes : {};
@@ -832,6 +874,8 @@
     signedR,
     inPerformance,
     normalizeRecord,
-    normalizeExport
+    normalizeExport,
+    SWING_NOTE,
+    isSwingJournal
   };
 }));

@@ -93,7 +93,9 @@
     const list = visibleJournals();
     const wanted = state.views.journalId;
     if (wanted && list.some(j => j.id === wanted)) return wanted;
-    return list.length ? list[0].id : null;
+    // Výchozí volba přeskočí swingový deník (Lab ho neumí); jen swing = ukáže hlášku.
+    const first = list.find(j => !N.isSwingJournal(j)) || list[0];
+    return first ? first.id : null;
   }
 
   async function loadJournal() {
@@ -106,6 +108,10 @@
       return;
     }
     const meta = state.journals.find(j => j.id === id) || { name: id, inIndex: false };
+    if (N.isSwingJournal(meta, res.json)) {
+      state.journal = { id, name: meta.name, inIndex: meta.inIndex, swing: true, updatedAt: res.json && res.json.updatedAt, records: [] };
+      return;
+    }
     const data = N.normalizeExport(res.json);
     state.journal = { id, name: meta.name, inIndex: meta.inIndex, updatedAt: data.updatedAt, records: data.records };
   }
@@ -134,7 +140,7 @@
 
     const journals = visibleJournals();
     fillSelect($('journalSelect'),
-      journals.map(j => ({ value: j.id, label: j.inIndex ? j.name : `${j.name} (mimo index)` })),
+      journals.map(j => ({ value: j.id, label: (j.inIndex ? j.name : `${j.name} (mimo index)`) + (N.isSwingJournal(j) ? ' (swing – nepodporováno)' : '') })),
       state.journal ? state.journal.id : '');
     $('journalSelect').disabled = !journals.length;
     $('showOutsideIndex').checked = !!state.views.showOutsideIndex;
@@ -239,6 +245,10 @@
     const errorBox = state.error ? `<div class="error">${esc(state.error)}</div>` : '';
     if (!state.journal) {
       content.innerHTML = errorBox + '<div class="card empty-state">Žádný deník k zobrazení. Zkontroluj zdroj dat vlevo.</div>';
+      return;
+    }
+    if (state.journal.swing) {
+      content.innerHTML = errorBox + `<div class="card empty-state">${esc(N.SWING_NOTE)} Vyber vlevo futures deník.</div>`;
       return;
     }
     const filtered = H.filterRecords(state.journal.records, H.filtersOf(state.journal.records, state.views));

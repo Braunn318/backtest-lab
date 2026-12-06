@@ -1,3 +1,24 @@
+## 0.5.203 - 2026-12-06
+Dorovnání na deník Futures Journal PRO 4.8.108 (Lab byl ověřený proti 4.8.5).
+- Swingový deník (journalType CFD_SWING, deník 4.8.101+): Lab ho přeskočí. Ve výběru deníku má příponu
+  „(swing – nepodporováno)“, výchozí volba ho vynechá a po ručním výběru každá obrazovka (i Data) řekne
+  „Swingový deník — v Labu zatím nepodporováno.“ Nic se nenormalizuje ani nepočítá, nic se nezapisuje.
+  Typ se bere z manifestu index.json i z hlavičky exportu (N.isSwingJournal).
+- Slovníky podle deníku 4.8.108: hladina VPOC_30M_CURRENT „VPOC 30M aktuální“ (dřív 27× neznámý klíč
+  v Phidias 1 a DEV), škála psychiky 1–8 (PSYCH), popisky „High / Low dne“, trend 30m „Long / Nahoru“
+  / „Short / Dolů“. Vlastní číselníky (__userGroups) a vypnutí číselníku se v taxonomy ignorují.
+- Cíl s víc typy (deník 4.8.100, targetLevelN.types): Lab čte celý seznam; skupiny Diagnózy dál podle
+  prvního typu (= type, žádné dvojí počítání), neznámé klíče ze všech typů, úplnost „Cílová hladina 1“
+  jako v deníku (aspoň jeden typ a cena).
+- Nová pole se načtou: psychika v průběhu a po výstupu, psychika dne (dayNotes[date].psych → r.dayPsych),
+  sekundární setup, důvod vědomého vynechání (skippedReason / Note), u řádků hladin zdroj (lta / snapshot)
+  a testStateAuto. Analýzy z nich zatím nic nepočítají (rozhodnutí 6. 12.: nové analýzy z dat trhu až
+  samostatně). Snímek trhu, ltaMeta, imageAfterCount, marketLevelsApplied, exitExecutionId,
+  signalBarOffset a customContext jsou systémová pole.
+- Diagnóza: nové srovnání „Psychika dne před seancí“ (koše 1–3 / 4–5 / 6–8, nevyplněno zvlášť).
+- Ověřeno nad živými exporty 6. 12.: žádné neznámé klíče, kontrola 17 Phidias 1 0 nesouladů z 269.
+- Testy: tests/journal-4-8-108.test.js (10).
+
 ## 0.5.202 - 2026-11-02
 Přepínač jednotky vzdáleností ticky / body (stejný jako v deníku 4.8.100).
 - Tlačítko „📏 Ticky / Body“ vpravo nahoře. V režimu bodů ukazují SL a TP (verdikty, MAE vítězů,

@@ -67,7 +67,9 @@
     VWAP_DEV2: 'VWAP odchylka 2',
     HVN: 'HVN',
     LVN: 'LVN',
-    HOD_LOD: 'HOD / LOD'
+    HOD_LOD: 'High / Low dne',
+    // Deník 4.8.103: VPOC běžící 30min svíčky ve chvíli vstupu (řádek ze snímku trhu).
+    VPOC_30M_CURRENT: 'VPOC 30M aktuální'
   };
 
   const OF_CONFIRM = {
@@ -114,7 +116,7 @@
     VWAP_DEV1: 'VWAP odchylka 1',
     VWAP_DEV2: 'VWAP odchylka 2',
     HVN: 'HVN',
-    HOD_LOD: 'HOD / LOD',
+    HOD_LOD: 'High / Low dne',
     M2_EDGE: 'Hrana M2',
     IB_EDGE: 'Hrana IB',
     PDH_PDL: 'PDH / PDL',
@@ -133,7 +135,7 @@
 
   // ---- kontext v2 (deník 4.8.1+). Názvy skupin jako v deníku, ať přejmenování
   // z `taxonomy` v exportu platí i tady.
-  const TREND_HTF = { UP: 'Nahoru', DOWN: 'Dolů', RANGE: 'Range' };
+  const TREND_HTF = { UP: 'Long / Nahoru', DOWN: 'Short / Dolů', RANGE: 'Range' };
   const ABS_LOCATION = { EXTREME: 'Na extrému', MIDDLE: 'Uprostřed', NONE: 'Bez absorpce' };
   const ENTRY_TEST_NO = { '1': '1. test', '2': '2. test', '3+': '3. a další' };
   const GRADE = { A: 'A', B: 'B', C: 'C' };
@@ -161,10 +163,14 @@
   // ENTRY_LEVEL (NEAR_LEVEL.extraFrom v deníku).
   const LTA_LEVELS = {};
 
+  // Psychika 1–8 (deník 4.8.7): obchod psychBefore / psychDuring / psychAfter,
+  // den dayNotes[date].psych { before, during, after }. Pevná škála.
+  const PSYCH = { '1': '1 – nejhorší', '2': '2', '3': '3', '4': '4', '5': '5', '6': '6', '7': '7', '8': '8 – nejlepší' };
+
   const VOCABULARIES = {
     SETUP, ENTRY_LEVEL, LTA_LEVELS, OF_CONFIRM, TREND, FILL_STATUS, TARGET_LEVEL, SKIP_REASON,
     TREND_HTF, ABS_LOCATION, ENTRY_TEST_NO, GRADE, TEST_STATE,
-    OPEN_VS_VALUE, DAY_TYPE, VALUE_MIGRATION, NEWS_EVENT, SESSION
+    OPEN_VS_VALUE, DAY_TYPE, VALUE_MIGRATION, NEWS_EVENT, SESSION, PSYCH
   };
 
   // Pole záznamu → slovník, ze kterého bere klíče.
@@ -180,6 +186,12 @@
     targetLevel2: 'TARGET_LEVEL',
     maxLevel: 'TARGET_LEVEL',
     wouldSkipReason: 'SKIP_REASON',
+    // Důvod vědomého vynechání (deník 4.8.95) sdílí slovník s „naživo bych nevzal“.
+    skippedReason: 'SKIP_REASON',
+    setupCode2: 'SETUP',
+    psychBefore: 'PSYCH',
+    psychDuring: 'PSYCH',
+    psychAfter: 'PSYCH',
     trendHtf: 'TREND_HTF',
     grade: 'GRADE',
     absLocation: 'ABS_LOCATION',
@@ -213,6 +225,12 @@
     postExitFavorableTicks: 'Pokračování po výstupu',
     postExitAdverseTicks: 'Protipohyb po výstupu',
     wouldSkipReason: 'Důvod „naživo bych nevzal“',
+    skippedReason: 'Důvod vynechání',
+    setupCode2: 'Setup – sekundární',
+    psychBefore: 'Psychika – před vstupem',
+    psychDuring: 'Psychika – v průběhu',
+    psychAfter: 'Psychika – po výstupu',
+    psychDayBefore: 'Psychika dne – před seancí',
     targetLevel2: 'Cílová hladina 2',
     maxLevel: 'Hladina maxima',
     trendHtf: 'Trend 30m',

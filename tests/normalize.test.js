@@ -278,8 +278,8 @@ test('prázdné řetězce v textových polích jsou null', () => {
 });
 
 test('targetLevel: typ a cena, prázdný objekt ⇒ null', () => {
-  assert.deepEqual(N.normalizeRecord({ targetLevel1: { type: 'VAL', price: '7744.75' } }).targetLevel1, { type: 'VAL', price: 7744.75 });
-  assert.deepEqual(N.normalizeRecord({ targetLevel1: { type: 'MANUAL_EXIT', price: null } }).targetLevel1, { type: 'MANUAL_EXIT', price: null });
+  assert.deepEqual(N.normalizeRecord({ targetLevel1: { type: 'VAL', price: '7744.75' } }).targetLevel1, { type: 'VAL', types: ['VAL'], price: 7744.75 });
+  assert.deepEqual(N.normalizeRecord({ targetLevel1: { type: 'MANUAL_EXIT', price: null } }).targetLevel1, { type: 'MANUAL_EXIT', types: ['MANUAL_EXIT'], price: null });
   assert.equal(N.normalizeRecord({ targetLevel1: { type: null, price: null } }).targetLevel1, null);
   assert.equal(N.normalizeRecord({}).targetLevel2, null);
 });

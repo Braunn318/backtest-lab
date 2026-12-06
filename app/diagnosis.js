@@ -137,11 +137,15 @@
     return r.ofConfirm.some(k => ABS_RE.test(k)) ? 'ABS' : 'OTHER';
   }
 
-  function psychOf(r) {
-    const n = Number(String(r.psychBefore == null ? '' : r.psychBefore).replace(',', '.'));
-    if (r.psychBefore == null || !Number.isFinite(n)) return UNKNOWN;
+  // Koše psychiky 1–8 – stejné pro obchod i den.
+  function psychBin(value) {
+    const n = Number(String(value == null ? '' : value).replace(',', '.'));
+    if (value == null || String(value).trim() === '' || !Number.isFinite(n)) return UNKNOWN;
     return n <= 3 ? '1-3' : n <= 5 ? '4-5' : '6-8';
   }
+  const psychOf = r => psychBin(r.psychBefore);
+  // Psychika dne před seancí (deník 4.8.7, dayNotes[date].psych.before – normalize → r.dayPsych).
+  const dayPsychOf = r => psychBin(r.dayPsych ? r.dayPsych.before : null);
 
   const fixed = groups => ({ groups });
   // when: 'before' = známé před vstupem (smí do filtrů Co kdyby), 'after' = zapsané
@@ -222,6 +226,11 @@
       key: 'psychBefore', title: 'Psychika před vstupem', when: 'before',
       groups: [['1-3', 'Psychika před vstupem 1–3'], ['4-5', 'Psychika před vstupem 4–5'], ['6-8', 'Psychika před vstupem 6–8'], [UNKNOWN, 'Psychika nevyplněna', 'unknown']],
       groupOf: psychOf
+    },
+    {
+      key: 'psychDayBefore', title: 'Psychika dne před seancí', when: 'day',
+      groups: [['1-3', 'Psychika dne 1–3'], ['4-5', 'Psychika dne 4–5'], ['6-8', 'Psychika dne 6–8'], [UNKNOWN, 'Psychika dne nevyplněna', 'unknown']],
+      groupOf: dayPsychOf
     },
     {
       key: 'openVsValue', title: 'Kontext dne – open vůči value', when: 'day', dynamic: true,

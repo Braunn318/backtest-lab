@@ -16,12 +16,9 @@ function pnlTrade(pnl, over = {}) {
 }
 const groupOf = (res, comp, key) => res.comparisons.find(c => c.key === comp).groups.find(g => g.key === key);
 
-// ---------------------------------------------------------------- 2. dopad, řazení, práh
+// ---------------------------------------------------------------- 2. karta = jedno srovnání, řazení, práh
 
-test('dopad = P/L skupiny − n × průměr P/L na obchod mimo skupinu', () => {
-  assert.equal(DG.impactOf({ n: 12, pnl: -120 }, { n: 20, pnl: 100 }), -120 - 12 * 5);
-  assert.equal(DG.impactOf({ n: 3, pnl: 30 }, { n: 0, pnl: 0 }), null, 'bez zbytku není s čím srovnat');
-
+test('karta = jedno srovnání se všemi skupinami; částky jsou součty obchodů skupiny, žádný „dopad"', () => {
   dayNo = 0;
   const raws = [
     ...many(12, () => pnlTrade(-10, { setupCode: 'M2_TREND' })),
@@ -29,15 +26,20 @@ test('dopad = P/L skupiny − n × průměr P/L na obchod mimo skupinu', () => {
     ...many(5, () => pnlTrade(-50, { setupCode: 'M2_DELTA' }))
   ];
   const res = DG.computeDiagnosis(normAll(raws), {});
+  const card = res.comparisons.find(c => c.key === 'setup');
+  assert.ok(card.question && card.explain && card.help);
+  for (const g of card.groups) {
+    assert.equal(g.pnl, g.records.reduce((a, r) => a + r.pnlRaw, 0));
+    assert.equal('impact' in g, false);
+  }
   const trend = groupOf(res, 'setup', 'M2_TREND');
   assert.equal(trend.n, 12);
   assert.equal(Math.round(trend.pnl), -120);
-  const restAvg = (100 - 250) / 25;
-  assert.equal(Math.round(trend.impact * 100) / 100, Math.round((-120 - 12 * restAvg) * 100) / 100);
   assert.equal(trend.state, 'weak', '10–29 obchodů = předběžně');
+  assert.doesNotMatch(JSON.stringify(res.comparisons.map(c => [c.sentence, c.question, c.explain, c.help])), /dopad|impact/i);
 });
 
-test('řazení podle dopadu: 5 nejhorších, 3 nejlepší; skupina pod 10 obchodů není v top, jen ve všech (zešedle)', () => {
+test('Kde ztrácím: od nejhorší skupiny, max 5; Co funguje max 3; skupina pod 10 obchodů neřadí, karta je ve všech', () => {
   dayNo = 0;
   const raws = [
     ...many(12, () => pnlTrade(-10, { setupCode: 'M2_TREND' })),
@@ -46,31 +48,30 @@ test('řazení podle dopadu: 5 nejhorších, 3 nejlepší; skupina pod 10 obchod
     ...many(5, () => pnlTrade(-80, { setupCode: 'M2_DELTA' }))
   ];
   const res = DG.computeDiagnosis(normAll(raws), {});
-  assert.ok(res.top.loss.length <= 5 && res.top.gain.length <= 3);
-  const impacts = res.top.loss.map(c => c.impact);
-  assert.deepEqual(impacts, [...impacts].sort((a, b) => a - b), 'ztráty od největšího dopadu');
-  assert.ok(res.top.loss.every(c => c.impact < 0 && c.n >= 10));
-  const gains = res.top.gain.map(c => c.impact);
-  assert.deepEqual(gains, [...gains].sort((a, b) => b - a));
-  assert.ok(res.top.gain.every(c => c.impact > 0 && c.n >= 10));
-  const ids = [...res.top.loss, ...res.top.gain].map(c => c.id);
-  assert.equal(ids.includes('setup:M2_DELTA'), false, 'skupina pod 10 obchodů v top není');
+  assert.ok(res.lists.loss.length <= DG.TOP_LOSS && res.lists.gain.length <= DG.TOP_GAIN);
+  const worst = res.lists.loss.map(c => c.worst.pnl);
+  assert.deepEqual(worst, [...worst].sort((a, b) => a - b), 'od nejhorší skupiny');
+  assert.ok(res.lists.loss.every(c => c.worst.pnl < 0 && c.worst.n >= 10 && c.worst.kind !== 'unknown'));
+  assert.ok(res.lists.gain.every(c => c.best.pnl > 0 && c.best.n >= 10));
+  const setup = res.lists.loss.find(c => c.key === 'setup');
+  assert.ok(setup, 'setup je v Kde ztrácím');
+  assert.equal(setup.worst.key, 'M2_TREND', 'M2_DELTA (5 obchodů) se neřadí, i když je nejhorší');
   const delta = groupOf(res, 'setup', 'M2_DELTA');
   assert.equal(delta.n, 5);
   assert.equal(delta.state, 'na');
-  assert.ok(res.cards.some(c => c.id === 'setup:M2_DELTA'), 've všech srovnáních je');
+  const keys = [...res.lists.loss, ...res.lists.gain].map(c => c.key);
+  assert.equal(new Set(keys).size, keys.length, 'karta je jen v jednom seznamu');
 });
 
-test('stejná množina obchodů ve dvou srovnáních je v top jen jednou (1. obchod dne = první v dni)', () => {
+test('stejná množina obchodů ve dvou srovnáních je v seznamech jen jednou (1. obchod dne = první v dni)', () => {
   const raws = [];
   for (let d = 1; d <= 14; d++) {
     raws.push(stop({ date: day(d), entryTime: '15:00', pnlRaw: -30 }));
     raws.push(trade({ date: day(d), entryTime: '15:30', pnlRaw: 20 }));
   }
   const res = DG.computeDiagnosis(normAll(raws), {});
-  const top = [...res.top.loss, ...res.top.gain];
-  const firstOrder = top.filter(c => c.id === 'order:1' || c.id === 'prev:FIRST');
-  assert.equal(firstOrder.length, 1);
+  const keys = res.lists.loss.map(c => c.key);
+  assert.equal(keys.filter(k => k === 'order' || k === 'prev').length, 1);
 });
 
 // ---------------------------------------------------------------- 3. nevyplněno je vlastní skupina
@@ -91,8 +92,12 @@ test('nevyplněno je vlastní skupina a nikdy se nepočítá jako „žádná / 
   assert.equal(groupOf(res, 'absLocation', 'NONE').n, 11);
   assert.equal(groupOf(res, 'absLocation', 'UNKNOWN').n, 12);
   assert.equal(groupOf(res, 'grade', 'UNKNOWN').n, 12);
-  // Nevyplněno do top karet nejde – není to podmínka obchodu.
-  assert.ok([...res.top.loss, ...res.top.gain].every(c => c.kind !== 'unknown'));
+  // Nevyplněno se neřadí a do vět nevstupuje.
+  for (const c of [...res.lists.loss, ...res.lists.gain]) {
+    if (c.worst) assert.notEqual(c.worst.kind, 'unknown');
+    if (c.best) assert.notEqual(c.best.kind, 'unknown');
+  }
+  for (const c of res.comparisons) if (c.sides) assert.ok(c.sides.a.kind !== 'unknown');
 });
 
 // ---------------------------------------------------------------- 4. slova v poznámce

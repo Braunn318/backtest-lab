@@ -14,6 +14,7 @@ const { trade, stop, normAll, many } = require('./helpers/records.js');
 globalThis.window = globalThis;
 require('../app/labels.js');
 require('../app/diagnosis.js');
+require('../app/glossary.js');
 require('../app/ui-common.js');
 require('../app/ui-summary.js');
 require('../app/ui-health.js');
@@ -202,7 +203,8 @@ test('navigace 0.4 → 0.5: obrazovky v Pokročilých beze změny, „Co teď v�
   assert.equal(window.LabScreens.levels.title, 'Hladiny');
   assert.equal(window.LabScreens.health.title, 'Zdraví dat a co vyplnit');
   // Obrazovka Data začíná bloky „Co vyplnit" a „Kdy to bude".
-  const html = window.LabScreens.health.render(ctxOf([trade(), stop()]));
+  // Rámeček „Jak číst“ je nad nimi a o blocích mluví – do pořadí nepatří.
+  const html = window.LabScreens.health.render(ctxOf([trade(), stop()])).replace(/<details class="card howto"[\s\S]*?<\/details>/, '');
   const fill = html.indexOf('id="fill"'), eta = html.indexOf('Kdy to bude'), first = html.indexOf('class="card section');
   assert.ok(fill >= 0 && eta > fill && first > eta, 'Co vyplnit → Kdy to bude → sekce');
 });

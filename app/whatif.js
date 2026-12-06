@@ -180,7 +180,7 @@
     }
     if (mode === 'actual') {
       // Jen jiný SL: obchod, kterého se nový SL nedotkl a který neskončil na SL,
-      // dopadne přesně jako ve skutečnosti.
+      // skončí přesně jako ve skutečnosti.
       if (x.mae >= S) return stop();
       if (r.result !== 'stoploss') {
         return { kind: 'actual', pnl: r.pnlRaw, worstPnl: r.pnlRaw, r: has(r.exitTicks) ? r.exitTicks / S : null, result: r.result, ticks: r.exitTicks, S };

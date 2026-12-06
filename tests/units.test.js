@@ -17,6 +17,7 @@ require('../app/labels.js');
 require('../app/context.js');
 require('../app/summary.js');
 require('../app/diagnosis.js');
+require('../app/glossary.js');
 require('../app/ui-common.js');
 require('../app/ui-summary.js');
 require('../app/ui-sltp.js');

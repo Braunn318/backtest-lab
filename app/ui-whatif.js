@@ -27,6 +27,40 @@
     return { current: W.cleanConfig(wi.current || {}), saved: Array.isArray(wi.saved) ? wi.saved : [] };
   }
 
+  // ------------------------------------------------------------- nápovědy (SROZUMITELNOST §4)
+
+  // Co volba dělá a jak se počítá – title při najetí myší (volby i řádky výsledku).
+  const TIP = {
+    'Max obchodů za den': 'Po N obchodech se v daném dni další obchody nepočítají.',
+    'Konec po N SL za sebou': 'Den končí, když za sebou přijde N stoplossů. Target, breakeven i jiný výsledek řadu přeruší.',
+    'Konec po N SL za den': 'Den končí N-tým stoplossem dne, bez ohledu na to, co bylo mezi nimi.',
+    'Konec po targetu': 'Den končí prvním obchodem, který skončil na cíli.',
+    'Denní limit ztráty': 'Den končí obchodem, po kterém P/L dne klesne na −X $ nebo níž. Ten obchod se ještě počítá.',
+    'Denní cíl': 'Den končí obchodem, po kterém P/L dne dosáhne +X $ nebo víc. Ten obchod se ještě počítá.',
+    'Vrácení zisku z maxima': 'Den končí obchodem, po kterém je P/L dne o X $ pod svým denním maximem.',
+    'sl.mode:actual': 'SL zůstane, jak byl zapsaný v deníku.',
+    'sl.mode:wider': 'SL dál od vstupu o zadaný počet. Obchod, který šel proti méně, než je nový SL, přežije – jak skončil potom, rozhodnou MFE a pohyb po výstupu.',
+    'sl.mode:narrower': 'SL blíž ke vstupu. Obchod, jehož naměřené MAE dosáhlo nového SL, končí na SL.',
+    'sl.mode:fixed': 'Všechny obchody dostanou stejně vzdálený SL.',
+    'target.mode:actual': 'Cíl zůstane, jak byl.',
+    'target.mode:r': 'Jeden cíl ve vzdálenosti k × SL. Obchod, jehož naměřené MFE na něj dosáhlo, končí na cíli.',
+    'target.mode:planned': 'Cíl na plánované hladině (cíl 1 z deníku) – jen obchody, které ji mají s cenou.',
+    'target.mode:split': 'Dva kontrakty: první končí na k1 × R, druhý na k2 × R; po prvním cíli se SL druhého posune na vstup.',
+    'Obchodů': 'Kolik obchodů varianta vzala (bez nerozhodnutých).',
+    'Nerozhodnuto (C, D)': 'Obchody, u kterých z dat nejde říct, jak by s jiným SL nebo cílem skončily (chybí naměřené MFE / MAE nebo pohyb po výstupu). Do P/L varianty nevstupují.',
+    'Nejhorší případ': 'P/L varianty, kdyby všechny nerozhodnuté obchody skončily ztrátou −1 R.',
+    'Win %': 'Kolik obchodů skončilo na cíli z těch, které skončily na cíli nebo SL.',
+    'Průměrná výhra / ztráta R': 'Průměrný obchod na cíli a průměrný obchod na SL, v násobcích rizika R.',
+    'Expectancy R': 'Kolik R v průměru přinese jeden obchod (win % × průměrná výhra + (1 − win %) × průměrná ztráta). n = obchody se známým R.',
+    'P/L $': 'Součet P/L obchodů po poplatcích.',
+    'Poplatky $': 'Komise a poplatky obchodů, které varianta vzala.',
+    'Max drawdown $': 'Největší propad equity od předchozího maxima, po dnech.',
+    'Nejhorší den $': 'P/L nejhoršího dne.',
+    'Ziskových dnů': 'Dny s kladným P/L / všechny obchodní dny.',
+    'Rozdíl proti skutečnosti $': 'P/L varianty minus P/L deníku. Když jsou nerozhodnuté obchody, srovnává různé množiny – podívej se na řádek níž.',
+    'Rozdíl na stejných obchodech $': 'Rozdíl jen na obchodech, které jdou spočítat na obou stranách (bez nerozhodnutých). Na tomhle čísle stojí „Drží to?".'
+  };
+
   // ------------------------------------------------------------- volby
 
   function block(id, title, headline, body, views) {
@@ -43,7 +77,7 @@
   function rulesBlock(cfg, res, views) {
     const r = cfg.rules;
     const unit = res.unit.usd;
-    const row = (label, input, hint) => `<tr><td><b>${esc(label)}</b><div class="muted" style="font-size:11.5px">${esc(hint)}</div></td><td>${input}</td></tr>`;
+    const row = (label, input, hint) => `<tr title="${esc(TIP[label] || hint)}"><td><b>${esc(label)}</b><div class="muted" style="font-size:11.5px">${esc(hint)}</div></td><td>${input}</td></tr>`;
     const body = `<table class="wi-form"><tbody>
       ${row('Max obchodů za den', numberInput('rules.maxTrades', r.maxTrades, 'vypnuto'), 'konec po N obchodech')}
       ${row('Konec po N SL za sebou', numberInput('rules.consecutiveSL', r.consecutiveSL, 'vypnuto'), 'jiný výsledek řadu přeruší')}
@@ -79,7 +113,8 @@
   }
 
   function radio(path, value, current, label, extra = '') {
-    return `<label class="wi-radio"><input type="radio" name="${esc(path)}" data-wi="${esc(path)}" value="${esc(value)}"${current === value ? ' checked' : ''}> ${label}${extra}</label>`;
+    const tip = TIP[`${path}:${value}`];
+    return `<label class="wi-radio"${tip ? ` title="${esc(tip)}"` : ''}><input type="radio" name="${esc(path)}" data-wi="${esc(path)}" value="${esc(value)}"${current === value ? ' checked' : ''}> ${label}${extra}</label>`;
   }
 
   function slBlock(cfg, views) {
@@ -119,7 +154,7 @@
   function resultTable(res, saved) {
     const cols = [{ label: 'Skutečnost', s: res.actual, actual: true }, { label: 'Varianta', s: res.variant, res }]
       .concat(saved.map(x => ({ label: `Uložená ${x.i + 1}`, s: x.res.variant, res: x.res, title: describe(x.cfg) })));
-    const row = (label, f, strong) => `<tr${strong ? ' class="strong"' : ''}><td>${strong ? `<b>${esc(label)}</b>` : esc(label)}</td>${cols.map(c => `<td class="num">${f(c)}</td>`).join('')}</tr>`;
+    const row = (label, f, strong) => `<tr${strong ? ' class="strong"' : ''}${TIP[label] ? ` title="${esc(TIP[label])}"` : ''}><td>${strong ? `<b>${esc(label)}</b>` : esc(label)}</td>${cols.map(c => `<td class="num">${f(c)}</td>`).join('')}</tr>`;
     const money = (v, dec = 1) => `<span class="${signClass(v)}">${esc(usd(v, dec))}</span>`;
     const head = `<tr><th></th>${cols.map(c => `<th class="num"${c.title ? ` title="${esc(c.title)}"` : ''}>${esc(c.label)}</th>`).join('')}</tr>`;
     const body = [
@@ -128,7 +163,7 @@
       row('Win %', c => esc(pct(c.s.winRate))),
       row('Průměrná výhra / ztráta R', c => esc(`${signedR(c.s.avgWinR)} / ${signedR(c.s.avgLossR)}`)),
       row('Expectancy R', c => esc(`${signedR(c.s.expectancyR)}`) + ` <span class="muted">n ${c.s.rN}</span>`),
-      row('P/L $', c => money(c.s.pnl) + (!c.actual && c.s.undecided ? `<div class="muted" style="font-size:11px">nejhůř ${esc(usd(c.res.worst.pnl, 1))}</div>` : ''), true),
+      row('P/L $', c => money(c.s.pnl) + (!c.actual && c.s.undecided ? `<div class="muted" style="font-size:11px" title="${esc(TIP['Nejhorší případ'])}">nejhorší případ ${esc(usd(c.res.worst.pnl, 1))}</div>` : ''), true),
       row('Poplatky $', c => money(-c.s.fees)),
       row('Max drawdown $', c => money(-c.s.maxDrawdown)),
       row('Nejhorší den $', c => money(c.s.worstDay)),
@@ -182,7 +217,7 @@
       ? '<div class="obs-warning">⚠ Filtry a pravidla nastavené na stejných datech vypadají vždy líp, než budou dál. Ověř na nových obchodech.</div>'
       : '';
     const undecided = res.undecidedNote
-      ? `<div class="obs-warning">⚠ ${esc(res.undecidedNote)} Důvody: ${esc(res.undecidedReasons.map(x => `${x.label} ${x.n}`).join(' · '))}.
+      ? `<div class="obs-warning">⚠ ${esc(res.undecidedNote)} Kdyby všechny skončily ztrátou −1 R (nejhorší případ), P/L varianty by bylo ${esc(usd(res.worst.pnl, 1))}. Důvody: ${esc(res.undecidedReasons.map(x => `${x.label} ${x.n}`).join(' · '))}.
           ${window.LabDiagnosisUI.tradesDetails(res.undecidedRecords, 'Nerozhodnuté obchody')}</div>`
       : '';
     const legacy = res.legacy && res.changed ? `<p class="muted" style="font-size:12px">${res.legacy} legacy obchodů je při jiném SL / cíli nerozhodnuto – jejich ticky mají nejistou konvenci (do $ vstupují jen tak, jak proběhly).</p>` : '';
@@ -211,7 +246,7 @@
       ${weeklyChart(series.slice(0, 2).map(x => ({ label: x.label, cls: x.cls, weeks: x.s.weekly })))}
     </div>`;
 
-    return presets
+    return window.LabUI.howTo('whatif', ctx.views) + presets
       + `<div class="wi-blocks">${rulesBlock(cfg, res, ctx.views)}${filtersBlock(cfg, ctx, ctx.views)}${slBlock(cfg, ctx.views)}${targetBlock(cfg, ctx.views)}</div>`
       + result;
   }

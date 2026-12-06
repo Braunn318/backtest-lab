@@ -108,7 +108,9 @@ customDataDir deníku; Lab 0.5.203):
   app/updates.js + ui-updates.js – nabídka (dialog) a skupina „Aktualizace“ v postranním panelu.
 - app/views.js – co smí do views.json a jak se čistí (sanitizeViews, sdílí main.js i okno),
   rozbalené sekce openSections { obrazovka: [id] }, navDetailsClosed (sbalené Podrobnosti), levelBin
-  (1 / 2 / 4), co se maže při změně deníku (JOURNAL_SCOPED)
+  (1 / 2 / 4), co se maže při změně deníku (JOURNAL_SCOPED), howToClosed (sbalené „Jak číst“, 0.5.204)
+- app/glossary.js – Slovníček (GLOSSARY { term, aliases, text, formula }, find) a texty „Jak číst tuto
+  obrazovku“ (HOW_TO diagnosis / whatif / health). Pojmy z dlaždic a hlaviček tabulek v něm musí být (test).
 - lib/paths.js – cesta ke zdroji (přepis → customDataDir deníku → výchozí), assertLabWritable
 - app/labels.js – vlastní mapa klíč → popisek z VÝCHOZÍCH slovníků deníku + overlay `taxonomy`
   z exportu (custom, labels; applyJournalTaxonomy volá normalizeExport) (R2.7)
@@ -143,7 +145,8 @@ customDataDir deníku; Lab 0.5.203):
 - app/summary.js – karty SL, TP, Hladiny, Denní risk, kontext, data (nahoře obrazovek v Pokročilých);
   NAV a START_SCREEN. Obrazovka Souhrn od 0.5 není. Nic nepočítá, jen skládá z analyses.
 - app/diagnosis.js – Diagnóza (ZADANI_LAB_PRESTAVBA §2): JEDINÝ katalog srovnání COMPARISONS
-  (when: before / after / day), dopad, top karty, hlavička, P/L po týdnech, „Vstup, SL nebo cíl?"
+  (when: before / after / day; question / explain / help), karta = srovnání se všemi skupinami, věta,
+  odlehlé obchody, seznamy lists.loss / gain, hlavička, P/L po týdnech, „Vstup, SL nebo cíl?"
   (čísla z LabSlTp), slova v poznámce (DEFAULT_WORDS, views.diagWords). Množina = sequenceBase.
 - app/whatif.js – Co kdyby (§3): předvolby, varianta A–D, tradeOutcome (§3.4, konzervativně),
   pravidla dne přes LabDaySim, souhrn, „stejné obchody", drží to? (VA.leaveOneDayOut / timeSplit),
@@ -202,7 +205,7 @@ customDataDir deníku; Lab 0.5.203):
   beze změny, sbalené ve výchozím stavu, views.navAdvancedOpen). Souhrn zanikl.
 - Výběr nahoře: deník · období · instrument (výchozí nejčastější, „Všechny" = H.ALL_INSTRUMENTS) · setup.
 - Diagnóza a Co kdyby počítají nad sequenceBase (legacy do $ ano, do R a ticků ne), pořadí v dni nad
-  výběrem. Dopad = P/L skupiny − n × průměr mimo skupinu. Nevyplněno = vlastní skupina, do top ne.
+  výběrem. Nevyplněno = vlastní skupina, do řazení ani vět ne. „Dopad“ zrušen v 0.5.204 (viz Srozumitelnost).
   Věta smí říct fakt simulace („Kdyby…, P/L by bylo X místo Y"), ne doporučení.
 - Co kdyby: nerozhodnuté mimo P/L + nejhorší případ; „rozdíl na stejných obchodech" (bez nerozhodnutých
   na obou stranách) – na něm stojí „Drží to?". Bez toho by vypadnutí nepřepočitatelných obchodů
@@ -291,6 +294,21 @@ customDataDir deníku; Lab 0.5.203):
   výběrem → ctx.units; pohled unitMode). Body jen při jedné společné známé velikosti ticku výběru, jinak
   ticky s poznámkou. Logika (sltp, overview, summary, whatif.describeConfig) bere jednotku volitelně,
   bez ní ticky. Zdraví dat zůstává v ticích. Vydané 2. 11. jako pre-release v0.5.202-test; čeká na ověření.
+- 0.5.204 (6. 12.): srozumitelnost Diagnózy (viz sekce Srozumitelnost), Slovníček, „Jak číst“, legenda,
+  nápovědy v Co kdyby. 279 testů (2 přeskočené bez LAB_FIXTURE). Commitnuto na test, nevydané.
+
+## Srozumitelnost (docs/ZADANI_LAB_SROZUMITELNOST.md, 0.5.204, 6. 12.)
+- „Dopad“ zrušen (nedával smysl: zisková skupina mezi ztrátami, číslo větší než celý výsledek). NEVRACET.
+  Každá částka v $ na kartě = součet P/L obchodů v jejím rozbalení – jediné pravidlo pro $.
+- Karta = jedno srovnání (cardOf): tabulka skupin, věta (sentenceOf) jen při n ≥ 10 na OBOU stranách,
+  stav z menší strany; strany = největší vyplněná skupina × ostatní dohromady (u dvou skupin ta druhá).
+  Odlehlé (outliersOf): 2 největší |P/L| > ½ P/L strany, n ≥ 3, stejné znaménko.
+- Kde ztrácím = nejhorší skupina (n ≥ 10, ne nevyplněno) v mínusu; Co funguje = nejlepší v plusu a
+  průměr − průměr zbytku ≥ ½ jejího průměru. Karta jen v seznamu s větší |částkou|, dedup podle množiny
+  obchodů (TOP_LOSS 5, TOP_GAIN 3).
+- Nesoulad v zadání §5 test 1: +164,3 a +142,3 ze součtu 1 238 $ / 8 obchodů nejsou nad polovinou –
+  fixtura testu nese velké obchody (+650, +420), pravidlo zůstává podle textu zadání.
+- Měna: export ji nenese → LabDiagnosis.CURRENCY = '$' (jedno místo, až ji deník začne posílat).
 
 ## Konvence
 - Číslování verzí (pokyn uživatele 22. 10. 2026): po 0.5.1 jde 0.5.201, 0.5.202, 0.5.203 … (čte se

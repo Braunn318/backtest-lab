@@ -13,6 +13,7 @@ const { trade, stop, norm, many } = require('./helpers/records.js');
 globalThis.window = globalThis;
 require('../app/labels.js');
 require('../app/summary.js');
+require('../app/glossary.js');
 require('../app/ui-common.js');
 require('../app/ui-summary.js');
 require('../app/ui-health.js');

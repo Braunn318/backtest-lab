@@ -226,7 +226,7 @@
     const ov = window.LabOverview.computeOverview(ctx);
     // Nahoře tatáž karta jako v Souhrnu (úplnost, nejužší hrdlo), pak co vyplnit a kdy to bude.
     const top = window.LabSummaryUI.dataCard(window.LabSummary.dataOf(h, ov)) + fillBlock(ov.fill) + etaBlock(ov.eta);
-    return top + sections('health', [heroCheck11(c11), unknownKeysCard(h), sectionA(h), skipLiveCard(h), sectionB(h), contextCoverageCard(h), sectionC(h), sectionD(h)], ctx.views)
+    return window.LabUI.howTo('health', ctx.views) + top + sections('health', [heroCheck11(c11), unknownKeysCard(h), sectionA(h), skipLiveCard(h), sectionB(h), contextCoverageCard(h), sectionC(h), sectionD(h)], ctx.views)
       + diagnosisSettings(ctx.views);
   }
 

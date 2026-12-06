@@ -1,3 +1,5 @@
+> ⚠️ **2. 11. 2026: §2.2 („dopad") a §5.2 opraveny v `ZADANI_LAB_SROZUMITELNOST.md`, které má přednost.**
+
 # Backtest Lab 0.5 — přestavba: Diagnóza + Co kdyby
 
 > Zadání pro Claude Code · 21. 10. 2026 · repozitář `F:\Trading\Denik\BackTestLab DEV`, branch `test`.

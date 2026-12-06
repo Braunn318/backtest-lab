@@ -148,5 +148,21 @@
     return `<svg class="chart wide" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Equity v $">${out}</svg>${axis}${legend}`;
   }
 
-  window.LabUI = { esc, pct, num, signedNum, czDate, shortDate, usd, signClass, STATUS_LABEL, SAMPLE_WARN, SAMPLE_GREY, recordCells, itemsTable, metric, sampleNote, levelLabel, stateIcon, section, sections, weeklyChart, equityChart };
+  // Rámeček „Jak číst tuto obrazovku“ (ZADANI_LAB_SROZUMITELNOST §4): 3–5 vět,
+  // při prvním spuštění rozbalený, pak si Lab pamatuje (views.howToClosed).
+  function howTo(screen, views) {
+    const lines = (window.LabGlossary && window.LabGlossary.HOW_TO[screen]) || [];
+    if (!lines.length) return '';
+    const open = window.LabViews.isHowToOpen(views, screen) ? ' open' : '';
+    return `<details class="card howto" data-howto="${esc(screen)}"${open}><summary>Jak číst tuto obrazovku</summary>
+      <ul>${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>
+      <p class="muted">Pojmy vysvětluje 📖 Slovníček dole v levém panelu.</p></details>`;
+  }
+
+  // Legenda značek stavu – jeden řádek dole na obrazovce, kde se značky objeví.
+  function stateLegend() {
+    return `<p class="legend">${['ok', 'weak', 'na'].map(s => `${stateIcon(s)} ${esc(STATE_TITLE[s])}`).join(' · ')}</p>`;
+  }
+
+  window.LabUI = { howTo, stateLegend, STATE_TITLE, esc, pct, num, signedNum, czDate, shortDate, usd, signClass, STATUS_LABEL, SAMPLE_WARN, SAMPLE_GREY, recordCells, itemsTable, metric, sampleNote, levelLabel, stateIcon, section, sections, weeklyChart, equityChart };
 })();

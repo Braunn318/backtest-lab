@@ -1,3 +1,31 @@
+## 0.5.204 - 2026-12-06
+Srozumitelnost Diagnózy – oprava „dopadu“ (docs/ZADANI_LAB_SROZUMITELNOST.md).
+- „Dopad“ je pryč (výpočet, pole i text). Každá částka v $ na kartě je součet P/L obchodů, které jde
+  pod kartou rozbalit.
+- Karta = jedna otázka z katalogu („Jaký typ cíle se ti vyplácí?“) s malou tabulkou všech skupin:
+  Obchodů, Targetů, P/L celkem, Průměr na obchod a lišta od nuly (zisk doprava zeleně, ztráta doleva
+  červeně). Řádek „nevyplněno“ je vždy vidět, do vět nevstupuje. Klik na řádek zúží rozbalené obchody
+  na tu skupinu. [?] u karty vysvětlí, jak ji číst.
+- Věta pod tabulkou porovná největší skupinu s ostatními dohromady (u dvou skupin s tou druhou) – jen
+  když mají obě strany aspoň 10 obchodů, jinak „Na srovnání je zatím málo obchodů (X má n = 8).“ Stav
+  ✓ / ~ / – podle menší strany. Varování ⚠, když 2 největší obchody tvoří víc než polovinu P/L strany.
+- Kde ztrácím: karty se skupinou (n ≥ 10) v mínusu, od nejhorší, nahoře „nejhorší skupina: … −300 $“.
+  Co funguje: nejlepší skupina (n ≥ 10) v plusu, aspoň o polovinu lepší na obchod než zbytek. Karta je
+  jen v jednom seznamu; bez skupiny s n ≥ 10 jen ve „Všech srovnáních“ zešedlá. Zisková skupina nikdy
+  není hlavním číslem pod „Kde ztrácím“. „Vrácený zisk“ je karta „Kolik vracíš z denního zisku?“ –
+  obchody po denním maximu.
+- Katalog srovnání nese question / explain / help (17 otázek + psychika dne).
+- 📖 Slovníček v levém panelu (pod přepínačem motivu): pojmy jednou dvěma větami, vzorec šedě pod tím.
+  Hlavičky tabulek mají vysvětlení i při najetí myší.
+- „Jak číst tuto obrazovku“ nahoře na Diagnóze, v Co kdyby a v Datech – napoprvé rozbalené, sbalení si
+  Lab pamatuje (views.json howToClosed, přežije změnu deníku).
+- Dlaždice hlavičky Diagnózy mají pod číslem řádek, co znamenají. Legenda ✓ / ~ / – nahoře na každé
+  obrazovce, kde se značky objeví. Co kdyby: nápověda u každé volby a řádku výsledku, plné věty
+  u „nerozhodnuto“ a „nejhorší případ“.
+- Částky na kartách se znaménkem a mezerou po tisících (+1 238 $, −300 $). Měna: export ji nenese,
+  Lab píše $ (jedna konstanta LabDiagnosis.CURRENCY).
+- Testy: tests/srozumitelnost.test.js (§5 testy 1–6 a 8), přepsané testy Diagnózy. 277 testů.
+
 ## 0.5.203 - 2026-12-06
 Dorovnání na deník Futures Journal PRO 4.8.108 (Lab byl ověřený proti 4.8.5).
 - Swingový deník (journalType CFD_SWING, deník 4.8.101+): Lab ho přeskočí. Ve výběru deníku má příponu

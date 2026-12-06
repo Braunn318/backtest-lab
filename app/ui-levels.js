@@ -5,7 +5,7 @@
 //
 // Deník hladiny jen měří. Tady je rozložení podle vzdálenosti od vstupu po
 // 1 ticku (sloučení po 2 / 4 t je volba zobrazení): kolik hladin cena dotkla,
-// jak daleko za ně zajela a jak obchod dopadl. Žádné koše, role ani tolerance.
+// jak daleko za ně zajela a jak obchod skončil. Žádné koše, role ani tolerance.
 
 (function () {
   const ST = window.LabStrength;

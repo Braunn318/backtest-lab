@@ -23,12 +23,14 @@
   // ukládá se jen rozbalení, false se v pohledech neukládá).
   // updateTestChannel = povolit testovací (pre-release) verze při ruční kontrole aktualizací.
   const BOOL_VIEWS = new Set(['includeSkipLive', 'includeNoFill', 'includeSkipped', 'showOutsideIndex', 'navAdvancedOpen', 'updateTestChannel']);
-  const OBJECT_VIEWS = ['openSections', 'whatif', 'diagWords'];
+  // howToClosed = obrazovky se sbaleným rámečkem „Jak číst tuto obrazovku“ (výchozí rozbalený).
+  const OBJECT_VIEWS = ['openSections', 'whatif', 'diagWords', 'howToClosed'];
   const VIEW_KEYS = ['journalId', 'dateFrom', 'dateTo', 'instrument', 'setupCode', 'includeSkipLive', 'includeNoFill', 'includeSkipped', 'showOutsideIndex', 'navAdvancedOpen', 'updateTestChannel', 'sourceDir', 'theme', 'screen', 'unitMode', ...Object.keys(VIEW_NUMBERS), ...OBJECT_VIEWS];
 
   // Rozbalené sekce, zvlášť pro každou obrazovku: { sltp: ['mae', 'grid'], … }.
   // Výchozí stav je sbaleno – ukládá se jen to, co uživatel rozbalil.
   const SECTION_SCREENS = ['health', 'sltp', 'levels', 'context', 'risk', 'diagnosis', 'whatif'];
+  const HOWTO_SCREENS = ['diagnosis', 'whatif', 'health'];
   const SECTION_ID = /^[a-z0-9-]{1,40}$/;
   const MAX_OPEN = 40;
 
@@ -144,6 +146,9 @@
       } else if (key === 'whatif') {
         const w = sanitizeWhatIf(v);
         if (w) out[key] = w;
+      } else if (key === 'howToClosed') {
+        const list = Array.isArray(v) ? [...new Set(v.filter(s => HOWTO_SCREENS.includes(s)))] : [];
+        if (list.length) out[key] = list;
       } else if (key === 'diagWords') {
         const w = sanitizeWords(v);
         if (w) out[key] = w;
@@ -175,6 +180,18 @@
     return all;
   }
 
+  // Rámeček „Jak číst“: rozbalený, dokud ho uživatel nesbalí.
+  function isHowToOpen(views, screen) {
+    const list = views && views.howToClosed;
+    return !(Array.isArray(list) && list.includes(screen));
+  }
+
+  function withHowTo(views, screen, open) {
+    const list = ((views && views.howToClosed) || []).filter(s => s !== screen);
+    if (!open) list.push(screen);
+    return list;
+  }
+
   function forJournalChange(views) {
     const out = { ...views };
     for (const key of JOURNAL_SCOPED) delete out[key];
@@ -182,7 +199,7 @@
   }
 
   return {
-    VIEW_NUMBERS, BOOL_VIEWS, VIEW_KEYS, SECTION_SCREENS, JOURNAL_SCOPED,
+    VIEW_NUMBERS, BOOL_VIEWS, VIEW_KEYS, SECTION_SCREENS, HOWTO_SCREENS, JOURNAL_SCOPED, isHowToOpen, withHowTo,
     WHATIF_RULES, WHATIF_FILTER_FIELDS, SL_MODES, TARGET_MODES, WORD_LISTS,
     cleanWhatIfConfig, sanitizeWhatIf, sanitizeWords,
     sanitizeOpenSections, sanitizeViews, isOpen, withSection, forJournalChange

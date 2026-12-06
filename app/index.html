@@ -279,21 +279,48 @@ details.split>summary{cursor:pointer;font-size:13.5px}
 .dg-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:6px}
 .dg-tiles .sum-tile-value{font-size:21px;white-space:normal;line-height:1.2}
 .dg-h2{font-size:18px;margin:22px 0 4px}
-.dg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px}
+.dg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(520px,1fr));gap:12px}
 .dg-card{padding:13px 15px;margin-bottom:0}
 .dg-card.is-na{opacity:.6;border-style:dashed;box-shadow:none}
 .dg-head{display:flex;align-items:center;gap:8px}
-.dg-kicker{color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.4px;flex:1;min-width:0}
-.dg-impact{font-weight:800;font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dg-question{font-size:15.5px;font-weight:700;flex:1;min-width:0}
+.dg-headline{font-weight:800;font-size:14px;margin:4px 0 0;font-variant-numeric:tabular-nums}
+.dg-headline.pos{color:var(--green)}.dg-headline.neg{color:var(--red)}
+.dg-explain{color:var(--muted);font-size:12.5px;margin:4px 0 8px;line-height:1.45}
+.dg-help{position:relative}
+.dg-help>summary{list-style:none;cursor:pointer;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:800;color:var(--muted)}
+.dg-help>summary::-webkit-details-marker{display:none}
+.dg-help-body{position:absolute;right:0;top:28px;z-index:5;width:340px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.5;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.dg-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.dg-table th{font-size:11px;color:var(--muted);font-weight:600;text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);cursor:help}
+.dg-table td{padding:5px 6px;border-bottom:1px solid var(--line)}
+.dg-table th.num,.dg-table td.num{text-align:right;white-space:nowrap}
+.dg-row[data-dg-row]{cursor:pointer}
+.dg-row[data-dg-row]:hover{background:var(--panel2)}
+.dg-row.selected{background:var(--panel2);outline:1px solid var(--blue)}
+.dg-row.is-unknown td{color:var(--muted);font-style:italic}
+.dg-row.is-small td:nth-child(2){color:var(--yellow)}
+.dg-barcell,.dg-barhead{width:120px}
+.dg-zbar{display:grid;grid-template-columns:1fr 1fr;height:10px;border-left:0}
+.dg-zbar span{display:flex;height:100%}
+.dg-zbar span:first-child{justify-content:flex-end;border-right:1px solid var(--muted)}
+.dg-zbar i{display:block;height:100%}
+.dg-zbar i.pos{background:var(--green);border-radius:0 4px 4px 0}.dg-zbar i.neg{background:var(--red);border-radius:4px 0 0 4px}
 .dg-text{font-size:14.5px;line-height:1.45;margin:8px 0 2px}
-.dg-rest{font-size:12.5px;margin:0 0 8px}
-.dg-bars{display:grid;gap:4px;margin:4px 0 8px}
-.dg-bar{display:grid;grid-template-columns:95px 1fr 120px;gap:8px;align-items:center;font-size:11.5px;color:var(--muted)}
-.dg-bar b{text-align:right;font-variant-numeric:tabular-nums}
-.dg-track{height:9px;background:var(--panel2);border-radius:5px;overflow:hidden}
-.dg-track i{display:block;height:100%;border-radius:5px}
-.dg-track i.pos{background:var(--green)}.dg-track i.neg{background:var(--red)}
-.dg-foot{margin:2px 0 4px}
+.dg-warn{color:var(--yellow);font-size:12.5px;margin:4px 0}
+.dg-card.is-grey{opacity:.6}
+.dg-tile-n{font-size:11px;opacity:.8}
+.howto{padding:10px 16px}
+.howto>summary{cursor:pointer;font-weight:700}
+.howto ul{margin:8px 0 4px 18px;padding:0;line-height:1.55;font-size:13.5px}
+.legend{color:var(--muted);font-size:12px;margin:14px 0 4px}
+.glossary-dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:20px 22px;max-width:680px;width:92vw}
+.glossary-dialog::backdrop{background:rgba(0,0,0,.55)}
+.glossary-dialog h2{font-size:17px;margin:0 0 10px}
+.glossary-list{max-height:65vh;overflow:auto;margin:0}
+.glossary-list dt{font-weight:700;margin-top:10px}
+.glossary-list dd{margin:2px 0 0;font-size:13.5px;line-height:1.5}
+.glossary-list .formula{color:var(--muted);font-size:12.5px;font-family:ui-monospace,Consolas,monospace}
 details.trades{margin-top:6px}
 details.trades>summary{cursor:pointer;color:var(--blue);font-size:12.5px;user-select:none}
 .trade-list td{font-size:12px;padding:5px 7px}
@@ -384,6 +411,7 @@ details.trades>summary{cursor:pointer;color:var(--blue);font-size:12.5px;user-se
 
     <div class="side-group">
       <button class="btn" id="themeToggle" type="button">Světlý / tmavý motiv</button>
+      <button class="btn" id="glossaryOpen" type="button" style="margin-top:8px">📖 Slovníček</button>
     </div>
 
     <!-- Automatické aktualizace (stejně jako Futures Journal PRO). -->
@@ -434,6 +462,14 @@ details.trades>summary{cursor:pointer;color:var(--blue);font-size:12.5px;user-se
     <button class="btn primary" id="updateDialogOk" type="button">Aktualizovat teď</button>
   </div>
 </dialog>
+<dialog id="glossaryDialog" class="glossary-dialog">
+  <h2>Slovníček</h2>
+  <dl id="glossaryList" class="glossary-list"></dl>
+  <div class="btn-row" style="justify-content:flex-end;margin-top:14px">
+    <button class="btn" id="glossaryClose" type="button">Zavřít</button>
+  </div>
+</dialog>
+<script src="glossary.js"></script>
 <script src="labels.js"></script>
 <script src="views.js"></script>
 <script src="units.js"></script>

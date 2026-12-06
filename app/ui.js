@@ -268,7 +268,9 @@
       body = `<div class="error">Obrazovku nejde vykreslit: ${esc(err && err.message)}</div>`;
     }
     const unitNote = units.fallback ? `<div class="hint unit-note">${esc(window.LabUnits.FALLBACK_NOTE)}</div>` : '';
-    content.innerHTML = errorBox + headerStrip(filtered, health.sample, scope) + unitNote + body;
+    // Legenda ✓ / ~ / – nahoře na každé obrazovce, kde se značky objeví (SROZUMITELNOST §4).
+    const legend = body.includes('class="st st-') ? window.LabUI.stateLegend() : '';
+    content.innerHTML = errorBox + headerStrip(filtered, health.sample, scope) + unitNote + legend + body;
     // Nabídka aktualizace až po prvním vykreslení obrazovky.
     if (window.LabUpdatesUI) window.LabUpdatesUI.ready();
   }
@@ -300,6 +302,20 @@
       if (V.isOpen(state.views, screen, section) === d.open) return;
       setView('openSections', V.withSection(state.views, screen, section, d.open));
     }, true);
+    // Rámeček „Jak číst tuto obrazovku“ – sbalení se pamatuje (views.howToClosed).
+    $('content').addEventListener('toggle', e => {
+      const d = e.target;
+      if (!d.matches || !d.matches('details.howto[data-howto]')) return;
+      const screen = d.dataset.howto;
+      if (V.isHowToOpen(state.views, screen) === d.open) return;
+      setView('howToClosed', V.withHowTo(state.views, screen, d.open));
+    }, true);
+    // Slovníček (LabGlossary) – dialog z postranního panelu.
+    $('glossaryOpen').addEventListener('click', () => {
+      $('glossaryList').innerHTML = window.LabGlossary.GLOSSARY.map(g => `<dt>${esc(g.term)}</dt><dd>${esc(g.text)}${g.formula ? `<div class="formula">${esc(g.formula)}</div>` : ''}</dd>`).join('');
+      $('glossaryDialog').showModal();
+    });
+    $('glossaryClose').addEventListener('click', () => $('glossaryDialog').close());
     $('journalSelect').addEventListener('change', async e => {
       // Jednotka R a velikost pozice patří k deníku – u jiného by byly nesmysl.
       // Rozbalené sekce zůstávají.

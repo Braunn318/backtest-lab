@@ -12,6 +12,7 @@ const { trade, stop, normAll, many } = require('./helpers/records.js');
 globalThis.window = globalThis;
 require('../app/labels.js');
 require('../app/diagnosis.js');
+require('../app/glossary.js');
 require('../app/ui-common.js');
 require('../app/ui-summary.js');
 require('../app/ui-health.js');
@@ -85,10 +86,14 @@ test('9: žádný text Diagnózy ani Co kdyby neobsahuje doporučení; vše se v
   }
 });
 
-test('Diagnóza: karta nese n, dopad a rozbalitelné obchody; Data nesou nastavení slov', () => {
+test('Diagnóza: karta = otázka + tabulka skupin (Obchodů) + rozbalitelné obchody, bez „dopadu“; Data nesou nastavení slov', () => {
   const html = window.LabScreens.diagnosis.render(ctxOf(big()));
-  assert.match(html, /dopad/);
-  assert.match(html, /n = \d+/);
+  assert.doesNotMatch(html, /dopad|impact/i);
+  assert.match(html, /class="dg-question"/);
+  assert.match(html, /<table class="dg-table">/);
+  assert.match(html, />Obchodů</);
+  assert.match(html, /Jak číst tuto obrazovku/);
+  assert.match(html, /data-dg-row=/);
   assert.match(html, /<details[^>]*class="[^"]*trades/);
   assert.match(html, /Vstup, SL nebo cíl\?/);
   assert.match(html, /Zobrazit všechna srovnání/);

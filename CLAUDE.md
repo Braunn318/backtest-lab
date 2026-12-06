@@ -285,7 +285,8 @@ customDataDir deníku; Lab 0.5.203):
 - 0.5.201 (1. 11.): popisky LTA Levels u hladin v blízkosti (taxonomy.LTA_LEVELS z deníku 4.8.99+),
   vydané jako pre-release v0.5.201-test; čeká na ověření uživatelem, pak merge do main.
 - 0.5.203 (6. 12.): dorovnání na deník 4.8.108 (swing pojistka, slovníky, cíl s víc typy, psychika dne
-  v Diagnóze, nová pole jen načtená). 270 testů. Commitnuto na test, nevydáno.
+  v Diagnóze, nová pole jen načtená). 270 testů. Vydané 6. 12. jako pre-release v0.5.203-test; čeká na
+  ověření uživatelem, pak merge do main. Potřebuje deník 4.8.101+ (journalType), jinak beze změny.
 - 0.5.202 (2. 11.): přepínač jednotky vzdáleností ticky / body (app/units.js, LabUnits.context nad
   výběrem → ctx.units; pohled unitMode). Body jen při jedné společné známé velikosti ticku výběru, jinak
   ticky s poznámkou. Logika (sltp, overview, summary, whatif.describeConfig) bere jednotku volitelně,

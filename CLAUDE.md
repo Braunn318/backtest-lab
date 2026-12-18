@@ -100,7 +100,8 @@ customDataDir deníku; Lab 0.5.203):
   exitTicks nesedí s výstupní cenou – chyba dat v deníku, Lab nic nepřepisuje.
 
 ## Struktura
-- main.js – okno, IPC, fs.watch. Jediný zápis: writeViews() → %APPDATA%\backtest-lab\views.json.
+- main.js – okno, IPC, fs.watch. Zápisy jen dva: writeViews() → %APPDATA%\backtest-lab\views.json
+  a writeExportCsv() → CSV, které uživatel uloží přes dialog (nikdy do složek deníku).
   Automatické aktualizace (od 0.5.1, stejně jako deník): electron-updater jen tady; stahuje do vlastní
   cache %LOCALAPPDATA%\backtest-lab-updater a spouští instalátor Labu – do dat deníku nic. Jen
   nainstalovaná aplikace (app.isPackaged), autoDownload / autoInstallOnAppQuit vypnuté.
@@ -111,7 +112,9 @@ customDataDir deníku; Lab 0.5.203):
   (1 / 2 / 4), co se maže při změně deníku (JOURNAL_SCOPED), howToClosed (sbalené „Jak číst“, 0.5.204)
 - app/glossary.js – Slovníček (GLOSSARY { term, aliases, text, formula }, find) a texty „Jak číst tuto
   obrazovku“ (HOW_TO diagnosis / whatif / health). Pojmy z dlaždic a hlaviček tabulek v něm musí být (test).
-- lib/paths.js – cesta ke zdroji (přepis → customDataDir deníku → výchozí), assertLabWritable
+- lib/paths.js – cesta ke zdroji (přepis → aiExportDir → customDataDir deníku → výchozí), assertLabWritable,
+  assertExportTarget
+- lib/market.js, lib/retest-worker.js, app/retest-*.js, app/ui-retest.js – M2 retest (viz sekce níže)
 - app/labels.js – vlastní mapa klíč → popisek z VÝCHOZÍCH slovníků deníku + overlay `taxonomy`
   z exportu (custom, labels; applyJournalTaxonomy volá normalizeExport) (R2.7)
 - app/normalize.js – JEDINÉ předzpracování záznamu; analýzy čtou jen jeho výstup.
@@ -309,6 +312,23 @@ customDataDir deníku; Lab 0.5.203):
 - Nesoulad v zadání §5 test 1: +164,3 a +142,3 ze součtu 1 238 $ / 8 obchodů nejsou nad polovinou –
   fixtura testu nese velké obchody (+650, +420), pravidlo zůstává podle textu zadání.
 - Měna: export ji nenese → LabDiagnosis.CURRENCY = '$' (jedno místo, až ji deník začne posílat).
+
+## M2 retest – průchod historií (docs/ZADANI_LAB_M2_RETEST.md, 0.5.205, log docs/zadani-log/)
+- Data: ai-export/market/<KOŘEN>/<den>.json VERZE 2 (deník 4.8.111, Historie trhu, konektor v12): bars[] s delta a vpoc
+  (null = nezměřeno), bars30m[] s profilem. Verze 1 se vyřadí s důvodem. Obchody z deníku sem nevstupují.
+- app/retest-params.js = jediné místo parametrů (FIELDS, clean, detectorKey, sanitizeView); detect.js = M2, zóny, testy;
+  sim.js = vstupy, SL, cíle; eval.js = kontext, výběr, náhoda, detail, CSV. Vše čisté, běží v lib/retest-worker.js
+  (worker_threads, jen čtení), výsledek jen v paměti main.js podle parametrů + podpisu dat.
+- Ceny v celých ticích; short = zrcadlo dne (D.mirror) a TÝŽ kód. Nikdy nepsat zvláštní větev pro short.
+- Nic z budoucnosti: stateAt(d, i) bere jen svíčky ≤ i a skončené půlhodiny. Dimenze s test:true (zavření testu) nesmí
+  podmínit vstup P. Včerejší VA jen u stejného kontraktu.
+- Sporné pořadí ve svíčce vždy proti obchodu (SL před cílem, BE hned po TG1, cíl ve vstupní svíčce limitu jen zavřením).
+- Výběr vidí jen prvních 60 % dnů; ověření se nikdy nesmí dostat do výběru ani pořadí (test 7). Náhoda = celé dny
+  zamíchané, průměr srovnaný na 0, 95. percentil nejlepší síly. Zde Lab vítěze řadit SMÍ (rozhodnutí 10. 11.),
+  jinde platí dál „Lab nic nedoporučuje“.
+- Obrazovka má standalone: true (bez deníku), sidebar() → #retestParams, mount / refresh. Ověření detektoru =
+  views.retest.verified = detectorKey; změna parametru s detect:true ho zneplatní.
+- Stav 18. 12.: v exportu žádný den verze 2 → na reálných datech neověřeno, čeká na stažení historie a kontrolu 20 výskytů.
 
 ## Konvence
 - Číslování verzí (pokyn uživatele 22. 10. 2026): po 0.5.1 jde 0.5.201, 0.5.202, 0.5.203 … (čte se

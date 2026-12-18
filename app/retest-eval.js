@@ -25,6 +25,8 @@
   const DIMS = [
     { key: 'side', label: 'Směr', buckets: ['long', 'short'] },
     { key: 'zoneType', label: 'Typ zóny', buckets: ['VA 30M', 'VPOC 30M', 'HVN'] },
+    { key: 'hvnNear', label: 'HVN u M2 (do 8 ticků)', buckets: ['ne', 'ano'] },
+    { key: 'vpocNear', label: 'VPOC 30M u M2 (do 8 ticků)', buckets: ['ne', 'ano'] },
     { key: 'zoneStrength', label: 'Síla zóny (× medián)', buckets: ['do 2', '2–3', 'nad 3'] },
     { key: 'zoneTest', label: 'Zóna před M2', buckets: ['netest', 'test'] },
     { key: 'zoneDist', label: 'M2 ↔ zóna', buckets: ['překryv', '1–8 ticků', '9–20 ticků', '21–40 ticků', 'nad 40 ticků'] },
@@ -71,6 +73,10 @@
     const b = o.test - 1, T = o.test, s = D.stateAt(d, b, p), sign = d.sign, out = {};
     out.side = sign > 0 ? 0 : 1;
     out.zoneType = { VA30: 0, VPOC30: 1, HVN: 2 }[o.zone.type];
+    // Hlavní zóna je skoro vždy VA (je široká) – proto zvlášť, jestli u M2 leží i HVN / VPOC.
+    const near = type => (o.zones.some(z => z.type === type && z.gap <= 8) ? 1 : 0);
+    out.hvnNear = near('HVN');
+    out.vpocNear = near('VPOC30');
     out.zoneStrength = band(o.zone.strength, [2, 3]);
     out.zoneTest = o.zone.tested === null ? null : o.zone.tested ? 1 : 0;
     out.zoneDist = o.zone.overlap ? 0 : 1 + band(o.zone.gap, [8, 20, 40]);
@@ -401,7 +407,7 @@
     return {
       entries: S.ENTRIES.map(e => ({ key: e.key, label: e.label, signals: rows.filter(r => r.entries[e.key]).length, filled: rows.filter(r => r.entries[e.key] && r.entries[e.key].filled).length, ...part(strat(e.key, BASE.s, BASE.t)) })),
       stops: S.STOPS.map(s => ({ key: s.key, label: s.label, ...part(strat(BASE.e, s.key, BASE.t)) })),
-      zones: ['zoneType', 'zoneStrength', 'zoneDist', 'zoneTest'].flatMap(groups)
+      zones: ['zoneType', 'hvnNear', 'vpocNear', 'zoneStrength', 'zoneDist', 'zoneTest'].flatMap(groups)
     };
   }
 

@@ -12,7 +12,7 @@
   // ------------------------------------------------------------- formát
 
   const r2 = (v, d = 2) => (v === null || v === undefined || Number.isNaN(v) ? '—' : (Math.round(v * 100) > 0 ? '+' : Math.round(v * 100) < 0 ? '−' : '') + Math.abs(v).toFixed(d).replace('.', ',') + ' R');
-  const n1 = (v, d = 1) => (v === null || v === undefined ? '—' : v.toFixed(d).replace('.', ','));
+  const n1 = (v, d = 1) => (v === null || v === undefined ? '—' : v.toFixed(d).replace('.', ',').replace('-', '−'));
   const pct = v => (v === null || v === undefined ? '—' : Math.round(v * 100) + ' %');
   const cls = v => (v > 0.005 ? 'pos' : v < -0.005 ? 'neg' : '');
   const price = v => (v === null || v === undefined ? '—' : v.toFixed(2).replace('.', ','));
@@ -22,6 +22,7 @@
   const PILL = { chance: 'na', early: 'warn', holds: 'info' };
   const pill = c => `<span class="pill ${PILL[c.label]}" title="${esc(c.why)}">${esc(E.labelText(c.label))}</span>`;
   const HOW = { target: 'cíl', sl: 'SL', time: 'konec okna', be: '½ cíl, ½ BE' };
+  const ZONE = { VA30: 'VA 30M', VPOC30: 'VPOC 30M', HVN: 'HVN' };
   const KIND = { market: 'market', limit: 'limit', stop: 'stop' };
   const PHASE = { read: 'Načítám dny', scan: 'Hledám M2 a simuluji vstupy', chance: 'Zkouším, co umí náhoda', sensitivity: 'Zkouším jiné parametry' };
 
@@ -94,9 +95,9 @@
 
     const groups = res.answers.zones.filter(z => z.all.n >= 10), best = dim => {
       const g = groups.filter(z => z.dim === dim).sort((a, b) => b.all.mean - a.all.mean);
-      return g.length > 1 ? `${g[0].label.toLowerCase()}: ${g[0].bucket} ${r2(g[0].all.mean)} (N ${g[0].all.n}) × ${g[g.length - 1].bucket} ${r2(g[g.length - 1].all.mean)} (N ${g[g.length - 1].all.n})` : null;
+      return g.length > 1 ? `${/^[TS]/.test(g[0].label) ? g[0].label.charAt(0).toLowerCase() + g[0].label.slice(1) : g[0].label}: ${g[0].bucket} ${r2(g[0].all.mean)} (N ${g[0].all.n}) × ${g[g.length - 1].bucket} ${r2(g[g.length - 1].all.mean)} (N ${g[g.length - 1].all.n})` : null;
     };
-    const zs = ['zoneType', 'zoneStrength', 'zoneDist'].map(best).filter(Boolean);
+    const zs = ['zoneType', 'hvnNear', 'vpocNear', 'zoneStrength'].map(best).filter(Boolean);
     // Stav podle menší z krajních skupin typu zóny.
     const types = groups.filter(z => z.dim === 'zoneType').sort((a, b) => a.all.n - b.all.n), s2 = !zs.length ? 'na' : types.length > 1 && types[0].is.n >= 30 && types[0].oos.n >= 30 ? 'ok' : 'weak';
     out.push({ title: 'Jaká zóna a jak silná?', state: s2, text: zs.length ? `${pre(s2)}Nejlepší × nejhorší skupina – ${zs.join('; ')}.` : 'Na srovnání zón je málo obchodů (každá skupina potřebuje aspoň 10).' });
@@ -153,14 +154,15 @@
   }
 
   function partRows(list) {
-    return list.map(x => `<tr><td>${esc(x.label)}</td>${x.signals === undefined ? '<td></td><td></td>' : `<td class="num">${x.signals}</td><td class="num">${x.filled}</td>`}<td class="num">${x.all.n}</td>${rCell(x.all.mean)}${rCell(x.is.mean)}${rCell(x.oos.mean)}<td class="num">${pct(x.all.win)}</td></tr>`).join('');
+    return list.map(x => `<tr><td>${esc(x.label)}</td>${x.signals === undefined ? '' : `<td class="num">${x.signals}</td><td class="num">${x.filled}</td>`}<td class="num">${x.all.n}</td>${rCell(x.all.mean)}${rCell(x.is.mean)}${rCell(x.oos.mean)}<td class="num">${pct(x.all.win)}</td></tr>`).join('');
   }
-  const PART_HEAD = '<th class="num" title="Kolikrát varianta dala signál">Signálů</th><th class="num" title="Kolik vstupů se naplnilo">Naplněno</th><th class="num" title="Vstupy s dost velkým SL">Obchodů</th><th class="num">Průměr</th><th class="num">Výběr</th><th class="num">Ověření</th><th class="num">Win %</th>';
+  const SIGNAL_HEAD = '<th class="num" title="Kolikrát varianta dala signál">Signálů</th><th class="num" title="Kolik vstupů se naplnilo">Naplněno</th>';
+  const PART_HEAD = '<th class="num" title="Vstupy s dost velkým SL">Obchodů</th><th class="num">Průměr</th><th class="num">Výběr</th><th class="num">Ověření</th><th class="num">Win %</th>';
 
   function checkTable(res) {
     const list = st.lastRows ? res.occurrences.slice(-20) : res.occurrences.slice(0, 20);
     return `<div class="table-scroll"><table class="items"><thead><tr><th>Den</th><th>Směr</th><th>M2</th><th>M2 low – high</th><th>Potvrzení</th><th>Test</th><th>Zóna</th><th>Vstup (A, jinak B / C / D)</th></tr></thead><tbody>
-      ${list.map(o => { const en = o.entries.AF; return `<tr><td class="mono">${esc(czDate(o.day))}</td><td><span class="pill side ${o.side}">${o.side}</span></td><td class="mono">${o.m2At}</td><td class="mono">${price(o.m2Low)} – ${price(o.m2High)}</td><td class="mono">${o.confirmAt}</td><td class="mono">${o.testAt} (${o.testNo}.)</td><td>${esc(o.zone.type)} <span class="mono">${price(o.zone.lo)}${o.zone.hi !== o.zone.lo ? ' – ' + price(o.zone.hi) : ''}</span></td><td class="mono">${en ? (en.filled ? `${en.via} ${en.at} za ${price(en.price)}` : `${en.via} limit ${price(en.price)} nenaplněn`) : '—'}</td></tr>`; }).join('')}
+      ${list.map(o => { const en = o.entries.AF; return `<tr><td class="mono">${esc(czDate(o.day))}</td><td><span class="pill side ${o.side}">${o.side}</span></td><td class="mono">${o.m2At}</td><td class="mono">${price(o.m2Low)} – ${price(o.m2High)}</td><td class="mono">${o.confirmAt}</td><td class="mono">${o.testAt} (${o.testNo}.)</td><td>${esc(ZONE[o.zone.type])} <span class="mono">${price(o.zone.lo)}${o.zone.hi !== o.zone.lo ? ' – ' + price(o.zone.hi) : ''}</span></td><td class="mono">${en ? (en.filled ? `${en.via} ${en.at} za ${price(en.price)}` : `${en.via} limit ${price(en.price)} nenaplněn`) : '—'}</td></tr>`; }).join('')}
       </tbody></table></div>`;
   }
 
@@ -182,7 +184,7 @@
     if (st.running) info = `<p class="hero-message" id="rtProgress">${esc(progressText())}</p>`;
     else if (!plan) info = '<p class="hero-message muted">Zjišťuji, jaké dny jsou v exportu…</p>';
     else if (!root) info = `<p class="hero-message">V exportu deníku nejsou dny trhu pro <b>${esc(p.root)}</b>${plan.roots.length ? ` (jsou: ${plan.roots.map(r => `${esc(r.root)} ${days(r.days)}`).join(', ')})` : ''}. Stáhneš je v deníku: Nastavení → Hladiny a data trhu → Data z NinjaTraderu → Historie trhu.</p>`;
-    else if (!res) info = `<p class="hero-message">V exportu je <b>${days(root.days)}</b> pro ${esc(p.root)} (${esc(czDate(root.from))} – ${esc(czDate(root.to))}). Průchod trvá obvykle do minuty.</p>`;
+    else if (!res) info = `<p class="hero-message">V exportu je <b>${days(root.days)}</b> pro ${esc(p.root)} (${esc(czDate(root.from))} – ${esc(czDate(root.to))}). Průchod trvá obvykle do minuty, s oknem celá RTH několik minut.</p>`;
     else {
       const c = res.coverage, s = res.stats;
       info = `<div class="hero-stats"><span>Použitých dnů <b>${c.days}</b></span><span>vyřazených <b>${c.excluded.length}</b></span><span>M2 <b>${s.m2}</b></span><span>z toho nad zónou <b>${s.withZone}</b></span><span>návratů k M2 <b>${s.occurrences}</b></span><span>SL nad ${n1(res.params.s1MaxPoints, 0)} body <b>${s.bigS1}</b></span><span>otestovaných konstelací <b>${res.search.tested.toLocaleString('cs-CZ')}</b></span></div>
@@ -213,7 +215,7 @@
         `<p class="statement">Časy jsou konec svíčky v Berlíně, stejně jako osa v NT8. Vidíš v grafu stejné M2, potvrzení a test?</p>
          <div class="section-tools"><button class="btn" type="button" data-rt="rows">${st.lastRows ? 'Ukázat prvních 20' : 'Ukázat posledních 20'}</button>${verified ? '<button class="btn" type="button" data-rt="unverify">Zrušit ověření</button>' : '<button class="btn primary" type="button" data-rt="verify">Sedí, detektor je ověřený</button>'}</div>${checkTable(res)}`)
       + sec('variants', 'Varianty vstupu, SL a zóny', stateOf(res.answers.entries.find(e => e.key === 'AF')), `${res.stats.occurrences} návratů k M2`,
-        `<div class="sub-title">Vstupy (SL S1, cíl 1:2)</div><div class="table-scroll"><table class="items"><thead><tr><th>Vstup</th>${PART_HEAD}</tr></thead><tbody>${partRows(res.answers.entries)}</tbody></table></div>
+        `<div class="sub-title">Vstupy (SL S1, cíl 1:2)</div><div class="table-scroll"><table class="items"><thead><tr><th>Vstup</th>${SIGNAL_HEAD}${PART_HEAD}</tr></thead><tbody>${partRows(res.answers.entries)}</tbody></table></div>
          <div class="sub-title">SL (vstup A, jinak B / C / D; cíl 1:2)</div><div class="table-scroll"><table class="items"><thead><tr><th>SL</th>${PART_HEAD}</tr></thead><tbody>${partRows(res.answers.stops)}</tbody></table></div>
          <div class="sub-title">Zóny (stejný základ)</div><div class="table-scroll"><table class="items"><thead><tr><th>Zóna</th>${PART_HEAD}</tr></thead><tbody>${partRows(res.answers.zones.map(z => ({ ...z, label: `${z.label}: ${z.bucket}` })))}</tbody></table></div>`)
       + sec('sensitivity', 'Co když se parametr trochu změní?', 'ok', 'výsledek, který stojí na jednom přesném čísle, je podezřelý',
@@ -245,6 +247,9 @@
     api.setView('retest', next || undefined);
   }
 
+  // Otevře se první konstelace nad hranicí náhody; když žádná není, základ.
+  const firstGood = res => res.top.findIndex(c => c.label !== 'chance');
+
   // Zjistí dny v exportu a vezme hotový výsledek z paměti (parametry + data).
   async function refresh(api) {
     const params = paramsOf(api.views);
@@ -253,7 +258,7 @@
     st.plan = plan && plan.ok ? plan : { roots: [], files: 0 };
     st.error = plan && !plan.ok ? plan.error : null;
     st.paramsKey = plan && plan.key;
-    if (plan && plan.result) { st.result = plan.result; st.key = plan.key; st.selected = 0; }
+    if (plan && plan.result) { st.result = plan.result; st.key = plan.key; st.selected = firstGood(st.result); }
     api.render();
   }
 
@@ -262,7 +267,7 @@
     api.render();
     const res = await window.labAPI.retestRun(paramsOf(api.views));
     st.running = false;
-    if (res && res.ok) { st.result = res.result; st.key = res.key; st.paramsKey = res.key; st.selected = 0; }
+    if (res && res.ok) { st.result = res.result; st.key = res.key; st.paramsKey = res.key; st.selected = firstGood(st.result); }
     else if (res && res.cancelled) st.note = 'Výpočet byl zastaven.';
     else st.error = (res && res.error) || 'Průchod se nepovedl.';
     api.render();

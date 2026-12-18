@@ -1,3 +1,16 @@
+## 0.5.205 - 2026-12-18
+M2 retest – průchod historií trhu (docs/ZADANI_LAB_M2_RETEST.md). Potřebuje deník 4.8.111 s Historií trhu
+a konektorem v12; bez stažených dnů obrazovka řekne, co chybí. Ostatní obrazovky beze změny.
+- Nová obrazovka „M2 retest“: najde každý návrat k M2 nad volume zónou (VA a VPOC 30min svíček, HVN dne)
+  a odehraje na něm vstupy A–E a P, SL S1–S3 a 28 cílů (pevné R, hladiny, částečný výstup) po poplatcích.
+- Čtyři odpovědi (zavření nad VPOC, zóna, 1:2, týdny) a tabulka nejlepších konstelací: hledají se jen
+  v prvních 60 % dnů, zbytek je ověření vedle. Štítky náhoda / předběžně / drží podle zamíchaných výsledků.
+- Detail: equity, týdny, měsíce, MFE / MAE, průměr podle cíle, seznam obchodů s časy pro replay.
+- Kontrola detektoru: 20 výskytů k porovnání s NT8; do potvrzení svítí „detektor neověřen“.
+- Parametry v levém panelu, výpočet na pozadí, export výskytů a konstelací do CSV přes dialog.
+- Oprava: Lab našel starou složku exportu, když má deník nastavenou vlastní složku AI exportu.
+- Testy: tests/retest.test.js. 298 testů.
+
 ## 0.5.204 - 2026-12-06
 Srozumitelnost Diagnózy – oprava „dopadu“ (docs/ZADANI_LAB_SROZUMITELNOST.md).
 - „Dopad“ je pryč (výpočet, pole i text). Každá částka v $ na kartě je součet P/L obchodů, které jde

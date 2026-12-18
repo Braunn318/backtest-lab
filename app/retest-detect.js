@@ -74,6 +74,14 @@
     return { vpoc: prof.base + idx[k], vah: prof.base + idx[hi], val: prof.base + idx[lo] };
   }
 
+  // VA dne pro oba směry stejná: u zrcadla se počítá na skutečných cenách (shoda objemů
+  // se jinak rozhodne opačně) a výsledek se otočí.
+  function vaOf(d, prof, pct) {
+    if (d.sign > 0) return valueArea(prof, pct);
+    const va = valueArea({ base: -(prof.base + prof.vol.length - 1), vol: Float64Array.from(prof.vol).reverse() }, pct);
+    return va && { vpoc: -va.vpoc, vah: -va.val, val: -va.vah };
+  }
+
   function smooth(vol, width) {
     const half = Math.floor(width / 2), out = new Float64Array(vol.length);
     for (let i = 0; i < vol.length; i++) {
@@ -153,6 +161,8 @@
     for (const h of before) for (const r of h.rows) vHalf += r[1];
     for (let i = 0; i < n && d.end[i] <= lastHalf; i++) vBars += d.v[i];
     if (vBars > 0 && vHalf < vBars * (1 - p.maxNullPct / 100)) return bad(`profil před oknem pokrývá jen ${Math.round(vHalf / vBars * 100)} % objemu`);
+    // Která půlhodina s profilem minutu pokrývá (∞ = žádná, třeba kvůli díře v ticích).
+    d.halfEnd = Float64Array.from(d.end, e => { const h = d.halves.find(x => e <= x.end && e > x.end - 30 * MIN); return h ? h.end : Infinity; });
     d.from = from; d.to = to; d.open = zoned(day, '09:30', 'America/New_York');
     d.memo = new Map();
     return d;
@@ -168,8 +178,8 @@
   }
 
   // Stav trhu na konci svíčky i (jen z dat do té doby).
-  // Rozběhnutá půlhodina nemá v datech profil → objem jejích minut se rozloží
-  // rovnoměrně mezi low a high svíčky (jediný odhad, jen do HVN / VA dne).
+  // Rozběhnutá (nebo chybějící) půlhodina nemá v datech profil → objem jejích
+  // minut se rozloží rovnoměrně mezi low a high svíčky (jediný odhad, jen do HVN / VA dne).
   function stateAt(d, i, p) {
     const hit = d.memo.get(i);
     if (hit) return hit;
@@ -177,8 +187,8 @@
     const halves = d.halves.filter(h => h.end <= T);
     const rows = [];
     for (const h of halves) for (const r of h.rows) rows.push(r);
-    const lastEnd = halves.length ? halves[halves.length - 1].end : -Infinity;
-    for (let k = i; k >= 0 && d.end[k] > lastEnd; k--) {
+    for (let k = 0; k <= i; k++) {
+      if (d.halfEnd[k] <= T) continue;
       const w = d.h[k] - d.l[k] + 1;
       for (let x = d.l[k]; x <= d.h[k]; x++) rows.push([x, d.v[k] / w]);
     }
@@ -197,7 +207,7 @@
     };
     const va30 = [], vpoc30 = [];
     for (const h of halves) {
-      if (h.va === undefined) h.va = valueArea(toProfile(h.rows), p.vaPct);
+      if (h.va === undefined) h.va = vaOf(d, toProfile(h.rows), p.vaPct);
       if (h.va) va30.push({ lo: h.va.val, hi: h.va.vah, end: h.end });
       for (const v of h.vpoc) vpoc30.push({ lo: v, hi: v, end: h.end });
     }
@@ -207,7 +217,7 @@
       if (d.h[k] > high) high = d.h[k];
       if (d.l[k] < low) low = d.l[k];
     }
-    const s = { i, hvn, va30, vpoc30, day: valueArea(prof, p.vaPct), vwap: vol > 0 ? pv / vol : null, high, low, strength, touched };
+    const s = { i, hvn, va30, vpoc30, day: vaOf(d, prof, p.vaPct), vwap: vol > 0 ? pv / vol : null, high, low, strength, touched };
     d.memo.set(i, s);
     return s;
   }
@@ -267,7 +277,7 @@
           let top = -Infinity;
           for (let x = since; x < k; x++) top = Math.max(top, d.h[x]);
           tests.push({ test: k, pullback: top - d.l[k] });
-          since = k;
+          since = k + 1;
           outside = false;
         }
         if (d.c[k] < L) { end = k; broken = true; break; }

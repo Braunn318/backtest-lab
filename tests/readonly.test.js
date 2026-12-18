@@ -36,7 +36,7 @@ test('main.js: zapisovací volání fs jen uvnitř writeViews a writeExportCsv',
   assert.deepEqual(outside.map(m => m[0]), [], 'zápis mimo writeViews / writeExportCsv');
   assert.equal([...csv.body.matchAll(WRITE_CALL)].length, 1);
   assert.ok(csv.body.indexOf('assertExportTarget') < csv.body.indexOf('fs.writeFileSync'), 'pojistka před zápisem CSV');
-  assert.match(csv.body, /forbidden: \[JOURNAL_DIR, custom, src, LAB_DIR\]/);
+  assert.match(csv.body, /forbidden: \[JOURNAL_DIR, cfg && cfg\.customDataDir, cfg && cfg\.aiExportDir, src, LAB_DIR\]/);
   assert.ok(body.includes('assertLabWritable'), 'writeViews musí volat assertLabWritable');
   const writes = [...body.matchAll(WRITE_CALL)].length;
   const asserts = (body.match(/assertLabWritable\(/g) || []).length;
@@ -110,4 +110,12 @@ test('isValidJournalId: žádné cesty', () => {
   assert.equal(P.isValidJournalId('../settings'), false);
   assert.equal(P.isValidJournalId('a\\b'), false);
   assert.equal(P.isValidJournalId(''), false);
+});
+
+test('vlastní složka exportu kdekoli na disku nezablokuje uložení pohledů', () => {
+  const { body } = functionBody(read('main.js'), 'writeViews');
+  assert.match(body, /origin === 'journal-custom' \|\| origin === 'default' \? path\.dirname\(src\) : null/);
+  const appData = path.resolve('/Users/x/AppData/Roaming'), labDir = P.labUserDataDir(appData);
+  const forbidden = [P.journalUserDataDir(appData), path.resolve('/AI-export'), null];
+  assert.equal(P.assertLabWritable(path.join(labDir, 'views.json'), { labDir, forbidden }), true);
 });

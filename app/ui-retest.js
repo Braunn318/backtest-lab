@@ -132,8 +132,8 @@
   }
 
   function tradesTable(list) {
-    return `<div class="table-scroll rt-list"><table class="items"><thead><tr><th>Den</th><th>Směr</th><th>M2</th><th>Test</th><th>Vstup</th><th class="num">Cena</th><th>Typ</th><th>Konec</th><th class="num">Výsledek</th><th class="num">MFE</th><th class="num">MAE</th><th>Část</th></tr></thead><tbody>
-      ${list.map(t => `<tr><td class="mono">${esc(czDate(t.day))}</td><td><span class="pill side ${t.side}">${t.side}</span></td><td class="mono">${t.m2At}</td><td class="mono">${t.testAt}${t.testNo > 1 ? ` (${t.testNo}.)` : ''}</td><td class="mono">${t.at}${t.via ? ` <span class="muted">${t.via}</span>` : ''}</td><td class="num mono">${price(t.price)}</td><td>${KIND[t.kind]}</td><td>${HOW[t.how]}</td>${rCell(t.r)}<td class="num">${n1(t.mfe)}</td><td class="num">${n1(t.mae)}</td><td class="muted">${t.oos ? 'ověření' : 'výběr'}</td></tr>`).join('')}
+    return `<div class="table-scroll rt-list"><table class="items"><thead><tr><th>Den</th><th>Směr</th><th>M2</th><th>Test</th><th>Vstup</th><th class="num" title="Svíček od testu do vstupu">Svíček</th><th class="num">Cena</th><th>Typ</th><th>Konec</th><th class="num">Výsledek</th><th class="num">MFE</th><th class="num">MAE</th><th>Část</th></tr></thead><tbody>
+      ${list.map(t => `<tr><td class="mono">${esc(czDate(t.day))}</td><td><span class="pill side ${t.side}">${t.side}</span></td><td class="mono">${t.m2At}</td><td class="mono">${t.testAt}${t.testNo > 1 ? ` (${t.testNo}.)` : ''}</td><td class="mono">${t.at}${t.via ? ` <span class="muted">${t.via}</span>` : ''}</td><td class="num">${t.bars}</td><td class="num mono">${price(t.price)}</td><td>${KIND[t.kind]}</td><td>${HOW[t.how]}</td>${rCell(t.r)}<td class="num">${n1(t.mfe)}</td><td class="num">${n1(t.mae)}</td><td class="muted">${t.oos ? 'ověření' : 'výběr'}</td></tr>`).join('')}
       </tbody></table></div>`;
   }
 
@@ -258,7 +258,7 @@
     st.plan = plan && plan.ok ? plan : { roots: [], files: 0 };
     st.error = plan && !plan.ok ? plan.error : null;
     st.paramsKey = plan && plan.key;
-    if (plan && plan.result) { st.result = plan.result; st.key = plan.key; st.selected = firstGood(st.result); }
+    if (plan && plan.result && plan.key !== st.key) { st.result = plan.result; st.key = plan.key; st.selected = firstGood(st.result); }
     api.render();
   }
 
@@ -267,10 +267,11 @@
     api.render();
     const res = await window.labAPI.retestRun(paramsOf(api.views));
     st.running = false;
-    if (res && res.ok) { st.result = res.result; st.key = res.key; st.paramsKey = res.key; st.selected = firstGood(st.result); }
+    if (res && res.ok) { st.result = res.result; st.key = res.key; st.selected = firstGood(st.result); }
     else if (res && res.cancelled) st.note = 'Výpočet byl zastaven.';
     else st.error = (res && res.error) || 'Průchod se nepovedl.';
     api.render();
+    if (res && res.ok) refresh(api);   // parametry se během běhu mohly změnit
   }
 
   // Volá kostra při každém vykreslení; jednou připojí průběh a načte, co je k dispozici.
@@ -308,7 +309,11 @@
   function onChange(e, api) {
     const key = e.target.dataset && e.target.dataset.rtParam;
     if (!key) return false;
-    saveRetest(api, { params: { ...paramsOf(api.views), [key]: e.target.value } });
+    const next = { ...paramsOf(api.views), [key]: e.target.value };
+    // Jiný instrument = jiná hodnota bodu micro kontraktu (poplatek v R).
+    const point = key === 'root' && PR.MICRO_POINT[String(e.target.value).trim().toUpperCase()];
+    if (point) next.pointValue = point;
+    saveRetest(api, { params: next });
     api.render();
     refresh(api);
     return true;

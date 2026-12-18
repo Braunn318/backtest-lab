@@ -60,8 +60,10 @@ function sourceInfo(views = readViews()) {
 // Zápis pohledů – jediný soubor, který Lab píše sám od sebe.
 function writeViews(views) {
   const clean = sanitizeViews(views);
-  const src = sourceInfo(clean).dir;
-  const forbidden = [JOURNAL_DIR, src, path.dirname(src)];
+  const { dir: src, origin } = sourceInfo(clean);
+  // Rodič zdroje je datová složka deníku jen u jeho vlastního umístění. U volně zvolené
+  // složky exportu to může být i celý disk – pak by neprošel ani zápis do složky Labu.
+  const forbidden = [JOURNAL_DIR, src, origin === 'journal-custom' || origin === 'default' ? path.dirname(src) : null];
   P.assertLabWritable(VIEWS_FILE, { labDir: LAB_DIR, forbidden });
   const temp = VIEWS_FILE + '.tmp';
   P.assertLabWritable(temp, { labDir: LAB_DIR, forbidden });
@@ -130,9 +132,9 @@ function runRetest(params) {
 // Druhý a poslední zápis: CSV, které uživatel ukládá přes dialog.
 function writeExportCsv(target, text) {
   const src = sourceInfo().dir;
-  let custom = null;
-  try { custom = JSON.parse(fs.readFileSync(path.join(JOURNAL_DIR, 'data-location.json'), 'utf8')).customDataDir || null; } catch { /* výchozí složka deníku */ }
-  P.assertExportTarget(target, { forbidden: [JOURNAL_DIR, custom, src, LAB_DIR] });
+  let cfg = null;
+  try { cfg = JSON.parse(fs.readFileSync(path.join(JOURNAL_DIR, 'data-location.json'), 'utf8')); } catch { /* výchozí složka deníku */ }
+  P.assertExportTarget(target, { forbidden: [JOURNAL_DIR, cfg && cfg.customDataDir, cfg && cfg.aiExportDir, src, LAB_DIR] });
   fs.writeFileSync(target, text, 'utf8');
 }
 

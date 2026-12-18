@@ -14,7 +14,7 @@
 
   // detect: mění, co detektor najde (ověření detektoru platí jen pro stejné hodnoty).
   const FIELDS = [
-    { key: 'root', group: 'data', label: 'Instrument', type: 'text', def: 'ES', re: /^[A-Z0-9_.-]{1,20}$/, upper: true },
+    { key: 'root', group: 'data', label: 'Instrument', type: 'text', def: 'ES', re: /^[A-Z0-9_.-]{1,20}$/, upper: true, detect: true },
     { key: 'from', group: 'data', label: 'Od', type: 'date', def: '', re: DATE, empty: true },
     { key: 'to', group: 'data', label: 'Do', type: 'date', def: '', re: DATE, empty: true },
     { key: 'side', group: 'data', label: 'Směr', type: 'choice', def: 'both', options: [['both', 'long i short'], ['long', 'jen long'], ['short', 'jen short']] },
@@ -28,7 +28,7 @@
     { key: 'K', group: 'setup', label: 'Potvrzení M2 do (svíček)', type: 'num', def: 5, min: 1, max: 30, int: true, detect: true },
     { key: 'hvnK', group: 'setup', label: 'HVN: násobek mediánu', type: 'num', def: 2, min: 1, max: 10, detect: true,
       hint: 'Cena patří do HVN, když má vyhlazený objem aspoň tolikrát větší než medián profilu dne.' },
-    { key: 'hvnSmooth', group: 'setup', label: 'HVN: vyhlazení (ticků)', type: 'num', def: 5, min: 1, max: 41, int: true, detect: true },
+    { key: 'hvnSmooth', group: 'setup', label: 'HVN: vyhlazení (ticků)', type: 'num', def: 5, min: 1, max: 41, int: true, odd: true, detect: true, hint: 'Jen lichý počet (cena uprostřed).' },
     { key: 'vaPct', group: 'setup', label: 'Value area (%)', type: 'num', def: 70, min: 1, max: 100, detect: true },
     { key: 'signalRule', group: 'setup', label: 'Signální svíčka B / C / D', type: 'choice', def: 'touch', options: [['touch', 'dotkne se M2 a nezavře za ní'], ['inside', 'zavře uvnitř M2']] },
     { key: 'minDelta', group: 'setup', label: 'C: nejmenší |delta|', type: 'num', def: 0, min: 0, max: 1000000 },
@@ -36,6 +36,7 @@
     { key: 'limitOffset', group: 'exec', label: 'Limit nad VPOC (ticků)', type: 'num', def: 3, min: 0, max: 40, int: true },
     { key: 'limitFill', group: 'exec', label: 'Limit se naplní', type: 'choice', def: 'through', options: [['through', 'průchodem o 1 tick'], ['touch', 'dotykem']] },
     { key: 'slipTicks', group: 'exec', label: 'Skluz marketu (ticků)', type: 'num', def: 1, min: 0, max: 20, int: true },
+    { key: 'slSlipTicks', group: 'exec', label: 'Skluz na SL (ticků)', type: 'num', def: 0, min: 0, max: 20, int: true, hint: 'Výchozí 0 = SL přesně na ceně. Zkus 1, ať vidíš, kolik ze zisku skluz sebere.' },
     { key: 'feeUsd', group: 'exec', label: 'Poplatek RT ($ / kontrakt)', type: 'num', def: 1.86, min: 0, max: 100 },
     { key: 'pointValue', group: 'exec', label: 'Hodnota bodu ($)', type: 'num', def: 5, min: 0.01, max: 10000, hint: 'Jen pro poplatek v R. MES = 5 $ (ceny se berou z ES, obchoduje se MES).' },
     { key: 's2MaxPoints', group: 'exec', label: 'S2: nejvýš bodů', type: 'num', def: 4, min: 0.25, max: 200 },
@@ -54,7 +55,8 @@
     if (f.type === 'num') {
       const n = typeof v === 'string' ? Number(v.trim() === '' ? NaN : v.replace(',', '.')) : Number(v == null ? NaN : v);
       if (!Number.isFinite(n) || n < f.min || n > f.max) return f.def;
-      return f.int ? Math.round(n) : n;
+      const k = f.int ? Math.round(n) : n;
+      return f.odd && k % 2 === 0 ? k + 1 : k;
     }
     if (f.type === 'choice') return f.options.some(o => o[0] === v) ? v : f.def;
     const s = String(v == null ? '' : v).trim();
@@ -78,6 +80,9 @@
     return out;
   }
 
+  // Hodnota bodu micro kontraktu (ceny z ES / NQ, obchoduje se MES / MNQ).
+  const MICRO_POINT = { ES: 5, MES: 5, NQ: 2, MNQ: 2 };
+
   const keyOf = (params, only = () => true) => { const p = clean(params); return FIELDS.filter(only).map(f => f.key + '=' + p[f.key]).join(';'); };
   // Podpis nastavení, které mění, co detektor najde.
   const detectorKey = params => keyOf(params, f => f.detect);
@@ -92,5 +97,5 @@
     return Object.keys(out).length ? out : null;
   }
 
-  return { FIELDS, GROUPS, DEFAULTS, clean, changed, keyOf, detectorKey, sanitizeView };
+  return { MICRO_POINT, FIELDS, GROUPS, DEFAULTS, clean, changed, keyOf, detectorKey, sanitizeView };
 }));

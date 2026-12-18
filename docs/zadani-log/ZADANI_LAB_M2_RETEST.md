@@ -34,8 +34,25 @@
 - Každý výskyt se počítá sám, souběžné obchody se nevylučují.
 
 ## Kontrola
-- `npm test`: 298 ok, 0 chyb, 2 přeskočené (kontrolní čísla bez fixtury).
+- `npm test`: 306 ok, 0 chyb, 2 přeskočené (kontrolní čísla bez fixtury).
 - Náhodná procházka 120 dnů, 2 různé řady: žádná konstelace neprošla jako „drží“ ani „předběžně“; průměr −0,1 až −0,3 R
-  (= poplatek + skluz). Uměle vložený rozdíl test najde a označí „drží“.
+  (= poplatek + skluz). 200 běhů na datech s průměrem 0: něco nad hranicí náhody v 15 (7,5 %), „drží“ ve 2 (1 %). Uměle vložený rozdíl test najde a označí „drží“.
 - Doba: okno 15:30–17:00 asi 30 s, celá RTH asi 3 min (120 dnů).
 - Electron s dočasnou složkou: běh, zastavení, ověření detektoru, uložení CSV, odmítnutí zápisu do zdroje, změna parametru.
+
+## Nezávislá kontrola (kontrolor)
+Opraveno, s testy „kontrola: …“:
+1. Vstup P se SL S3 viděl konečné low svíčky, ve které se plní → kombinace se nepočítá.
+2. Vlastní složka exportu na C: by zablokovala ukládání nastavení celého Labu → rodič zdroje se zakazuje jen u
+   vlastního umístění deníku.
+3. Změna parametru během běhu → výsledek nese varování, že je z předchozího nastavení.
+4. Půlhodina bez profilu uprostřed dne chyběla v profilu dne → doplní se z minut.
+5. Hranice náhody propouštěla 11,5 % místo 5 % → započítaná i nejistota celkového průměru (teď 7,5 %).
+6. CSV: cíl „1:2“ by Excel změnil na čas → píše se „2R“.
+7. Druhá půlka po částečném výstupu při otevření pod vstupem končí na otevření, ne na BE.
+8. Včerejšek jen skutečný předchozí pracovní den. 9. Hloubka 2. a dalšího návratu bez high předchozího testu.
+10. CSV nejde uložit ani do aiExportDir při ručním přepisu zdroje. 11. VA při shodě objemů stejná pro oba směry.
+12. Vyhlazení HVN jen liché, hodnota bodu podle instrumentu (NQ 2 $), instrument v podpisu detektoru, nový parametr
+    „Skluz na SL“ (výchozí 0), v CSV návrat v ticích, zavření − VPOC a počet svíček od testu do vstupu.
+
+K potvrzení Adamem: pořadí tabulky (nad hranicí náhody první), nejmenší SL 4 ticky, SL bez skluzu ve výchozím stavu.

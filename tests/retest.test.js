@@ -94,6 +94,7 @@ test('3: test, hloubka návratu, číslo testu, platnost do zavření pod M2', (
   const bars = [M2, CONFIRM, TEST, [11, 14, 10, 13, 5, 12], [14, 30, 13, 28, 5, 20], [28, 28, 12, 20, 5, 22], [20, 20, 2, 4, -9, 10], [4, 9, 3, 8, 5, 6]];
   const { occurrences: o } = longs(marketDay(bars, { rest: 40 }), p);
   const mine = o.filter(x => x.m2 === F);
+  // Druhý návrat měří high až od svíčky po prvním testu (high testu 22 se nepočítá).
   assert.deepEqual(mine.map(x => [x.test - F, x.testNo, x.pullback, x.sigEnd - F, x.validEnd - F, x.broken]), [
     [2, 1, 24 - 8, 4, 6, true],     // od high 24 k low 8; opuštění až svíčkou 4
     [5, 2, 30 - 12, 6, 6, true]     // druhý návrat po celé svíčce nad M2
@@ -349,4 +350,67 @@ test('obrazovka: vykreslí se bez dat i s výsledkem, bez zakázaných slov, št
   // Výsledek bez jediného výskytu se také vykreslí.
   scr._state.result = E.run([marketDay([[0, 1, 0, 1, 5, 0]])], { perms: 20 });
   assert.equal(FORBIDDEN.test(scr.render({ views: {} })), false);
+});
+
+// ------------------------------------------------------------- nálezy nezávislé kontroly
+
+test('kontrola: P se SL pod testovací svíčkou se nepočítá (low svíčky v okamžiku plnění nezná)', () => {
+  const x = only([M2, CONFIRM, [22, 22, 3, 8, 10, 9], [8, 40, 8, 39, 5, 20]]);
+  assert.ok(S.simulate(x.d, x.o, x.p, x.entries.P, 'S1'));
+  assert.equal(S.simulate(x.d, x.o, x.p, x.entries.P, 'S3'), null);
+});
+
+test('kontrola: po částečném výstupu otevření pod vstupem zhorší druhou půlku; skluz na SL', () => {
+  const x = only([M2, CONFIRM, TEST, [12, 20, 13, 19, 5, 15], [4, 6, 3, 5, -5, 4]]);
+  const at = (p, k) => S.simulate(x.d, x.o, p, x.entries.A, 'S1').R[T(k)];
+  assert.ok(Math.abs(at(x.p, 'p:1-2') - (7 - 8) / 2 / 7) < 1e-12);
+  const sl = only([M2, CONFIRM, TEST, [11, 13, 4, 5, 5, 8]]);
+  assert.equal(S.simulate(sl.d, sl.o, P({ slSlipTicks: 7 }), sl.entries.A, 'S1').R[T('r2')], -2);
+});
+
+test('kontrola: chybějící profil půlhodiny uvnitř okna se doplní z minut', () => {
+  const p = P(), bars = [M2, CONFIRM, TEST];
+  while (bars.length < 60) bars.push([100, 100, 100, 100, 0, 100, 500]);
+  const file = marketDay(bars, { rest: 100 });
+  const later = new Date(Date.parse(file.bars30m[1].t) + 60 * 60000).toISOString();
+  file.bars30m.push({ t: later, vpoc: [px(100)], profile: [[px(100), 10]] });   // 16:00–16:30 profil má, 15:30–16:00 ne
+  assert.equal(D.stateAt(prep(file, p), F + 60, p).day.vpoc, 20100);
+});
+
+test('kontrola: VA při shodě objemů stejná pro long i short', () => {
+  const p = P(), tie = [[0, 10], [1, 40], [2, 40], [3, 10]];
+  const d = prep(marketDay([M2, CONFIRM, TEST], { halves: [tie, tie] }), p);
+  const a = D.stateAt(d, F, p).day, b = D.stateAt(D.mirror(d), F, p).day;
+  assert.deepEqual([b.vpoc, b.vah, b.val], [-a.vpoc, -a.val, -a.vah]);
+});
+
+test('kontrola: včerejšek jen předchozí pracovní den', () => {
+  const mk = day => marketDay([M2, CONFIRM, TEST], { day });
+  const prevOf = days => E.prepareDays(days.map(mk), P()).days.map(x => x.bg.prev && x.bg.prev.day);
+  assert.deepEqual(prevOf(['2026-11-09', '2026-11-11']), [null, null]);
+  assert.deepEqual(prevOf(['2026-11-13', '2026-11-16', '2026-11-17']), [null, '2026-11-13', '2026-11-16']);
+});
+
+test('kontrola: CSV konstelací nepíše cíl jako čas, podpis detektoru zná instrument, vyhlazení je liché', () => {
+  const rnd = E.seeded(5), p = P({ perms: 20 });
+  const res = E.search(fakeRows(40, 2, () => (rnd() < 0.6 ? 2 : -1)), 24, 40, p);
+  const csv = E.constellationsCsv({ top: res.top.map(c => ({ ...c, t: 'r1.5', text: [] })) });
+  assert.match(csv, /;1,5R;/);
+  assert.equal(/;1:\d/.test(csv), false);
+  assert.notEqual(PR.detectorKey({ root: 'NQ' }), PR.detectorKey({}));
+  assert.equal(PR.clean({ hvnSmooth: 4 }).hvnSmooth, 5);
+});
+
+test('kontrola: změna parametru během běhu → výsledek je označený jako z předchozího nastavení', async () => {
+  const scr = window.LabScreens.retest, st = scr._state, res = st.result;
+  let finish;
+  const views = { retest: { params: { K: 5 } } };
+  const api = { views, setView: (k, v) => { views[k] = v; }, render: () => {} };
+  window.labAPI = { retestPlan: async q => ({ ok: true, key: 'K' + q.K, roots: [], files: 1, result: null }), retestRun: () => new Promise(r => { finish = r; }) };
+  scr.onClick({ target: { closest: () => ({ dataset: { rt: 'run' } }) } }, api);
+  scr.onChange({ target: { dataset: { rtParam: 'K' }, value: '8' } }, api);
+  finish({ ok: true, key: 'K5', result: res });
+  await new Promise(r => setTimeout(r, 10));
+  assert.match(scr.render({ views }), /je z předchozího běhu/);
+  delete window.labAPI;
 });

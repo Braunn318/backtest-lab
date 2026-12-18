@@ -87,7 +87,8 @@
     out.F = s.A < 0 && first && out[first[0]] ? { ...out[first[0]], via: first[0] } : null;
     out.AF = s.A >= 0 ? (out.A ? { ...out.A, via: 'A' } : null) : out.F;
     // Limit čeká od potvrzení; naplní se testem. Další návrat je vlastní výskyt.
-    out.P = limitEntry(d, p, o.test - 1, o.hi, o.test, o.sigEnd);
+    // Plní se uvnitř testovací svíčky → její konečné low ještě nezná (SL S3 nejde).
+    out.P = { ...limitEntry(d, p, o.test - 1, o.hi, o.test, o.sigEnd), beforeClose: true };
     return { entries: out, signals: s };
   }
 
@@ -143,7 +144,7 @@
   function exitSingle(d, p, en, sl, path, target) {
     const t = hitAt(path, target);
     if (t >= 0 && (path.slAt < 0 || t < path.slAt)) return { ticks: target - en.price, how: 'target' };
-    if (path.slAt >= 0) return { ticks: Math.min(sl, path.open[path.slAt]) - en.price, how: 'sl', both: t === path.slAt };
+    if (path.slAt >= 0) return { ticks: Math.min(sl, path.open[path.slAt]) - p.slSlipTicks - en.price, how: 'sl', both: t === path.slAt };
     return { ticks: d.c[d.to] - p.slipTicks - en.price, how: 'time' };
   }
 
@@ -154,7 +155,8 @@
     const first = t1 - en.price;
     for (let i = a, x = path.start + a; x <= d.to; x++, i++) {
       const hi = i === a ? path.hi[a] : d.h[x];
-      if (d.l[x] <= en.price) return { ticks: first / 2, how: 'be', both: hi >= t2 };
+      // Otevření pod vstupem = druhá půlka skončí až tam, ne na vstupu.
+      if (d.l[x] <= en.price) return { ticks: (first + (i === a ? 0 : Math.min(0, d.o[x] - en.price)) - p.slSlipTicks) / 2, how: 'be', both: hi >= t2 };
       if (hi >= t2) return { ticks: (first + t2 - en.price) / 2, how: 'target' };
     }
     return { ticks: (first + d.c[d.to] - p.slipTicks - en.price) / 2, how: 'time' };
@@ -162,7 +164,7 @@
 
   // Všechny cíle pro jeden vstup a SL. null = bez vstupu nebo příliš malý SL.
   function simulate(d, o, p, en, stopKey) {
-    if (!en || en.unfilled) return null;
+    if (!en || en.unfilled || (en.beforeClose && stopKey === 'S3')) return null;
     const sl = stopFor(stopKey, d, o, p, en.price), risk = en.price - sl;
     if (risk < p.minRiskTicks) return null;
     const path = pathOf(d, en, sl), fee = p.feeUsd / (risk * d.tick * p.pointValue);

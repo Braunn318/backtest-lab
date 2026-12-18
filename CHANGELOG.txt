@@ -9,7 +9,7 @@ a konektorem v12; bez stažených dnů obrazovka řekne, co chybí. Ostatní obr
 - Kontrola detektoru: 20 výskytů k porovnání s NT8; do potvrzení svítí „detektor neověřen“.
 - Parametry v levém panelu, výpočet na pozadí, export výskytů a konstelací do CSV přes dialog.
 - Oprava: Lab našel starou složku exportu, když má deník nastavenou vlastní složku AI exportu.
-- Testy: tests/retest.test.js. 298 testů.
+- Testy: tests/retest.test.js. 306 testů.
 
 ## 0.5.204 - 2026-12-06
 Srozumitelnost Diagnózy – oprava „dopadu“ (docs/ZADANI_LAB_SROZUMITELNOST.md).

@@ -22,6 +22,7 @@ require('../app/ui-context.js');
 require('../app/ui-risk.js');
 require('../app/ui-diagnosis.js');
 require('../app/ui-whatif.js');
+require('../app/ui-retest.js');
 
 function ctxOf(raws, views = {}) {
   const records = normAll(raws);
@@ -45,6 +46,7 @@ test('navigace: Diagnóza · Co kdyby · Data · Pokročilé (sbalené) – Souh
   assert.deepEqual(SM.NAV, [
     { screen: 'diagnosis' },
     { screen: 'whatif' },
+    { screen: 'retest' },
     { group: 'data', label: 'Data', screens: ['health'] },
     { group: 'advanced', label: 'Pokročilé', screens: ['sltp', 'levels', 'context', 'risk'] }
   ]);

@@ -4,10 +4,11 @@
 // (rozbalené sekce, co se vrací při změně deníku). Nic o obchodech.
 
 (function (root, factory) {
-  const api = factory();
+  const isNode = typeof module !== 'undefined' && module.exports;
+  const api = factory(isNode ? require('./retest-params.js') : root.LabRetestParams);
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.LabViews = api;
-}(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+}(typeof globalThis !== 'undefined' ? globalThis : this, function (RetestParams) {
 
   // Číselná nastavení analýz a jejich povolený rozsah. risk* = pravidlo
   // simulátoru dne (prázdné = vypnuté), jednotka R, velikost pozice a účtu.
@@ -24,13 +25,13 @@
   // updateTestChannel = povolit testovací (pre-release) verze při ruční kontrole aktualizací.
   const BOOL_VIEWS = new Set(['includeSkipLive', 'includeNoFill', 'includeSkipped', 'showOutsideIndex', 'navAdvancedOpen', 'updateTestChannel']);
   // howToClosed = obrazovky se sbaleným rámečkem „Jak číst tuto obrazovku“ (výchozí rozbalený).
-  const OBJECT_VIEWS = ['openSections', 'whatif', 'diagWords', 'howToClosed'];
+  const OBJECT_VIEWS = ['openSections', 'whatif', 'diagWords', 'howToClosed', 'retest'];
   const VIEW_KEYS = ['journalId', 'dateFrom', 'dateTo', 'instrument', 'setupCode', 'includeSkipLive', 'includeNoFill', 'includeSkipped', 'showOutsideIndex', 'navAdvancedOpen', 'updateTestChannel', 'sourceDir', 'theme', 'screen', 'unitMode', ...Object.keys(VIEW_NUMBERS), ...OBJECT_VIEWS];
 
   // Rozbalené sekce, zvlášť pro každou obrazovku: { sltp: ['mae', 'grid'], … }.
   // Výchozí stav je sbaleno – ukládá se jen to, co uživatel rozbalil.
-  const SECTION_SCREENS = ['health', 'sltp', 'levels', 'context', 'risk', 'diagnosis', 'whatif'];
-  const HOWTO_SCREENS = ['diagnosis', 'whatif', 'health'];
+  const SECTION_SCREENS = ['health', 'sltp', 'levels', 'context', 'risk', 'diagnosis', 'whatif', 'retest'];
+  const HOWTO_SCREENS = ['diagnosis', 'whatif', 'health', 'retest'];
   const SECTION_ID = /^[a-z0-9-]{1,40}$/;
   const MAX_OPEN = 40;
 
@@ -152,6 +153,10 @@
       } else if (key === 'diagWords') {
         const w = sanitizeWords(v);
         if (w) out[key] = w;
+      } else if (key === 'retest') {
+        // M2 retest: odchylky parametrů a podpis detektoru, který uživatel ověřil v grafu.
+        const r = RetestParams.sanitizeView(v);
+        if (r) out[key] = r;
       } else if (key === 'unitMode') {
         // Jednotka vzdáleností – ukládá se jen nevýchozí „body“.
         if (v === 'points') out[key] = 'points';

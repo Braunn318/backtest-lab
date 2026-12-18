@@ -32,7 +32,14 @@
     { term: 'Skupina', text: 'Část obchodů se stejnou hodnotou pole (např. stejný setup). Kliknutím na řádek tabulky se pod kartou ukážou jen její obchody.' },
     { term: 'Nerozhodnuto', text: 'Obchod, u kterého z dat nejde říct, jak by skončil s jiným SL nebo cílem (chybí MFE, MAE nebo pohyb po výstupu). Do P/L varianty nevstupuje.' },
     { term: 'Nejhorší případ', text: 'P/L varianty, kdyby všechny nerozhodnuté obchody skončily na SL (−1 R). Spodní hranice toho, co varianta mohla udělat.' },
-    { term: 'Legacy', text: 'Starší obchody s nejistou konvencí ticků. Do P/L v $ vstupují, do R a ticků ne.' }
+    { term: 'Legacy', text: 'Starší obchody s nejistou konvencí ticků. Do P/L v $ vstupují, do R a ticků ne.' },
+    { term: 'Konstelace', text: 'Jedna kombinace vstupu, SL, cíle a nejvýš dvou podmínek kontextu (např. typ zóny a čas). M2 retest jich projde stovky tisíc.' },
+    { term: 'Výběr a ověření', aliases: ['Výběr', 'Ověření'], text: 'Historie se rozdělí podle data. Konstelace se hledají jen v první části (výběr), druhá část (ověření) ukáže, jestli fungují i na dnech, ze kterých nebyly vybrané.' },
+    { term: 'Spodní hranice', text: 'Opatrný odhad průměru: kdyby se dny namíchaly jinak, v 95 % případů by vyšel lepší. Malý vzorek má hranici nízko, i když průměr vypadá dobře.', formula: '5. percentil průměru z 1 000 náhodných výběrů dnů' },
+    { term: 'Síla', text: 'Jak daleko je průměr od nuly vzhledem k nejistotě. Porovnává se s tím, co nejlepší konstelace dokáže na zamíchaných výsledcích.', formula: 'průměr R ÷ (chyba průměru po dnech + 0,05)' },
+    { term: 'Náhoda / předběžně / drží', aliases: ['Štítek', 'Náhoda', 'Drží'], text: 'Náhoda: stejně dobrou konstelaci najde stroj i v zamíchaných datech, nebo v ověření nevydělala. Předběžně: nad hranicí náhody, ale ověření má pod 30 obchodů. Drží: nad hranicí náhody a kladná v ověření s aspoň 30 obchody.' },
+    { term: 'PF', aliases: ['Profit factor'], text: 'Kolik vydělané R připadá na jedno ztracené. Pod 1 je výsledek ztrátový.', formula: 'součet zisků ÷ součet ztrát' },
+    { term: 'Propad', aliases: ['Největší propad'], text: 'Největší pokles equity z vrcholu na dno, v R.' }
   ];
 
   // Najde pojem podle názvu nebo aliasu (bez ohledu na velikost písmen).
@@ -60,6 +67,13 @@
       '„Co vyplnit" řadí pole podle toho, která analýza na ně čeká nejvíc; „Kdy to bude" odhaduje, kdy bude vzorek stačit.',
       'Kontroly 1–17 hledají v datech rozpory (SL na špatné straně, duplicity, nesoulad s dopočty deníku). Lab nic nepřepisuje – opravuje se v deníku.',
       'Dole je nastavení slov, podle kterých Diagnóza hledá emoce a technické chyby v poznámkách.'
+    ],
+    retest: [
+      'Stroj projde všechny stažené dny trhu, najde každý návrat k M2 nad volume zónou a odehraje na něm všechny varianty vstupu, SL a cíle. Tvoje obchody z deníku sem nevstupují.',
+      'Nejdřív porovnej 20 výskytů v „Kontrole detektoru“ se svým grafem. Dokud to nepotvrdíš, svítí „detektor neověřen“.',
+      'Čtyři odpovědi nahoře mluví o jednom pevném základu. Tabulka konstelací pod nimi ukazuje nejlepší kombinace z výběru a vedle, co tytéž kombinace udělaly v ověření.',
+      'Štítek „náhoda“ = stejně dobrou kombinaci najde stroj i v zamíchaných výsledcích, nebo v ověření nevydělala. „Předběžně“ = v ověření je pod 30 obchodů. „Drží“ = prošla obojím; i tak ji ověř v replayi.',
+      'Parametry vlevo mění, co stroj hledá a jak obchod vyhodnotí. Po změně spusť průchod znovu.'
     ]
   };
 

@@ -1,0 +1,352 @@
+'use strict';
+// M2 retest – ručně spočítané dny (docs/ZADANI_LAB_M2_RETEST.md §9).
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const PR = require('../app/retest-params.js');
+const D = require('../app/retest-detect.js');
+const S = require('../app/retest-sim.js');
+const E = require('../app/retest-eval.js');
+const { marketDay, mirrorFile, px, FIRST: F } = require('./helpers/market-day.js');
+
+const P = over => PR.clean({ feeUsd: 0, ...over });
+const prep = (file, p) => { const d = D.prepareDay(file, p); assert.equal(d.ok, true, d.reason); return d; };
+const longs = (file, p) => { const d = prep(file, p); return { d, ...D.detectSide(d, p) }; };
+
+// Zóna −4…4 (VPOC 0). M2 = svíčka 0 [6, 12], potvrzení svíčka 1 (low 13), test svíčka 2.
+const M2 = [12, 12, 6, 7, -50, 9];
+const CONFIRM = [13, 24, 13, 22, 80, 18];
+//           o   h   l  c   delta vpoc
+const TEST = [22, 22, 8, 11, 10, 9];          // zavře 2 ticky nad VPOC → A market na 11 + skluz
+
+test('1: M2 = poslední negativní svíčka, potvrzení do K svíček, zavření pod M2 ji ruší', () => {
+  const p = P();
+  const { d } = longs(marketDay([M2, CONFIRM, TEST]), p);
+  assert.deepEqual(D.findM2(d, p), [{ m2: F, confirm: F + 1 }]);
+  // Potvrzení až 4. svíčkou: K 5 ano, K 3 ne.
+  const slow = marketDay([M2, [7, 12, 7, 8, 5, 8], [8, 12, 8, 9, 5, 8], [9, 12, 8, 10, 5, 9], CONFIRM]);
+  assert.deepEqual(D.findM2(prep(slow, p), p), [{ m2: F, confirm: F + 4 }]);
+  assert.deepEqual(D.findM2(prep(slow, P({ K: 3 })), P({ K: 3 })), []);
+  // Dvě negativní: platí poslední.
+  const two = marketDay([[20, 20, 10, 12, -5, 12], M2, CONFIRM]);
+  assert.deepEqual(D.findM2(prep(two, p), p).map(x => x.m2), [F + 1]);
+  // Mezi M2 a potvrzením kladná svíčka zavřela pod low M2 → nic.
+  const broken = marketDay([M2, [3, 6, 2, 5, 5, 4], CONFIRM]);
+  assert.deepEqual(D.findM2(prep(broken, p), p), []);
+  // Low potvrzení přesně na high M2 nestačí.
+  assert.deepEqual(D.findM2(prep(marketDay([M2, [12, 24, 12, 22, 80, 18]], { rest: 12 }), p), p), []);
+});
+
+test('1: short je přesné zrcadlo longu – detekce i výsledky', () => {
+  const p = P(), file = marketDay([M2, CONFIRM, TEST, [11, 14, 10, 13, 5, 12], [13, 40, 12, 38, 5, 20]]);
+  const a = longs(file, p), m = D.mirror(prep(mirrorFile(file), p)), b = D.detectSide(m, p);
+  assert.equal(a.occurrences.length, 1);
+  assert.deepEqual(b.occurrences.map(o => ({ ...o, side: 0, zones: 0, lo: 0, hi: 0, zone: 0 })), a.occurrences.map(o => ({ ...o, side: 0, zones: 0, lo: 0, hi: 0, zone: 0 })));
+  const ra = S.simulate(a.d, a.occurrences[0], p, S.entriesOf(a.d, a.occurrences[0], p).entries.A, 'S1');
+  const rb = S.simulate(m, b.occurrences[0], p, S.entriesOf(m, b.occurrences[0], p).entries.A, 'S1');
+  assert.deepEqual([...ra.R].slice(0, 11), [...rb.R].slice(0, 11));
+  assert.equal(ra.risk, rb.risk);
+});
+
+test('2: VA a VPOC 30min svíčky, HVN podle násobku mediánu', () => {
+  const prof = D.toProfile([[0, 10], [1, 20], [2, 40], [3, 20], [4, 10]]);
+  assert.deepEqual(D.valueArea(prof, 70), { vpoc: 2, vah: 3, val: 1 });
+  // Medián 10; vrchol 5 cen po 60 → k 1,5 širší než k 3, k 10 nic.
+  const rows = []; for (let i = 0; i < 40; i++) rows.push([i, i >= 18 && i <= 22 ? 60 : 10]);
+  const at = k => D.hvnZones(D.toProfile(rows), k, 5).zones;
+  assert.equal(D.hvnZones(D.toProfile(rows), 2, 5).median, 10);
+  const span = k => at(k).map(z => [z.lo, z.hi]);
+  assert.deepEqual(span(5), [[19, 21]]);   // průměr 5 cen ≥ 50
+  assert.deepEqual(span(3), [[17, 23]]);   // ≥ 30
+  assert.deepEqual(span(2), [[16, 24]]);   // ≥ 20
+  assert.deepEqual(at(10), []);
+  assert.equal(at(3)[0].strength, 6);
+});
+
+test('2: nic z budoucnosti – svíčky po okamžiku nezmění zóny, VWAP ani high', () => {
+  const p = P();
+  const a = prep(marketDay([M2, CONFIRM, TEST, [11, 14, 10, 13, 5, 12]]), p);
+  const b = prep(marketDay([M2, CONFIRM, [22, 90, 8, 80, 999, 70, 5000], [80, 120, 70, 100, 5, 90, 9000]]), p);
+  const view = d => { const s = D.stateAt(d, F + 1, p); return JSON.stringify([s.hvn, s.va30, s.vpoc30, s.day, s.vwap, s.high, s.low]); };
+  assert.equal(view(a), view(b));
+  // Kontext výskytu (mimo hodnot testovací svíčky) také.
+  const ctx = d => { const o = D.detectSide(d, p).occurrences[0], c = E.contextOf(d, o, p, { prev: null, atr: 100, open: null, openIdx: -1 }); for (const x of E.DIMS) if (x.test) delete c[x.key]; return c; };
+  assert.deepEqual(ctx(a), ctx(b));
+  // Půlhodina, která teprve běží, se v profilu bere z minut, ne z budoucího profilu.
+  const file = marketDay([M2, CONFIRM, TEST]);
+  file.bars30m.push({ t: new Date(Date.parse(file.bars30m[1].t) + 30 * 60000).toISOString(), vpoc: [px(500)], profile: [[px(500), 1e6]] });
+  assert.equal(view(prep(file, p)), view(prep(marketDay([M2, CONFIRM, TEST]), p)));
+});
+
+test('2: setup jen nad zónou; zóna celá nad hranou M2 se nebere; nejbližší + počet dalších', () => {
+  const p = P();
+  const o = longs(marketDay([M2, CONFIRM, TEST]), p).occurrences[0];
+  assert.ok(o.zone.hi <= o.hi && 22 > o.zone.hi - 20000);
+  assert.equal(o.zonesMore, o.zones.length - 1);
+  // Objem jen vysoko nad cenou → žádná zóna pod, výskyt nevznikne.
+  const high = [[100, 400], [101, 100], [99, 100]];
+  const r = longs(marketDay([M2, CONFIRM, TEST], { halves: [high, high] }), P({ hvnK: 10 }));
+  assert.equal(r.stats.m2, 1);
+  assert.equal(r.occurrences.length, 0);
+});
+
+test('3: test, hloubka návratu, číslo testu, platnost do zavření pod M2', () => {
+  const p = P();
+  const bars = [M2, CONFIRM, TEST, [11, 14, 10, 13, 5, 12], [14, 30, 13, 28, 5, 20], [28, 28, 12, 20, 5, 22], [20, 20, 2, 4, -9, 10], [4, 9, 3, 8, 5, 6]];
+  const { occurrences: o } = longs(marketDay(bars, { rest: 40 }), p);
+  const mine = o.filter(x => x.m2 === F);
+  assert.deepEqual(mine.map(x => [x.test - F, x.testNo, x.pullback, x.sigEnd - F, x.validEnd - F, x.broken]), [
+    [2, 1, 24 - 8, 4, 6, true],     // od high 24 k low 8; opuštění až svíčkou 4
+    [5, 2, 30 - 12, 6, 6, true]     // druhý návrat po celé svíčce nad M2
+  ]);
+});
+
+const only = (bars, over, opts) => { const p = P(over), r = longs(marketDay(bars, { rest: 60, ...opts }), p); const o = r.occurrences.find(x => x.m2 === F && x.testNo === 1); return { p, d: r.d, o, ...S.entriesOf(r.d, o, p) }; };
+const rel = x => x && [x.fill === undefined ? null : x.fill - F, x.price - 20000, x.kind, !!x.unfilled];
+
+test('4 + 5: varianta A a pravidlo exekuce', () => {
+  assert.deepEqual(rel(only([M2, CONFIRM, TEST]).entries.A), [2, 12, 'market', false]);   // 11 + 1 skluz
+  // Zavření přesně na VPOC = žádný vstup A.
+  assert.equal(only([M2, CONFIRM, [22, 22, 8, 9, 10, 9]]).entries.A, null);
+  // Dvě ceny VPOC: musí být nad oběma.
+  assert.equal(only([M2, CONFIRM, [22, 22, 8, 11, 10, [9, 11]]]).entries.A, null);
+  // 5 ticků nad VPOC → limit VPOC + 3 = 12; dotek nestačí, průchod ano.
+  const far = [22, 22, 8, 14, 10, 9];
+  const touch = [M2, CONFIRM, far, [14, 20, 12, 18, 5, 15]], thru = [M2, CONFIRM, far, [14, 20, 11, 18, 5, 15]];
+  assert.deepEqual(rel(only(touch).entries.A), [null, 12, 'limit', true]);
+  assert.deepEqual(rel(only(touch, { limitFill: 'touch' }).entries.A), [3, 12, 'limit', false]);
+  assert.deepEqual(rel(only(thru).entries.A), [3, 12, 'limit', false]);
+  // Přesně 3 ticky = ještě market.
+  assert.equal(only([M2, CONFIRM, [22, 22, 8, 12, 10, 9]]).entries.A.kind, 'market');
+  // Limit zaniká s platností: zavření pod M2 před naplněním… svíčka, která limit projde, ho plní.
+  assert.equal(only([M2, CONFIRM, far, [14, 20, 13, 18, 5, 15]]).entries.A.unfilled, true);
+});
+
+test('4: varianty B, C, D, D stop, E a P', () => {
+  const weak = [22, 22, 8, 9, -30, 12];                         // test zavře pod VPOC, delta −
+  const b = only([M2, CONFIRM, weak, [9, 12, 7, 11, 20, 9]]);   // zavře 2 nad VPOC a delta se otočí
+  assert.equal(b.entries.A, null);
+  assert.deepEqual(rel(b.entries.B), [3, 12, 'market', false]);
+  assert.deepEqual(rel(b.entries.C), [3, 12, 'market', false]);
+  assert.deepEqual(rel(b.entries.BC), [3, 12, 'market', false]);
+  assert.equal(b.entries.F.via, 'B');
+  assert.equal(b.entries.AF.via, 'B');
+  // Minimální delta pro C.
+  assert.equal(only([M2, CONFIRM, weak, [9, 12, 7, 11, 20, 9]], { minDelta: 25 }).entries.C, null);
+  // B nenastane, když test sám zavřel nad VPOC.
+  assert.equal(only([M2, CONFIRM, TEST, [9, 12, 7, 11, 20, 9]]).entries.B, null);
+  // Signál B: pravidlo „zavře uvnitř M2“ odmítne zavření nad high M2 (12).
+  const above = [M2, CONFIRM, weak, [9, 15, 7, 14, 20, 12]];
+  assert.equal(only(above).signals.B - F, 3);
+  assert.equal(only(above, { signalRule: 'inside' }).signals.B, -1);
+  // Inside bar (svíčka 3 uvnitř testu), průraz high 11 a zavření nad VPOC.
+  const ib = only([M2, CONFIRM, weak, [10, 11, 9, 10, -5, 10], [10, 14, 9, 13, -5, 11]]);
+  assert.deepEqual(rel(ib.entries.D), [4, 14, 'market', false]);
+  assert.deepEqual(rel(ib.entries.DS), [4, 13, 'stop', false]);   // 11 + 1 tick + skluz
+  // P: limit na hraně 12, plní se testem bez ohledu na OF.
+  assert.deepEqual(rel(b.entries.P), [2, 12, 'limit', false]);
+  assert.equal(only([M2, CONFIRM, [22, 22, 12, 20, 5, 18]]).entries.P.unfilled, true);
+});
+
+const T = k => S.TARGETS.findIndex(x => x.key === k);
+test('6: SL S1–S3, cíl v R, SL i cíl v jedné svíčce = SL, časový stop, poplatek', () => {
+  const x = only([M2, CONFIRM, TEST, [11, 20, 11, 19, 5, 15], [19, 30, 18, 29, 5, 25]]);
+  const s1 = S.simulate(x.d, x.o, x.p, x.entries.A, 'S1');       // vstup 12, SL 5 → riziko 7
+  assert.equal(s1.risk, 7);
+  assert.equal(s1.R[T('r1')], 1);                                  // 19 ve svíčce 3 (high 20)
+  assert.equal(s1.R[T('r2')], 2);                                  // 26 ve svíčce 4
+  assert.equal(S.simulate(x.d, x.o, x.p, x.entries.A, 'S3').risk, 12 - 7);
+  assert.equal(S.simulate(x.d, x.o, P({ s2MaxPoints: 1 }), x.entries.A, 'S2').risk, 4);
+  // Svíčka s low 5 (SL) i high 30 (cíl) → SL.
+  const both = only([M2, CONFIRM, TEST, [11, 30, 5, 28, 5, 20]]);
+  const r = S.simulate(both.d, both.o, both.p, both.entries.A, 'S1');
+  assert.equal(r.R[T('r2')], -1); assert.equal(r.both, true);
+  // Otevření pod SL → horší než −1R.
+  const gap = only([M2, CONFIRM, TEST, [-2, 0, -3, -1, 5, -1]]);
+  assert.equal(S.simulate(gap.d, gap.o, gap.p, gap.entries.A, 'S1').R[T('r1')], -2);
+  // Nic nezasaženo → konec okna za zavření − skluz.
+  const flat = only([M2, CONFIRM, TEST, [12, 13, 11, 12, 5, 12]], {}, { rest: 14 });
+  const f = S.simulate(flat.d, flat.o, flat.p, flat.entries.A, 'S1');
+  assert.equal(f.how[T('r2')], 'time'); assert.equal(f.R[T('r2')], (14 - 1 - 12) / 7);
+  // Poplatek 1,86 $ při riziku 7 ticků = 1,75 b × 5 $ = 8,75 $.
+  const fee = S.simulate(x.d, x.o, P({ feeUsd: 1.86 }), x.entries.A, 'S1');
+  assert.ok(Math.abs(fee.R[T('r1')] - (1 - 1.86 / 8.75)) < 1e-12);
+  // Vstupní svíčka limitu: cíl se počítá jen zavřením, SL dotykem.
+  const p = only([M2, CONFIRM, [22, 30, 8, 11, 10, 9]]);
+  assert.notEqual(S.simulate(p.d, p.o, p.p, p.entries.P, 'S1').how[T('r0.5')], null);
+  const deep = only([M2, CONFIRM, [22, 60, 5, 40, 10, 9]]);
+  assert.equal(S.simulate(deep.d, deep.o, deep.p, deep.entries.P, 'S1').R[T('r2')], -1);
+});
+
+test('6: cíl hladinou, „aspoň 1R“, částečný výstup a BE', () => {
+  // Vstup 12, SL 5, 1R = 19, 2R = 26. High dne při signálu = 24 (potvrzení).
+  const run = only([M2, CONFIRM, TEST, [11, 18, 11, 17, 5, 15], [17, 25, 16, 24, 5, 22], [24, 30, 23, 29, 5, 26]]);
+  const r = S.simulate(run.d, run.o, run.p, run.entries.A, 'S1');
+  assert.equal(S.levelsAbove(run.d, F + 2, run.p, 20012).dhigh, 20024);
+  assert.ok(Math.abs(r.R[T('l:dhigh')] - 12 / 7) < 1e-12);
+  assert.equal(r.R[T('p:1-2')], 1.5);
+  // Po 1R návrat na vstup → půlka 1R, zbytek 0.
+  const be = only([M2, CONFIRM, TEST, [11, 20, 11, 19, 5, 15], [19, 19, 12, 13, 5, 15], [13, 40, 13, 39, 5, 30]]);
+  const b = S.simulate(be.d, be.o, be.p, be.entries.A, 'S1');
+  assert.equal(b.R[T('p:1-2')], 0.5); assert.equal(b.how[T('p:1-2')], 'be');
+  // Svíčka dojde na 1R i zpět na vstup → pořadí neznáme → zbytek na BE.
+  const same = only([M2, CONFIRM, TEST, [11, 20, 11, 19, 5, 15], [19, 40, 18, 39, 5, 22]]);
+  assert.equal(S.simulate(same.d, same.o, same.p, same.entries.A, 'S1').R[T('p:1-2')], 0.5);
+  // Bez 1R rovnou SL → −1, ne −0,5.
+  const sl = only([M2, CONFIRM, TEST, [11, 13, 4, 5, 5, 8]]);
+  assert.equal(S.simulate(sl.d, sl.o, sl.p, sl.entries.A, 'S1').R[T('p:1-2')], -1);
+  for (const k of ['vpoc30', 'hvn', 'vah30', 'dvpoc', 'dvah', 'vwap', 'dhigh']) {
+    const a = r.R[T('l:' + k)], m = r.R[T('m:' + k)];
+    if (!Number.isNaN(a) && r.how[T('l:' + k)] === 'target') assert.ok(m >= a, k);
+  }
+});
+
+test('9: den bez delty v okně je vyřazený a vypsaný s důvodem; starý soubor také', () => {
+  const holes = marketDay([M2, CONFIRM, TEST], { day: '2026-11-11' });
+  for (let i = F; i < F + 6; i++) { holes.bars[i].delta = null; holes.bars[i].vpoc = null; }   // 6 z 90 = 6,7 %
+  const old = { ...marketDay([M2, CONFIRM, TEST], { day: '2026-11-12' }), v: 1 };
+  const short = marketDay([M2, CONFIRM, TEST], { day: '2026-11-13', count: 40 });
+  const r = E.prepareDays([marketDay([M2, CONFIRM, TEST]), holes, old, short], P());
+  assert.deepEqual(r.days.map(x => x.d.day), ['2026-11-10']);
+  assert.deepEqual(r.excluded.map(x => [x.day, x.reason]), [
+    ['2026-11-11', 'bez delty 6 z 90 svíček v okně'], ['2026-11-12', 'bez delty a VPOC (starší soubor)'], ['2026-11-13', 'v okně jen 40 z 90 svíček']]);
+  // 4 z 90 (4,4 %) projde.
+  const few = marketDay([M2, CONFIRM, TEST]);
+  for (let i = F + 10; i < F + 14; i++) { few.bars[i].delta = null; few.bars[i].vpoc = null; }
+  assert.equal(E.prepareDays([few], P()).days.length, 1);
+});
+
+test('okno: pevný čas Berlín × podle otevření RTH v týdnu s posunem letního času', () => {
+  const t = (day, over) => { const w = D.windowOf(day, P(over)); return [D.berlin(w.from).slice(11), D.berlin(w.to).slice(11)]; };
+  assert.deepEqual(t('2026-11-10'), ['15:30', '17:00']);
+  assert.deepEqual(t('2026-10-28', { window: 'open' }), ['14:30', '16:00']);   // Evropa už zimní, USA ještě letní
+  assert.deepEqual(t('2026-10-28'), ['15:30', '17:00']);
+  assert.deepEqual(t('2026-07-01', { window: 'rth' }), ['15:30', '22:00']);
+});
+
+// ------------------------------------------------------------- vyhodnocení
+
+// Řádky s vymyšleným výsledkem: r(i, di) → R pro všechny vstupy / SL / cíle.
+function fakeRows(days, perDay, r, ctxOf = () => ({})) {
+  const rows = [];
+  for (let di = 0; di < days; di++) for (let k = 0; k < perDay; k++) {
+    const i = rows.length, ctx = Object.fromEntries(E.DIMS.map(x => [x.key, null]));
+    Object.assign(ctx, ctxOf(i, di));
+    const day = new Date(Date.UTC(2026, 0, 5 + di)).toISOString().slice(0, 10);
+    const R = Float64Array.from(S.TARGETS, (_, t) => r(i, di, t, ctx));
+    const sim = { R, how: [], mfeR: 1, maeR: 0.5, both: false, risk: 8 };
+    rows.push({ di, day, side: 'long', m2At: String(k), testAt: String(k), testT: di * 1e6 + k, ctx, entries: Object.fromEntries(S.ENTRIES.map(e => [e.key, { at: '15:40', price: 1, kind: 'limit', filled: true }])), sim: S.ENTRIES.map(() => S.STOPS.map(() => sim)) });
+  }
+  return rows;
+}
+
+test('7: výběr a ověření bez překryvu, pod 30 obchodů ve výběru se nic neřadí, ověření pořadí nemění', () => {
+  const rnd = E.seeded(1), p = P({ perms: 20 });
+  const rows = fakeRows(40, 2, () => (rnd() < 0.6 ? 2 : -1), i => ({ side: i % 2, testNo: i % 3 }));
+  const split = E.splitAt(40, 60);
+  assert.equal(split, 24);
+  const res = E.search(rows, split, 40, p);
+  assert.equal(res.inRows + res.outRows, 80);
+  assert.ok(res.top.length);
+  for (const c of res.top) assert.ok(c.is.n >= 30 && c.is.days <= 24 && c.oos.days <= 16);
+  // Přepsané ověření nezmění výběr ani pořadí.
+  const other = rows.map(x => (x.di < split ? x : { ...x, sim: x.sim.map(a => a.map(b => ({ ...b, R: b.R.map(() => -1) }))) }));
+  const again = E.search(other, split, 40, p);
+  const ids = x => x.top.map(c => [c.e, c.s, c.t, JSON.stringify(c.conds), c.boot]);
+  assert.deepEqual(ids(again), ids(res));
+  assert.ok(again.top.every(c => c.label === 'chance'));
+  // 14 dnů × 2 = 28 < 30 → nic.
+  assert.equal(E.search(rows.filter(r => r.di < 14), 14, 14, p).top.length, 0);
+});
+
+test('8: na náhodných datech nic „nedrží“; skutečný rozdíl projde', () => {
+  const p = P({ perms: 60 });
+  let holds = 0;
+  for (const seed of [3, 4, 5, 6]) {
+    const rnd = E.seeded(seed);
+    const rows = fakeRows(100, 4, () => { const x = rnd(); return x < 1 / 3 ? 2 : -1; }, () => ({ side: Math.floor(rnd() * 2), zoneType: Math.floor(rnd() * 3), testNo: Math.floor(rnd() * 3), weekday: Math.floor(rnd() * 5), height: Math.floor(rnd() * 3) }));
+    const res = E.search(rows, 60, 100, p);
+    assert.ok(res.tested > 100 && res.threshold > 0);
+    holds += res.top.filter(c => c.label === 'holds').length;
+  }
+  assert.equal(holds, 0);
+  const rnd = E.seeded(9);
+  const real = fakeRows(100, 4, (_i, _d, _t, c) => (rnd() < (c.zoneType === 1 ? 0.65 : 0.3) ? 2 : -1), () => ({ zoneType: Math.floor(rnd() * 3), side: Math.floor(rnd() * 2) }));
+  const res = E.search(real, 60, 100, p);
+  assert.equal(res.top[0].label, 'holds');
+  assert.ok(res.top[0].conds.some(([k, v]) => k === 'zoneType' && v === 1));
+});
+
+test('vstup P nesmí mít podmínku z testovací svíčky (tu v okamžiku naplnění nezná)', () => {
+  const rnd = E.seeded(2);
+  const rows = fakeRows(60, 3, (_i, _d, _t, c) => (c.testDelta ? 2 : -1), () => ({ testDelta: rnd() < 0.5 ? 1 : 0, side: rnd() < 0.5 ? 1 : 0 }));
+  const testDims = E.DIMS.filter(x => x.test).map(x => x.key);
+  const res = E.search(rows, 36, 60, P({ perms: 20 }));
+  assert.ok(res.top.some(c => c.conds.some(([k]) => testDims.includes(k))));
+  assert.ok(res.top.filter(c => c.e === 'P').every(c => c.conds.every(([k]) => !testDims.includes(k))));
+});
+
+test('celý běh: pokrytí, výskyty s časy, odpovědi, citlivost a CSV', () => {
+  const files = [];
+  for (let i = 0; i < 12; i++) files.push(marketDay([M2, CONFIRM, TEST, [11, 20, 11, 19, 5, 15], [19, 30, 18, 29, 5, 25]], { day: `2026-11-${String(9 + i + (i > 4 ? 2 : 0) + (i > 9 ? 2 : 0)).padStart(2, '0')}`, rest: 29 }));
+  const res = E.run(files, { perms: 20, feeUsd: 0 });
+  assert.equal(res.coverage.days, 12);
+  assert.equal(res.stats.occurrences, res.occurrences.length);
+  const o = res.occurrences.find(x => x.side === 'long');
+  assert.deepEqual([o.m2At, o.confirmAt, o.testAt, o.entries.A.at, o.entries.A.price], ['15:31', '15:32', '15:33', '15:33', px(12)]);
+  assert.deepEqual([o.m2Low, o.m2High], [px(6), px(12)]);
+  assert.equal(res.top.length, 0, 'pod 30 obchodů se neřadí');
+  assert.equal(res.sensitivity.length, 13);
+  assert.ok(res.answers.entries.find(x => x.key === 'A').all.n >= 12);
+  const csv = E.occurrencesCsv(res).split('\r\n');
+  assert.equal(csv.length, res.occurrences.length + 2);
+  assert.equal(csv[0].split(';').length, csv[1].split(';').length);
+  assert.ok(E.constellationsCsv(res).startsWith('\uFEFFPořadí;'));
+  JSON.stringify(res);
+});
+
+test('pohledy: ukládají se jen odchylky parametrů a podpis ověřeného detektoru; změna detektoru ověření ruší', () => {
+  const V = require('../app/views.js');
+  const key = PR.detectorKey({});
+  const saved = V.sanitizeViews({ retest: { params: { K: 8, root: 'es', feeUsd: 'x', junk: 1 }, verified: key, trades: [1] } });
+  assert.deepEqual(saved.retest, { params: { K: 8 }, verified: key });
+  assert.equal(V.sanitizeViews({ retest: { params: {} } }).retest, undefined);
+  assert.notEqual(PR.detectorKey({ K: 8 }), key);
+  assert.equal(PR.detectorKey({ slipTicks: 2 }), key);
+  assert.deepEqual(V.sanitizeViews(V.forJournalChange(saved)).retest, saved.retest);
+});
+
+test('lib/market: dny podle kořene, podpis se změní s daty, cizí soubory se přeskočí', () => {
+  const MK = require('../lib/market.js'), path = require('path');
+  const tree = { market: ['ES', 'x y', 'NQ'], ES: ['2026-11-11.json', '2026-11-10.json', 'index.json', '2026-11-12.json.tmp'], NQ: [] };
+  const fs = { existsSync: () => true, readdirSync: d => tree[path.basename(d)], statSync: f => ({ isDirectory: () => true, size: f.length, mtimeMs: 5 }) };
+  const list = MK.listMarket(fs, path.join('X', 'ai'));
+  assert.deepEqual(list.map(r => [r.root, r.days.map(d => d.day)]), [['ES', ['2026-11-10', '2026-11-11']]]);
+  const sig = MK.signature(list[0].days);
+  assert.notEqual(MK.signature([list[0].days[0], { ...list[0].days[1], mtime: 6 }]), sig);
+  assert.deepEqual(MK.listMarket({ existsSync: () => false }, 'X'), []);
+});
+
+test('obrazovka: vykreslí se bez dat i s výsledkem, bez zakázaných slov, štítek detektoru podle ověření', () => {
+  globalThis.window = globalThis;
+  for (const f of ['labels', 'glossary', 'overview', 'ui-common', 'ui-retest']) require(`../app/${f}.js`);
+  const scr = window.LabScreens.retest, FORBIDDEN = /doporuč|nastav si|optimáln|vyhýbej|undefined|NaN/i;
+  scr._state.plan = { roots: [], files: 0 };
+  assert.match(scr.render({ views: {} }), /Historie trhu/);
+  const files = [];
+  for (let i = 0; i < 40; i++) { const d = new Date(Date.UTC(2026, 5, 1 + i)); if (d.getUTCDay() % 6) files.push(marketDay([M2, CONFIRM, TEST, [11, 20, 11, 19, 5, 15], i % 3 ? [19, 30, 18, 29, 5, 25] : [19, 19, 2, 3, -5, 9]], { day: d.toISOString().slice(0, 10), rest: 40 })); }
+  const res = E.run(files, { perms: 20, minN: 10, K: 3 });
+  assert.ok(res.top.length);
+  Object.assign(scr._state, { result: res, key: 'k', paramsKey: 'k', plan: { files: 28, roots: [{ root: 'ES', days: 28, from: '2026-06-01', to: '2026-07-10' }] } });
+  for (const selected of [0, -1]) {
+    scr._state.selected = selected;
+    const html = scr.render({ views: {} });
+    assert.equal(FORBIDDEN.test(html), false, (html.match(FORBIDDEN) || [])[0]);
+    assert.match(html, /detektor neověřen/);
+  }
+  assert.match(scr.render({ views: { retest: { verified: res.detectorKey } } }), /detektor ověřen/);
+  assert.equal(scr.answerList(res).length, 4);
+  assert.match(scr.sidebar({}), /data-rt-param="K"/);
+  // Výsledek bez jediného výskytu se také vykreslí.
+  scr._state.result = E.run([marketDay([[0, 1, 0, 1, 5, 0]])], { perms: 20 });
+  assert.equal(FORBIDDEN.test(scr.render({ views: {} })), false);
+});

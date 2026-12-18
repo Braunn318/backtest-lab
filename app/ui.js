@@ -116,6 +116,12 @@
     state.journal = { id, name: meta.name, inIndex: meta.inIndex, updatedAt: data.updatedAt, records: data.records };
   }
 
+  // Samostatná obrazovka si po změně zdroje nebo ručním načtení zjistí data znovu.
+  function refreshScreen() {
+    const screen = window.LabScreens[currentScreen()];
+    if (screen.refresh) screen.refresh(screenApi());
+  }
+
   async function reloadAll() {
     await loadJournals();
     await loadJournal();
@@ -131,6 +137,13 @@
 
   function renderSidebar() {
     const screen = currentScreen();
+    // Samostatná obrazovka (M2 retest) na deníku nezávisí – výběr deníku se schová, parametry má v panelu.
+    const own = window.LabScreens[screen];
+    $('filters').hidden = !!own.standalone;
+    $('unitToggle').hidden = !!own.standalone;
+    document.querySelectorAll('[data-journal-only]').forEach(el => { el.hidden = !!own.standalone; });
+    $('retestParams').hidden = !own.sidebar;
+    if (own.sidebar) $('retestParams').innerHTML = own.sidebar(state.views);
     document.querySelectorAll('#nav button[data-screen]').forEach(b => b.classList.toggle('active', b.dataset.screen === screen));
     // Skupina Pokročilé: ve výchozím stavu sbalená, rozbalení se pamatuje
     // (views.navAdvancedOpen). Sbalená nechá vidět jen právě otevřenou obrazovku.
@@ -189,6 +202,7 @@
     $('sourcePath').textContent = state.sourceDir || '—';
     $('sourceOrigin').textContent = {
       override: 'Nastaveno ručně v Labu.',
+      'journal-export': 'Vlastní složka AI exportu (z nastavení deníku).',
       'journal-custom': 'Vlastní datová složka deníku (z jeho nastavení).',
       default: 'Výchozí umístění deníku.'
     }[state.sourceOrigin] || '';
@@ -243,6 +257,14 @@
     $('screenQuestion').textContent = screen.question;
     const content = $('content');
     const errorBox = state.error ? `<div class="error">${esc(state.error)}</div>` : '';
+    if (screen.standalone) {
+      let body;
+      try { body = screen.render({ views: state.views }); } catch (err) { body = `<div class="error">Obrazovku nejde vykreslit: ${esc(err && err.message)}</div>`; }
+      content.innerHTML = (body.includes('class="st st-') ? window.LabUI.stateLegend() : '') + body;
+      screen.mount(screenApi());
+      if (window.LabUpdatesUI) window.LabUpdatesUI.ready();
+      return;
+    }
     if (!state.journal) {
       content.innerHTML = errorBox + '<div class="card empty-state">Žádný deník k zobrazení. Zkontroluj zdroj dat vlevo.</div>';
       return;
@@ -277,16 +299,23 @@
 
   // ------------------------------------------------------------- události
 
+  const screenApi = () => ({ get views() { return state.views; }, setView, render });
+
   function bind() {
     document.querySelectorAll('#nav button[data-screen]').forEach(b => b.addEventListener('click', () => goTo(b.dataset.screen)));
     $('navAdvanced').addEventListener('click', () => { setView('navAdvancedOpen', !state.views.navAdvancedOpen); renderSidebar(); });
     // Ovládání uvnitř obrazovky (Co kdyby, nastavení diagnózy): obrazovka si událost
     // vyřídí sama přes onClick / onChange a vrátí true.
-    const screenApi = () => ({ views: state.views, setView, render });
     $('content').addEventListener('click', e => {
       const screen = window.LabScreens[currentScreen()];
       if (screen.onClick) screen.onClick(e, screenApi(), lastCtx);
     });
+    // Parametry samostatné obrazovky v postranním panelu.
+    for (const [type, fn] of [['click', 'onClick'], ['change', 'onChange']]) $('retestParams').addEventListener(type, e => {
+      const screen = window.LabScreens[currentScreen()];
+      if (screen[fn]) screen[fn](e, screenApi(), lastCtx);
+    });
+    $('retestParams').addEventListener('toggle', e => { const s = window.LabScreens[currentScreen()]; if (s.onToggle) s.onToggle(e); }, true);
     // Odkazy uvnitř obrazovek: „Podrobnosti →“, „Co vyplnit → Data“.
     $('content').addEventListener('click', e => {
       const link = e.target.closest && e.target.closest('a[data-goto]');
@@ -358,7 +387,7 @@
       setView('unitMode', state.views.unitMode === 'points' ? '' : 'points');
       render();
     });
-    $('reload').addEventListener('click', reloadAll);
+    $('reload').addEventListener('click', async () => { await reloadAll(); refreshScreen(); });
     $('sourceChoose').addEventListener('click', async () => {
       const dir = await api.chooseSourceDir();
       if (!dir) return;
@@ -366,13 +395,13 @@
       const res = await api.saveViews(state.views);
       if (res && res.ok) state.views = res.views;
       else state.error = (res && res.error) || 'Cestu nejde uložit.';
-      await reloadAll();
+      await reloadAll(); refreshScreen();
     });
     $('sourceDefault').addEventListener('click', async () => {
       delete state.views.sourceDir;
       const res = await api.saveViews(state.views);
       if (res && res.ok) state.views = res.views;
-      await reloadAll();
+      await reloadAll(); refreshScreen();
     });
     api.onSourceChanged(async () => {
       const y = window.scrollY;

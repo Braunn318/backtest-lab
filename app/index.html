@@ -350,6 +350,24 @@ details.trades>summary{cursor:pointer;color:var(--blue);font-size:12.5px;user-se
 .wi-table td,.wi-table th{font-size:13px}
 .wi-table tr.strong td{background:rgba(var(--blue-rgb),.06)}
 .wi-cut{margin:0;padding-left:20px;line-height:1.6;font-size:13.5px}
+/* M2 retest. */
+[hidden]{display:none!important}
+.rt-answers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+@media(max-width:1100px){.rt-answers{grid-template-columns:1fr}}
+.rt-buttons{margin-top:0}
+.rt-top td{font-size:12.5px}
+.rt-row{cursor:pointer}
+.rt-row:hover td{background:rgba(var(--tint-rgb),.04)}
+.rt-list{max-height:420px;margin-top:8px}
+.rt-dot{stroke:none}.rt-dot.s-actual{fill:var(--text2)}.rt-dot.s-variant{fill:var(--blue)}
+.ch-lab.rt-ylab{text-anchor:end}
+.rt-group{border-top:1px solid var(--line);padding:7px 0}
+.rt-group>summary{cursor:pointer;font-size:12.5px;font-weight:700;color:var(--text2)}
+.rt-field{display:block;margin:8px 0 0}
+.rt-field>span{display:block;color:var(--muted);font-size:11.5px;margin-bottom:3px}
+.rt-field[title]>span{text-decoration:underline dotted;text-underline-offset:3px;cursor:help}
+.rt-changed{color:var(--blue);font-size:10px}
+.side-group input[type="text"],.side-group input[type="time"]{width:100%;background:var(--panel);border:1px solid var(--line);color:var(--text);padding:8px 9px;border-radius:9px}
 /* Aktualizace. */
 .btn.primary{background:var(--blue);color:var(--btn-primary-text);border-color:var(--blue)}
 .btn:disabled{opacity:.5;cursor:default}
@@ -371,6 +389,7 @@ details.trades>summary{cursor:pointer;color:var(--blue);font-size:12.5px;user-se
     <nav class="nav" id="nav">
       <button type="button" data-screen="diagnosis">Diagnóza<span class="q">Kde ztrácím a kde vydělávám?</span></button>
       <button type="button" data-screen="whatif">Co kdyby<span class="q">Jiná pravidla dne, cíl nebo SL</span></button>
+      <button type="button" data-screen="retest">M2 retest<span class="q">Průchod celou historií trhu</span></button>
       <button type="button" data-screen="health">Data<span class="q">Zdraví dat a co vyplnit</span></button>
       <button type="button" class="nav-group" id="navAdvanced" aria-expanded="false" aria-controls="navAdvancedList">Pokročilé <span class="nav-chev">▸</span></button>
       <div class="nav-sub collapsed" id="navAdvancedList">
@@ -381,11 +400,13 @@ details.trades>summary{cursor:pointer;color:var(--blue);font-size:12.5px;user-se
       </div>
     </nav>
 
-    <div class="side-group">
+    <div class="side-group" id="retestParams" hidden></div>
+
+    <div class="side-group" data-journal-only>
       <label class="toggle"><input type="checkbox" id="showOutsideIndex"> Ukázat soubory mimo index</label>
     </div>
 
-    <div class="side-group">
+    <div class="side-group" data-journal-only>
       <label class="toggle" id="skipLiveToggle"><input type="checkbox" id="includeSkipLive"> <span>Včetně obchodů, které bych naživo nevzal</span></label>
       <div class="hint" id="skipLiveHint"></div>
       <label class="toggle" id="noFillToggle" title="Nenaplněná limitka nebo nestihnutý setup vyplněný jako obchod (co by to udělalo). Ve výchozím stavu mimo výkon. Do fill rate patří vždy."><input type="checkbox" id="includeNoFill"> <span id="noFillLabel">Včetně no fill obchodů</span></label>
@@ -471,6 +492,7 @@ details.trades>summary{cursor:pointer;color:var(--blue);font-size:12.5px;user-se
 </dialog>
 <script src="glossary.js"></script>
 <script src="labels.js"></script>
+<script src="retest-params.js"></script>
 <script src="views.js"></script>
 <script src="units.js"></script>
 <script src="normalize.js"></script>
@@ -485,10 +507,14 @@ details.trades>summary{cursor:pointer;color:var(--blue);font-size:12.5px;user-se
 <script src="summary.js"></script>
 <script src="diagnosis.js"></script>
 <script src="whatif.js"></script>
+<script src="retest-detect.js"></script>
+<script src="retest-sim.js"></script>
+<script src="retest-eval.js"></script>
 <script src="ui-common.js"></script>
 <script src="ui-summary.js"></script>
 <script src="ui-diagnosis.js"></script>
 <script src="ui-whatif.js"></script>
+<script src="ui-retest.js"></script>
 <script src="ui-health.js"></script>
 <script src="ui-sltp.js"></script>
 <script src="ui-levels.js"></script>

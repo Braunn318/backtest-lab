@@ -1,0 +1,285 @@
+'use strict';
+// M2 retest – detektor (docs/ZADANI_LAB_M2_RETEST.md §2). Čisté funkce nad
+// souborem dne verze 2 z deníku (svíčky 1 min s deltou a VPOC, 30min svíčky
+// s profilem). Ceny se počítají v celých ticích. Short = zrcadlo: ceny a delta
+// se otočí a běží TÝŽ kód jako long, takže pravidla jsou z definice stejná.
+//
+// ŽÁDNÁ DATA Z BUDOUCNOSTI: každá hodnota „k okamžiku i“ bere jen svíčky
+// s indexem ≤ i a 30min svíčky, které do té doby skončily.
+
+(function (root, factory) {
+  const api = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  if (root) root.LabRetestDetect = api;
+}(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+
+  const MIN = 60000;
+  const TICKS = { ES: 0.25, MES: 0.25, NQ: 0.25, MNQ: 0.25 };
+
+  // ------------------------------------------------------------- čas
+
+  const fmtCache = new Map();
+  function localMs(ms, zone) {
+    let f = fmtCache.get(zone);
+    if (!f) {
+      f = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      fmtCache.set(zone, f);
+    }
+    const p = Object.fromEntries(f.formatToParts(ms).map(x => [x.type, Number(x.value)]));
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second);
+  }
+  // Místní čas dne (YYYY-MM-DD, HH:MM) v pásmu → ms UTC.
+  function zoned(day, hhmm, zone) {
+    const noon = Date.parse(`${day}T12:00:00Z`);
+    return Date.parse(`${day}T${hhmm}:00Z`) - (localMs(noon, zone) - noon);
+  }
+  const berlin = ms => new Date(localMs(ms, 'Europe/Berlin')).toISOString().slice(0, 16).replace('T', ' ');
+
+  function windowOf(day, p) {
+    if (p.window === 'fixed') return { from: zoned(day, p.winFrom, 'Europe/Berlin'), to: zoned(day, p.winTo, 'Europe/Berlin') };
+    const open = zoned(day, '09:30', 'America/New_York');
+    return { from: open, to: p.window === 'rth' ? zoned(day, '16:00', 'America/New_York') : open + p.openMinutes * MIN };
+  }
+
+  // ------------------------------------------------------------- profil
+
+  // Profil = { base, vol } – objem na cenách od base (v ticích).
+  function toProfile(rows) {
+    let lo = Infinity, hi = -Infinity;
+    for (const r of rows) { if (r[0] < lo) lo = r[0]; if (r[0] > hi) hi = r[0]; }
+    if (!(hi >= lo)) return { base: 0, vol: new Float64Array(0) };
+    const vol = new Float64Array(hi - lo + 1);
+    for (const r of rows) vol[r[0] - lo] += r[1];
+    return { base: lo, vol };
+  }
+
+  // Value area – stejné pravidlo jako deník (FJSnapshot.valueArea): VPOC = největší
+  // objem (při shodě blíž středu), pak po jedné ceně na stranu s větším objemem.
+  function valueArea(prof, pct) {
+    const idx = [];
+    let total = 0;
+    for (let i = 0; i < prof.vol.length; i++) if (prof.vol[i] > 0) { idx.push(i); total += prof.vol[i]; }
+    if (!idx.length) return null;
+    const v = i => prof.vol[idx[i]];
+    const mid = (idx.length - 1) / 2;
+    let k = 0;
+    for (let i = 1; i < idx.length; i++) if (v(i) > v(k) || (v(i) === v(k) && Math.abs(i - mid) < Math.abs(k - mid))) k = i;
+    let lo = k, hi = k, sum = v(k);
+    const target = total * pct / 100;
+    while (sum < target) {
+      const up = hi + 1 < idx.length ? v(hi + 1) : -1, down = lo > 0 ? v(lo - 1) : -1;
+      if (up < 0 && down < 0) break;
+      if (up >= down) { hi++; sum += up; } else { lo--; sum += down; }
+    }
+    return { vpoc: prof.base + idx[k], vah: prof.base + idx[hi], val: prof.base + idx[lo] };
+  }
+
+  function smooth(vol, width) {
+    const half = Math.floor(width / 2), out = new Float64Array(vol.length);
+    for (let i = 0; i < vol.length; i++) {
+      let s = 0;
+      for (let j = Math.max(0, i - half); j <= i + half && j < vol.length; j++) s += vol[j];
+      out[i] = s / (2 * half + 1);
+    }
+    return out;
+  }
+  function medianOf(list) {
+    if (!list.length) return null;
+    const a = [...list].sort((x, y) => x - y), m = a.length >> 1;
+    return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+  }
+
+  // HVN = souvislé oblasti, kde vyhlazený objem ≥ k × medián cen s objemem.
+  function hvnZones(prof, k, width) {
+    const sm = smooth(prof.vol, width);
+    const median = medianOf([...prof.vol].filter(v => v > 0));
+    const zones = [];
+    if (median > 0) {
+      for (let i = 0; i < sm.length; i++) {
+        if (sm[i] < k * median) continue;
+        let j = i, max = sm[i];
+        while (j + 1 < sm.length && sm[j + 1] >= k * median) { j++; if (sm[j] > max) max = sm[j]; }
+        zones.push({ lo: prof.base + i, hi: prof.base + j, strength: max / median });
+        i = j;
+      }
+    }
+    return { zones, sm, median };
+  }
+
+  // ------------------------------------------------------------- den
+
+  const toTicks = (price, tick) => Math.round(price / tick);
+
+  // Soubor dne → den v ticích. Vrací { ok:true, … } nebo { ok:false, reason }.
+  function prepareDay(file, p) {
+    const day = file && file.day;
+    const bad = reason => ({ ok: false, day, reason });
+    if (!file || !Array.isArray(file.bars) || !file.bars.length) return bad('bez svíček');
+    const tick = Number(file.tickSize) > 0 ? Number(file.tickSize) : TICKS[file.root];
+    if (!tick) return bad('neznámá velikost ticku');
+    if (!(file.v >= 2)) return bad('bez delty a VPOC (starší soubor)');
+    const n = file.bars.length;
+    const F = () => new Float64Array(n), I = () => new Int32Array(n);
+    const d = { ok: true, day, root: file.root, contract: file.instrumentFull || '', tick, n, sign: 1, end: F(), o: I(), h: I(), l: I(), c: I(), v: F(), delta: F(), vpHi: F(), vpLo: F() };
+    file.bars.forEach((b, i) => {
+      d.end[i] = Date.parse(b.t);
+      d.o[i] = toTicks(b.o, tick); d.h[i] = toTicks(b.h, tick); d.l[i] = toTicks(b.l, tick); d.c[i] = toTicks(b.c, tick);
+      d.v[i] = Number(b.v) || 0;
+      const m = b.delta !== null && b.delta !== undefined && Array.isArray(b.vpoc) && b.vpoc.length > 0;
+      d.delta[i] = m ? b.delta : NaN;
+      d.vpHi[i] = m ? toTicks(Math.max(...b.vpoc), tick) : NaN;
+      d.vpLo[i] = m ? toTicks(Math.min(...b.vpoc), tick) : NaN;
+    });
+    d.halves = (file.bars30m || []).filter(b => Array.isArray(b.profile) && b.profile.length)
+      .map(b => ({ end: Date.parse(b.t), vpoc: (b.vpoc || []).map(x => toTicks(x, tick)), rows: b.profile.map(r => [toTicks(r[0], tick), r[1]]) }));
+
+    const w = windowOf(day, p);
+    let from = -1, to = -1, nulls = 0;
+    for (let i = 0; i < n; i++) {
+      if (d.end[i] - MIN < w.from || d.end[i] > w.to) continue;
+      if (from < 0) from = i;
+      to = i;
+      if (Number.isNaN(d.delta[i])) nulls++;
+    }
+    const count = from < 0 ? 0 : to - from + 1, expected = (w.to - w.from) / MIN;
+    if (!count) return bad('v okně nejsou svíčky');
+    if (nulls / count * 100 > p.maxNullPct) return bad(`bez delty ${nulls} z ${count} svíček v okně`);
+    if (count < expected * 0.9) return bad(`v okně jen ${count} z ${expected} svíček`);
+    const before = d.halves.filter(h => h.end <= w.from);
+    if (!before.length) return bad('chybí 30min svíčky před oknem');
+    // Dopoledne s dírami by dalo špatné HVN: 30min svíčky musí pokrýt seanci do okna.
+    const lastHalf = Math.max(...before.map(h => h.end));
+    let vHalf = 0, vBars = 0;
+    for (const h of before) for (const r of h.rows) vHalf += r[1];
+    for (let i = 0; i < n && d.end[i] <= lastHalf; i++) vBars += d.v[i];
+    if (vBars > 0 && vHalf < vBars * (1 - p.maxNullPct / 100)) return bad(`profil před oknem pokrývá jen ${Math.round(vHalf / vBars * 100)} % objemu`);
+    d.from = from; d.to = to; d.open = zoned(day, '09:30', 'America/New_York');
+    d.memo = new Map();
+    return d;
+  }
+
+  // Zrcadlo pro short: cena → −cena, delta → −delta.
+  function mirror(d) {
+    const neg = a => Int32Array.from(a, x => -x), negF = a => Float64Array.from(a, x => -x);
+    return {
+      ...d, sign: -d.sign, o: neg(d.o), h: neg(d.l), l: neg(d.h), c: neg(d.c), delta: negF(d.delta), vpHi: negF(d.vpLo), vpLo: negF(d.vpHi),
+      halves: d.halves.map(x => ({ end: x.end, vpoc: x.vpoc.map(v => -v), rows: x.rows.map(r => [-r[0], r[1]]) })), memo: new Map()
+    };
+  }
+
+  // Stav trhu na konci svíčky i (jen z dat do té doby).
+  // Rozběhnutá půlhodina nemá v datech profil → objem jejích minut se rozloží
+  // rovnoměrně mezi low a high svíčky (jediný odhad, jen do HVN / VA dne).
+  function stateAt(d, i, p) {
+    const hit = d.memo.get(i);
+    if (hit) return hit;
+    const T = d.end[i];
+    const halves = d.halves.filter(h => h.end <= T);
+    const rows = [];
+    for (const h of halves) for (const r of h.rows) rows.push(r);
+    const lastEnd = halves.length ? halves[halves.length - 1].end : -Infinity;
+    for (let k = i; k >= 0 && d.end[k] > lastEnd; k--) {
+      const w = d.h[k] - d.l[k] + 1;
+      for (let x = d.l[k]; x <= d.h[k]; x++) rows.push([x, d.v[k] / w]);
+    }
+    const prof = toProfile(rows);
+    const { zones: hvn, sm, median } = hvnZones(prof, p.hvnK, p.hvnSmooth);
+    // Síla zóny = největší vyhlazený objem uvnitř ÷ medián profilu dne.
+    const strength = (lo, hi) => {
+      let m = 0;
+      for (let x = lo; x <= hi; x++) { const v = sm[x - prof.base]; if (v > m) m = v; }
+      return median > 0 ? m / median : null;
+    };
+    // Obchodovalo se po čase `since` do svíčky `until` v pásmu [lo, hi]?
+    const touched = (since, lo, hi, until) => {
+      for (let k = until; k >= 0 && d.end[k] > since; k--) if (d.l[k] <= hi && d.h[k] >= lo) return true;
+      return false;
+    };
+    const va30 = [], vpoc30 = [];
+    for (const h of halves) {
+      if (h.va === undefined) h.va = valueArea(toProfile(h.rows), p.vaPct);
+      if (h.va) va30.push({ lo: h.va.val, hi: h.va.vah, end: h.end });
+      for (const v of h.vpoc) vpoc30.push({ lo: v, hi: v, end: h.end });
+    }
+    let pv = 0, vol = 0, high = -Infinity, low = Infinity;
+    for (let k = 0; k <= i; k++) {
+      pv += (d.h[k] + d.l[k] + d.c[k]) / 3 * d.v[k]; vol += d.v[k];
+      if (d.h[k] > high) high = d.h[k];
+      if (d.l[k] < low) low = d.l[k];
+    }
+    const s = { i, hvn, va30, vpoc30, day: valueArea(prof, p.vaPct), vwap: vol > 0 ? pv / vol : null, high, low, strength, touched };
+    d.memo.set(i, s);
+    return s;
+  }
+
+  // ------------------------------------------------------------- M2, zóna, testy
+
+  // M2 = poslední negativní svíčka před potvrzením; potvrzení = celá svíčka nad
+  // jejím high, nejvýš K svíček po ní, a mezi nimi nikdo nezavřel pod M2.
+  function findM2(d, p) {
+    const out = [];
+    let last = -1;
+    for (let j = d.from; j <= d.to; j++) {
+      if (last >= 0 && j - last <= p.K && d.l[j] > d.h[last] && !(out.length && out[out.length - 1].m2 === last)) {
+        let ok = true;
+        for (let k = last + 1; k < j; k++) if (d.c[k] < d.l[last]) ok = false;
+        if (ok) out.push({ m2: last, confirm: j });
+      }
+      if (d.c[j] < d.o[j]) last = j;
+    }
+    return out;
+  }
+
+  // Zóny, nad které potvrzující svíčka zavřela a které nezačínají až nad hranou
+  // M2 (její high). Od nejbližší hraně, při shodě dřív blíž tělu M2, pak silnější.
+  function zonesFor(d, m, p) {
+    const s = stateAt(d, m.confirm, p), L = d.l[m.m2], H = d.h[m.m2], list = [];
+    const add = (type, z) => {
+      if (!(d.c[m.confirm] > z.hi) || z.lo > H) return;
+      const overlap = z.hi >= L;
+      list.push({
+        type, lo: z.lo, hi: z.hi, strength: z.strength == null ? s.strength(z.lo, z.hi) : z.strength,
+        tested: z.end == null ? null : s.touched(z.end, z.lo, z.hi, m.m2 - 1),
+        overlap, edgeDist: Math.max(0, H - z.hi), gap: overlap ? 0 : L - z.hi
+      });
+    };
+    s.va30.forEach(z => add('VA30', z));
+    s.vpoc30.forEach(z => add('VPOC30', z));
+    s.hvn.forEach(z => add('HVN', z));
+    return list.sort((a, b) => a.edgeDist - b.edgeDist || a.gap - b.gap || (b.strength || 0) - (a.strength || 0));
+  }
+
+  // Všechny výskyty dne v jednom směru: každý návrat k M2 = jeden výskyt.
+  // Nový test až po opuštění (celá svíčka nad high M2) a novém dotyku.
+  function detectSide(d, p) {
+    const out = [], stats = { m2: 0, withZone: 0, noTest: 0 };
+    for (const m of findM2(d, p)) {
+      stats.m2++;
+      const zones = zonesFor(d, m, p);
+      if (!zones.length) continue;
+      stats.withZone++;
+      const L = d.l[m.m2], H = d.h[m.m2];
+      let outside = true, end = d.to, broken = false, since = m.confirm;
+      const tests = [];
+      for (let k = m.confirm + 1; k <= d.to; k++) {
+        if (d.l[k] > H) outside = true;
+        else if (outside) {
+          let top = -Infinity;
+          for (let x = since; x < k; x++) top = Math.max(top, d.h[x]);
+          tests.push({ test: k, pullback: top - d.l[k] });
+          since = k;
+          outside = false;
+        }
+        if (d.c[k] < L) { end = k; broken = true; break; }
+      }
+      if (!tests.length) stats.noTest++;
+      tests.forEach((t, i) => out.push({
+        day: d.day, side: d.sign > 0 ? 'long' : 'short', m2: m.m2, confirm: m.confirm, test: t.test, testNo: i + 1, pullback: t.pullback,
+        lo: L, hi: H, sigEnd: i + 1 < tests.length ? tests[i + 1].test - 1 : end, validEnd: end, broken, zone: zones[0], zonesMore: zones.length - 1, zones
+      }));
+    }
+    return { occurrences: out, stats };
+  }
+
+  return { prepareDay, mirror, stateAt, findM2, zonesFor, detectSide, valueArea, hvnZones, toProfile, medianOf, windowOf, zoned, berlin, MIN };
+}));

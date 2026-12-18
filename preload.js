@@ -9,6 +9,16 @@ contextBridge.exposeInMainWorld('labAPI', {
   readJournal: id => ipcRenderer.invoke('source:read', id),
   saveViews: views => ipcRenderer.invoke('views:set', views),
   chooseSourceDir: () => ipcRenderer.invoke('source:choose'),
+  // M2 retest – průchod historií (výpočet běží v hlavním procesu na pozadí).
+  retestPlan: params => ipcRenderer.invoke('retest:plan', params),
+  retestRun: params => ipcRenderer.invoke('retest:run', params),
+  retestStop: () => ipcRenderer.invoke('retest:stop'),
+  retestExport: (key, kind) => ipcRenderer.invoke('retest:export', { key, kind }),
+  onRetestProgress: callback => {
+    const listener = (_event, message) => callback(message);
+    ipcRenderer.on('retest:progress', listener);
+    return () => ipcRenderer.removeListener('retest:progress', listener);
+  },
   // Automatické aktualizace (stejné názvy jako Futures Journal PRO).
   getUpdateState: () => ipcRenderer.invoke('update:getState'),
   checkForUpdates: options => ipcRenderer.invoke('update:check', options),

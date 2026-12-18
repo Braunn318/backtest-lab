@@ -1,7 +1,8 @@
 'use strict';
 // Pojistka „Lab do deníku nikdy nezapisuje":
 //  1) statická kontrola zdrojáku – zapisovací volání fs smí být jen ve
-//     writeViews() a ta musí jít přes assertLabWritable
+//     writeViews() (přes assertLabWritable) a writeExportCsv() (CSV přes dialog,
+//     assertExportTarget)
 //  2) okno ani preload na fs nesahají
 //  3) assertLabWritable propustí jen složku Labu
 const test = require('node:test');
@@ -27,11 +28,15 @@ function functionBody(source, name) {
   return { start, end: i + 1, body: source.slice(open, i + 1) };
 }
 
-test('main.js: zapisovací volání fs jen uvnitř writeViews', () => {
+test('main.js: zapisovací volání fs jen uvnitř writeViews a writeExportCsv', () => {
   const src = read('main.js');
   const { start, end, body } = functionBody(src, 'writeViews');
-  const outside = [...src.matchAll(WRITE_CALL)].filter(m => m.index < start || m.index >= end);
-  assert.deepEqual(outside.map(m => m[0]), [], 'zápis mimo writeViews');
+  const csv = functionBody(src, 'writeExportCsv');
+  const outside = [...src.matchAll(WRITE_CALL)].filter(m => (m.index < start || m.index >= end) && (m.index < csv.start || m.index >= csv.end));
+  assert.deepEqual(outside.map(m => m[0]), [], 'zápis mimo writeViews / writeExportCsv');
+  assert.equal([...csv.body.matchAll(WRITE_CALL)].length, 1);
+  assert.ok(csv.body.indexOf('assertExportTarget') < csv.body.indexOf('fs.writeFileSync'), 'pojistka před zápisem CSV');
+  assert.match(csv.body, /forbidden: \[JOURNAL_DIR, custom, src, LAB_DIR\]/);
   assert.ok(body.includes('assertLabWritable'), 'writeViews musí volat assertLabWritable');
   const writes = [...body.matchAll(WRITE_CALL)].length;
   const asserts = (body.match(/assertLabWritable\(/g) || []).length;
@@ -48,11 +53,24 @@ test('main.js nastavuje vlastní userData před startem', () => {
 test('okno, preload a knihovny na fs nesahají', () => {
   const appFiles = fs.readdirSync(path.join(ROOT, 'app')).filter(f => f.endsWith('.js')).map(f => 'app/' + f);
   assert.ok(appFiles.length >= 5);
-  for (const f of ['preload.js', 'lib/paths.js', 'lib/updates.js', ...appFiles]) {
+  for (const f of ['preload.js', 'lib/paths.js', 'lib/updates.js', 'lib/market.js', ...appFiles]) {
     const src = read(f);
     assert.equal(/require\(['"](node:)?fs['"]\)/.test(src), false, f + ' načítá fs');
     assert.equal([...src.matchAll(WRITE_CALL)].length, 0, f + ' volá zápis');
   }
+});
+
+test('worker průchodu historií jen čte', () => {
+  assert.equal([...read('lib/retest-worker.js').matchAll(WRITE_CALL)].length, 0);
+  assert.equal(/fs\.(?!readFileSync)/.test(read('lib/retest-worker.js')), false);
+});
+
+test('assertExportTarget: jen .csv a nikdy do složek deníku', () => {
+  const forbidden = [path.resolve('/j'), null, path.resolve('/export/ai')];
+  assert.equal(P.assertExportTarget(path.resolve('/doc/x.csv'), { forbidden }), true);
+  for (const bad of ['/j/x.csv', '/j/a/b.csv', '/export/ai/market/x.csv', '/doc/x.json']) assert.throws(() => P.assertExportTarget(path.resolve(bad), { forbidden }), bad);
+  assert.throws(() => P.assertExportTarget('x.csv', { forbidden }));
+  assert.equal(P.assertExportTarget(path.resolve('/export/ai-jine/x.csv'), { forbidden }), true);
 });
 
 test('assertLabWritable: propustí jen složku Labu, nikdy deník', () => {
@@ -79,6 +97,10 @@ test('resolveSourceDir: přepis → customDataDir deníku → výchozí', () => 
 
   assert.deepEqual(P.resolveSourceDir({ appData, override: 'E:\\x', readFile, exists: () => true }), { dir: 'E:\\x', origin: 'override' });
   assert.deepEqual(P.resolveSourceDir({ appData, readFile, exists: () => true }), { dir: path.join('D:\\FJ', 'ai-export'), origin: 'journal-custom' });
+  // Vlastní složka AI exportu (deník 4.8.110+) má přednost před složkou dat; když neexistuje, platí další v pořadí.
+  const both = () => JSON.stringify({ customDataDir: 'D:\\FJ', aiExportDir: 'F:\\AI' });
+  assert.deepEqual(P.resolveSourceDir({ appData, readFile: both, exists: () => true }), { dir: 'F:\\AI', origin: 'journal-export' });
+  assert.equal(P.resolveSourceDir({ appData, readFile: both, exists: d => d === 'D:\\FJ' }).origin, 'journal-custom');
   assert.deepEqual(P.resolveSourceDir({ appData, readFile, exists: () => false }), { dir: path.join(journalDir, 'ai-export'), origin: 'default' });
   assert.deepEqual(P.resolveSourceDir({ appData, readFile: () => { throw new Error('x'); }, exists: () => true }).origin, 'default');
 });

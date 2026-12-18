@@ -1,0 +1,96 @@
+'use strict';
+// M2 retest (docs/ZADANI_LAB_M2_RETEST.md) – parametry průchodu historií:
+// výchozí hodnoty, povolené rozsahy a čištění. Jediné místo; sdílí ho okno,
+// views.js (uložení) i výpočet na pozadí.
+
+(function (root, factory) {
+  const api = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  if (root) root.LabRetestParams = api;
+}(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+
+  const DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+  // detect: mění, co detektor najde (ověření detektoru platí jen pro stejné hodnoty).
+  const FIELDS = [
+    { key: 'root', group: 'data', label: 'Instrument', type: 'text', def: 'ES', re: /^[A-Z0-9_.-]{1,20}$/, upper: true },
+    { key: 'from', group: 'data', label: 'Od', type: 'date', def: '', re: DATE, empty: true },
+    { key: 'to', group: 'data', label: 'Do', type: 'date', def: '', re: DATE, empty: true },
+    { key: 'side', group: 'data', label: 'Směr', type: 'choice', def: 'both', options: [['both', 'long i short'], ['long', 'jen long'], ['short', 'jen short']] },
+
+    { key: 'window', group: 'window', label: 'Okno dne', type: 'choice', def: 'fixed', detect: true, options: [['fixed', 'pevné (čas Berlín)'], ['open', 'podle otevření RTH'], ['rth', 'celá RTH']],
+      hint: 'Otevření RTH = 9:30 New York. V týdnech, kdy se USA a Evropa liší v letním čase, otevírá trh ve 14:30.' },
+    { key: 'winFrom', group: 'window', label: 'Pevné okno od', type: 'time', def: '15:30', re: TIME, detect: true },
+    { key: 'winTo', group: 'window', label: 'Pevné okno do', type: 'time', def: '17:00', re: TIME, detect: true },
+    { key: 'openMinutes', group: 'window', label: 'Délka od otevření (min)', type: 'num', def: 90, min: 5, max: 390, int: true, detect: true },
+
+    { key: 'K', group: 'setup', label: 'Potvrzení M2 do (svíček)', type: 'num', def: 5, min: 1, max: 30, int: true, detect: true },
+    { key: 'hvnK', group: 'setup', label: 'HVN: násobek mediánu', type: 'num', def: 2, min: 1, max: 10, detect: true,
+      hint: 'Cena patří do HVN, když má vyhlazený objem aspoň tolikrát větší než medián profilu dne.' },
+    { key: 'hvnSmooth', group: 'setup', label: 'HVN: vyhlazení (ticků)', type: 'num', def: 5, min: 1, max: 41, int: true, detect: true },
+    { key: 'vaPct', group: 'setup', label: 'Value area (%)', type: 'num', def: 70, min: 1, max: 100, detect: true },
+    { key: 'signalRule', group: 'setup', label: 'Signální svíčka B / C / D', type: 'choice', def: 'touch', options: [['touch', 'dotkne se M2 a nezavře za ní'], ['inside', 'zavře uvnitř M2']] },
+    { key: 'minDelta', group: 'setup', label: 'C: nejmenší |delta|', type: 'num', def: 0, min: 0, max: 1000000 },
+
+    { key: 'limitOffset', group: 'exec', label: 'Limit nad VPOC (ticků)', type: 'num', def: 3, min: 0, max: 40, int: true },
+    { key: 'limitFill', group: 'exec', label: 'Limit se naplní', type: 'choice', def: 'through', options: [['through', 'průchodem o 1 tick'], ['touch', 'dotykem']] },
+    { key: 'slipTicks', group: 'exec', label: 'Skluz marketu (ticků)', type: 'num', def: 1, min: 0, max: 20, int: true },
+    { key: 'feeUsd', group: 'exec', label: 'Poplatek RT ($ / kontrakt)', type: 'num', def: 1.86, min: 0, max: 100 },
+    { key: 'pointValue', group: 'exec', label: 'Hodnota bodu ($)', type: 'num', def: 5, min: 0.01, max: 10000, hint: 'Jen pro poplatek v R. MES = 5 $ (ceny se berou z ES, obchoduje se MES).' },
+    { key: 's2MaxPoints', group: 'exec', label: 'S2: nejvýš bodů', type: 'num', def: 4, min: 0.25, max: 200 },
+    { key: 's1MaxPoints', group: 'exec', label: 'S1 „velký“ nad (bodů)', type: 'num', def: 4, min: 0.25, max: 200, hint: 'Setup se nevyřadí, jen označí.' },
+    { key: 'minRiskTicks', group: 'exec', label: 'Nejmenší SL (ticků)', type: 'num', def: 4, min: 1, max: 100, int: true, hint: 'Menší riziko by dalo nesmyslně velké R – takový vstup se nepočítá.' },
+
+    { key: 'maxNullPct', group: 'eval', label: 'Vyřadit den nad (% svíček bez delty)', type: 'num', def: 5, min: 0, max: 100 },
+    { key: 'splitPct', group: 'eval', label: 'Výběr = prvních (% dnů)', type: 'num', def: 60, min: 20, max: 90 },
+    { key: 'minN', group: 'eval', label: 'Nejmenší N ve výběru', type: 'num', def: 30, min: 5, max: 1000, int: true },
+    { key: 'perms', group: 'eval', label: 'Kontrola náhody (zamíchání)', type: 'num', def: 100, min: 20, max: 1000, int: true }
+  ];
+  const GROUPS = [['data', 'Data'], ['window', 'Okno dne'], ['setup', 'Setup'], ['exec', 'Vstup, SL, poplatky'], ['eval', 'Vyhodnocení']];
+  const DEFAULTS = Object.fromEntries(FIELDS.map(f => [f.key, f.def]));
+
+  function cleanValue(f, v) {
+    if (f.type === 'num') {
+      const n = typeof v === 'string' ? Number(v.trim() === '' ? NaN : v.replace(',', '.')) : Number(v == null ? NaN : v);
+      if (!Number.isFinite(n) || n < f.min || n > f.max) return f.def;
+      return f.int ? Math.round(n) : n;
+    }
+    if (f.type === 'choice') return f.options.some(o => o[0] === v) ? v : f.def;
+    const s = String(v == null ? '' : v).trim();
+    const t = f.upper ? s.toUpperCase() : s;
+    if (t === '' && f.empty) return '';
+    return f.re.test(t) ? t : f.def;
+  }
+
+  function clean(input) {
+    const src = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
+    const out = {};
+    for (const f of FIELDS) out[f.key] = f.key in src ? cleanValue(f, src[f.key]) : f.def;
+    if (out.winTo <= out.winFrom) { out.winFrom = DEFAULTS.winFrom; out.winTo = DEFAULTS.winTo; }
+    return out;
+  }
+
+  // Jen odchylky od výchozích – to se ukládá do views.json.
+  function changed(params) {
+    const p = clean(params), out = {};
+    for (const f of FIELDS) if (p[f.key] !== f.def) out[f.key] = p[f.key];
+    return out;
+  }
+
+  const keyOf = (params, only = () => true) => { const p = clean(params); return FIELDS.filter(only).map(f => f.key + '=' + p[f.key]).join(';'); };
+  // Podpis nastavení, které mění, co detektor najde.
+  const detectorKey = params => keyOf(params, f => f.detect);
+
+  // views.json: { params: odchylky, verified: podpis detektoru, který uživatel potvrdil }
+  function sanitizeView(input) {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+    const out = {};
+    const params = changed(input.params);
+    if (Object.keys(params).length) out.params = params;
+    if (typeof input.verified === 'string' && input.verified && input.verified.length <= 400) out.verified = input.verified;
+    return Object.keys(out).length ? out : null;
+  }
+
+  return { FIELDS, GROUPS, DEFAULTS, clean, changed, keyOf, detectorKey, sanitizeView };
+}));

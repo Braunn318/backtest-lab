@@ -2,15 +2,20 @@
 // Backtest Lab – hlavní proces.
 //
 // READ-ONLY vůči deníku: zdroj dat (ai-export) se jen čte (fs.readFileSync,
-// fs.readdirSync, fs.statSync, fs.watch). Jediná funkce, která zapisuje, je
-// writeViews() – uživatelské pohledy ve vlastní složce Labu, hlídané přes
-// assertLabWritable. tests/readonly.test.js to kontroluje nad zdrojákem.
+// fs.readdirSync, fs.statSync, fs.watch). Zapisují jen dvě funkce: writeViews()
+// – uživatelské pohledy ve vlastní složce Labu (assertLabWritable) a
+// writeExportCsv() – CSV, které si uživatel uloží přes dialog, nikdy do složek
+// deníku (assertExportTarget). tests/readonly.test.js to kontroluje nad zdrojákem.
 
 const { app, BrowserWindow, ipcMain, dialog, net } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const P = require('./lib/paths');
 const U = require('./lib/updates');
+const MK = require('./lib/market');
+const { Worker } = require('worker_threads');
+const RP = require('./app/retest-params.js');
+const RE = require('./app/retest-eval.js');
 
 // Vlastní userData Labu (%APPDATA%\backtest-lab) – nastavuje se před 'ready',
 // aby ani cache Chromia nevznikla jinde. Kdyby vyšla stejná jako u deníku,
@@ -52,7 +57,7 @@ function sourceInfo(views = readViews()) {
   });
 }
 
-// JEDINÝ zápis v celém Labu.
+// Zápis pohledů – jediný soubor, který Lab píše sám od sebe.
 function writeViews(views) {
   const clean = sanitizeViews(views);
   const src = sourceInfo(clean).dir;
@@ -64,6 +69,85 @@ function writeViews(views) {
   fs.writeFileSync(temp, JSON.stringify(clean, null, 2), 'utf8');
   fs.renameSync(temp, VIEWS_FILE);
   return clean;
+}
+
+// ------------------------------------------------------------- M2 retest (průchod historií)
+//
+// Výpočet běží ve workeru, výsledek se drží jen v paměti podle parametrů a dat.
+
+let retestWorker = null;
+const retestCache = new Map();   // klíč → výsledek (posledních 6 běhů)
+
+function marketRoots() {
+  const { dir, origin } = sourceInfo();
+  return { dir, origin, roots: MK.listMarket(fs, dir) };
+}
+
+function retestPlan(params) {
+  const p = RP.clean(params);
+  const { dir, roots } = marketRoots();
+  const root = roots.find(r => r.root === p.root);
+  const all = root ? root.days : [];
+  // Dny před začátkem se načtou jen kvůli včerejšku a ATR (20 dní + rezerva).
+  const first = p.from ? Math.max(0, all.findIndex(d => d.day >= p.from) - 25) : 0;
+  const start = p.from && !all.some(d => d.day >= p.from) ? all.length : first;
+  const files = all.slice(start).filter(d => !p.to || d.day <= p.to);
+  return { params: p, dir, files, key: RP.keyOf(p) + '|' + dir + '|' + MK.signature(files), roots: roots.map(r => ({ root: r.root, days: r.days.length, from: r.days[0].day, to: r.days[r.days.length - 1].day })) };
+}
+
+function retestProgress(message) {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('retest:progress', message);
+}
+
+function stopRetest() {
+  const w = retestWorker;
+  retestWorker = null;
+  if (w) w.terminate();
+}
+
+function runRetest(params) {
+  const plan = retestPlan(params);
+  if (!plan.files.length) return Promise.resolve({ ok: false, error: `Pro ${plan.params.root} nejsou v exportu deníku žádné dny trhu.` });
+  if (retestCache.has(plan.key)) return Promise.resolve({ ok: true, cached: true, key: plan.key, result: retestCache.get(plan.key) });
+  stopRetest();
+  return new Promise(resolve => {
+    const worker = new Worker(path.join(__dirname, 'lib', 'retest-worker.js'), { workerData: { files: plan.files, params: plan.params }, resourceLimits: { maxOldGenerationSizeMb: 4096 } });
+    retestWorker = worker;
+    const finish = answer => { if (retestWorker === worker) retestWorker = null; resolve(answer); };
+    worker.on('message', m => {
+      if (retestWorker !== worker) return;
+      if (m.type === 'progress') return retestProgress(m);
+      if (m.type === 'error') return finish({ ok: false, error: m.error });
+      retestCache.set(plan.key, m.result);
+      if (retestCache.size > 6) retestCache.delete(retestCache.keys().next().value);
+      finish({ ok: true, cached: false, key: plan.key, result: m.result });
+    });
+    worker.on('error', error => finish({ ok: false, error: error.message }));
+    worker.on('exit', () => finish({ ok: false, cancelled: true, error: 'Výpočet byl zastaven.' }));
+  });
+}
+
+// Druhý a poslední zápis: CSV, které uživatel ukládá přes dialog.
+function writeExportCsv(target, text) {
+  const src = sourceInfo().dir;
+  let custom = null;
+  try { custom = JSON.parse(fs.readFileSync(path.join(JOURNAL_DIR, 'data-location.json'), 'utf8')).customDataDir || null; } catch { /* výchozí složka deníku */ }
+  P.assertExportTarget(target, { forbidden: [JOURNAL_DIR, custom, src, LAB_DIR] });
+  fs.writeFileSync(target, text, 'utf8');
+}
+
+async function exportRetest(key, kind) {
+  const result = retestCache.get(key);
+  if (!result) return { ok: false, error: 'Výsledek už není v paměti – spusť průchod znovu.' };
+  const name = kind === 'constellations' ? 'konstelace' : 'vyskyty';
+  const choice = await dialog.showSaveDialog(mainWindow, { title: 'Uložit CSV', defaultPath: path.join(app.getPath('documents'), `m2-retest-${name}-${result.params.root}-${result.coverage.to}.csv`), filters: [{ name: 'CSV', extensions: ['csv'] }] });
+  if (choice.canceled || !choice.filePath) return { ok: false, cancelled: true };
+  try {
+    writeExportCsv(choice.filePath, kind === 'constellations' ? RE.constellationsCsv(result) : RE.occurrencesCsv(result));
+    return { ok: true, file: choice.filePath };
+  } catch (error) {
+    return { ok: false, error: error.message };
+  }
 }
 
 // ------------------------------------------------------------- zdroj dat
@@ -270,6 +354,14 @@ ipcMain.handle('views:set', (_e, views) => {
     return { ok: false, error: error.message };
   }
 });
+ipcMain.handle('retest:plan', (_e, params) => {
+  try { const { files, ...plan } = retestPlan(params); return { ok: true, ...plan, files: files.length, cached: retestCache.has(plan.key), result: retestCache.get(plan.key) || null }; } catch (error) { return { ok: false, error: error.message }; }
+});
+ipcMain.handle('retest:run', async (_e, params) => {
+  try { return await runRetest(params); } catch (error) { return { ok: false, error: error.message }; }
+});
+ipcMain.handle('retest:stop', () => { stopRetest(); return { ok: true }; });
+ipcMain.handle('retest:export', (_e, { key, kind } = {}) => exportRetest(String(key || ''), kind));
 ipcMain.handle('update:getState', () => updateState);
 ipcMain.handle('update:check', (_e, options) => checkForUpdates(true, !!(options && options.test)));
 ipcMain.handle('update:download', () => downloadUpdate());
@@ -308,5 +400,6 @@ app.whenReady().then(() => {
 });
 app.on('window-all-closed', () => {
   if (watcher) { try { watcher.close(); } catch {} }
+  stopRetest();
   app.quit();
 });

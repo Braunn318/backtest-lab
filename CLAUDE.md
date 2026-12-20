@@ -303,6 +303,7 @@ customDataDir deníku; Lab 0.5.203):
   pre-release v0.5.205-test; čeká na ověření uživatelem, pak merge do main. M2 retest potřebuje deník 4.8.111.
 - 0.5.206 (20. 12.): zóny z minulých dnů, graf výskytu, odhad chybějícího profilu půlhodiny. 311 testů. Vydané 20. 12.
   jako pre-release v0.5.206-test (na Adamův pokyn k vydávání rovnou na test); čeká na ověření.
+- 0.5.207 (20. 12.): LTA úrovně jako zdroj zón. 312 testů.
 
 ## Srozumitelnost (docs/ZADANI_LAB_SROZUMITELNOST.md, 0.5.204, 6. 12.)
 - „Dopad“ zrušen (nedával smysl: zisková skupina mezi ztrátami, číslo větší než celý výsledek). NEVRACET.
@@ -338,6 +339,9 @@ customDataDir deníku; Lab 0.5.203):
 - Půlhodina bez profilu (konektor v12 ji zahodí kvůli jediné minutě bez ticků) se doplní z minut; den se vyřadí až nad
   maxEstPct (25 %) odhadnutého objemu před oknem. Lepší oprava patří do konektoru (posílat profil půlhodiny podle jejího objemu).
 - Graf výskytu: IPC retest:day (jen čtení souboru dne), výskyt nese t (ms konců svíček) a zonesAll, obchod v detailu occ.
+- LTA úrovně (0.5.207): p.zoneSource profile / lta / both. retestPlan přidá ke dnům archiv lta-levels (MK.ltaFor, podpis do klíče),
+  worker ho zúží na kořen (E.ltaOfRoot), D.ltaZones → d.lta = verze [{from, zones}] v ticích; zonesFor bere verzi platnou při
+  potvrzení. Bez ID HIGH/LOW a Asie (Adam). ZoneRangeLower/Upper = ticky (ověřeno jen podle velikostí, Adam: „zóna od–do“).
 - Stav 20. 12.: Adam stáhl 120 dnů ES (100 použitelných); všechny konstelace „náhoda“, základ −0,06 R.
 
 ## Konvence

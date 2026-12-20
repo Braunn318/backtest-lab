@@ -93,8 +93,14 @@ function retestPlan(params) {
   // Dny před začátkem se načtou jen kvůli včerejšku a ATR (20 dní + rezerva).
   const first = p.from ? Math.max(0, all.findIndex(d => d.day >= p.from) - 25) : 0;
   const start = p.from && !all.some(d => d.day >= p.from) ? all.length : first;
-  const files = all.slice(start).filter(d => !p.to || d.day <= p.to);
-  return { params: p, dir, files, key: RP.keyOf(p) + '|' + dir + '|' + MK.signature(files), roots: roots.map(r => ({ root: r.root, days: r.days.length, from: r.days[0].day, to: r.days[r.days.length - 1].day })) };
+  let files = all.slice(start).filter(d => !p.to || d.day <= p.to);
+  let ltaKey = '';
+  if (p.zoneSource !== 'profile') {
+    const lta = MK.ltaFor(fs, dir, files);
+    files = files.map((f, i) => ({ ...f, lta: lta[i] }));
+    ltaKey = '|lta' + MK.signature(lta.filter(Boolean));
+  }
+  return { params: p, dir, files, key: RP.keyOf(p) + '|' + dir + '|' + MK.signature(files) + ltaKey, roots: roots.map(r => ({ root: r.root, days: r.days.length, from: r.days[0].day, to: r.days[r.days.length - 1].day })) };
 }
 
 function retestProgress(message) {

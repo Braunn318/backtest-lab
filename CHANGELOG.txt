@@ -1,3 +1,13 @@
+## 0.5.207 - 2026-12-20
+M2 retest – LTA úrovně jako zóny.
+- Setup → „Zdroj zón“: profil objemu (jako dosud, výchozí) / LTA úrovně / obojí. LTA úrovně z archivu deníku
+  (ai-export/lta-levels, od 1. 11. 2026), jen kontrakt dne, bez high / low dne a Asie. Platí verze úrovní z okamžiku
+  potvrzení M2. Zóna LUDVIK = cena − ZoneRangeLower … cena + ZoneRangeUpper ticků, úroveň bez zóny = cena ± „LTA čára
+  bez zóny“ (výchozí 4 ticky). Dny bez archivu se s LTA vyřadí – nastav „Od“ na 1. 11. 2026.
+- Výsledky: nový koš „LTA úroveň (skupina)“ (LUDVIK, Gamma, ID, Y, W, M, NS / LTL, ATR, OPEN / SETT) a tabulka
+  jednotlivých úrovní jako hlavní zóny. CSV: zóna s názvem úrovně (např. „LTA LUDVIK“).
+- Testy: 312.
+
 ## 0.5.206 - 2026-12-20
 M2 retest – zóny z minulých dnů a graf výskytu (na první průchod reálných dat).
 - Zóny z minulých dnů (Setup → „Zóny z minulých dnů“, výchozí 3 dny zpět, 0 = jen dnešek): VA, VPOC a HVN

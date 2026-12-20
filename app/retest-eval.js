@@ -24,7 +24,8 @@
   // test: hodnota zná až zavření (nebo low) testovací svíčky → nesmí filtrovat vstup P.
   const DIMS = [
     { key: 'side', label: 'Směr', buckets: ['long', 'short'] },
-    { key: 'zoneType', label: 'Typ zóny', buckets: ['VA 30M', 'VPOC 30M', 'HVN', 'VA dne (dřív)', 'VPOC dne (dřív)', 'HVN (dřív)', 'VPOC 30M (dřív)'] },
+    { key: 'zoneType', label: 'Typ zóny', buckets: ['VA 30M', 'VPOC 30M', 'HVN', 'VA dne (dřív)', 'VPOC dne (dřív)', 'HVN (dřív)', 'VPOC 30M (dřív)', 'LTA'] },
+    { key: 'ltaGroup', label: 'LTA úroveň (skupina)', buckets: D.LTA_GROUPS },
     { key: 'zoneAge', label: 'Zóna z', buckets: ['dneška', 'včerejška', 'starší'] },
     { key: 'hvnNear', label: 'HVN u M2 (do 8 ticků)', buckets: ['ne', 'ano'] },
     { key: 'vpocNear', label: 'VPOC 30M u M2 (do 8 ticků)', buckets: ['ne', 'ano'] },
@@ -46,8 +47,11 @@
     { key: 'open', label: 'Cena × otevření RTH', buckets: ['ve směru', 'proti směru'] }
   ];
   const DIM = Object.fromEntries(DIMS.map(d => [d.key, d]));
-  const ZONE_LABEL = { VA30: 'VA 30M', VPOC30: 'VPOC 30M', HVN: 'HVN', pVA: 'VA dne (dřív)', pVPOC: 'VPOC dne (dřív)', pHVN: 'HVN (dřív)', pVPOC30: 'VPOC 30M (dřív)' };
-  const ZONE_TYPES = { VA30: 0, VPOC30: 1, HVN: 2, pVA: 3, pVPOC: 4, pHVN: 5, pVPOC30: 6 };
+  const ZONE_LABEL = { VA30: 'VA 30M', VPOC30: 'VPOC 30M', HVN: 'HVN', pVA: 'VA dne (dřív)', pVPOC: 'VPOC dne (dřív)', pHVN: 'HVN (dřív)', pVPOC30: 'VPOC 30M (dřív)', LTA: 'LTA' };
+  const ZONE_TYPES = { VA30: 0, VPOC30: 1, HVN: 2, pVA: 3, pVPOC: 4, pHVN: 5, pVPOC30: 6, LTA: 7 };
+  const zoneLabel = z => (z.type === 'LTA' ? 'LTA ' + z.name : ZONE_LABEL[z.type]);
+  // Archiv LTA dne zúžený na jeden instrument (worker ho tak drží v paměti).
+  const ltaOfRoot = (lta, root) => ({ versions: (lta && Array.isArray(lta.versions) ? lta.versions : []).map(v => ({ from: v.from, levels: (v.levels || []).filter(l => l.root === root) })) });
 
   // Souhrn celého dne pro DALŠÍ dny: VA, rozpětí (nikdy se nepoužije pro den sám).
   function daySummary(d, p) {
@@ -89,6 +93,7 @@
     out.side = sign > 0 ? 0 : 1;
     out.zoneType = ZONE_TYPES[o.zone.type];
     out.zoneAge = Math.min(2, o.zone.age || 0);
+    out.ltaGroup = o.zone.type === 'LTA' ? D.LTA_GROUPS.indexOf(o.zone.group) : null;
     // Hlavní zóna je skoro vždy VA (je široká) – proto zvlášť, jestli u M2 leží i HVN / VPOC.
     const near = type => (o.zones.some(z => z.type === type && z.gap <= 8) ? 1 : 0);
     out.hvnNear = near('HVN');
@@ -188,10 +193,10 @@
       di, day: o.day, side: o.side, testNo: o.testNo, testT: d.end[o.test],
       // Konce svíček (ms UTC) pro graf výskytu.
       t: { m2: d.end[o.m2], confirm: d.end[o.confirm], test: d.end[o.test], end: d.end[o.validEnd] },
-      zonesAll: o.zones.slice(0, 6).map(x => ({ type: x.type, age: x.age || 0, lo: short ? price(x.hi) : price(x.lo), hi: short ? price(x.lo) : price(x.hi) })),
+      zonesAll: o.zones.slice(0, 6).map(x => ({ type: x.type, name: x.name, age: x.age || 0, lo: short ? price(x.hi) : price(x.lo), hi: short ? price(x.lo) : price(x.hi) })),
       m2At: hhmm(d.end[o.m2]), confirmAt: hhmm(d.end[o.confirm]), testAt: hhmm(d.end[o.test]),
       m2Low: short ? price(o.hi) : price(o.lo), m2High: short ? price(o.lo) : price(o.hi),
-      zone: { type: z.type, age: z.age || 0, from: z.from || null, lo: short ? price(z.hi) : price(z.lo), hi: short ? price(z.lo) : price(z.hi), strength: z.strength, tested: z.tested, overlap: z.overlap, gap: z.gap },
+      zone: { type: z.type, name: z.name, group: z.group, age: z.age || 0, from: z.from || null, lo: short ? price(z.hi) : price(z.lo), hi: short ? price(z.lo) : price(z.hi), strength: z.strength, tested: z.tested, overlap: z.overlap, gap: z.gap },
       testVpoc: Number.isNaN(d.vpHi[o.test]) ? null : d.c[o.test] - d.vpHi[o.test],
       pullback: o.pullback, height: o.hi - o.lo, bigS1: (o.hi - o.lo + 1) * d.tick > p.s1MaxPoints, zonesMore: o.zonesMore,
       ctx: contextOf(d, o, p, bg),
@@ -455,7 +460,10 @@
     return {
       entries: S.ENTRIES.map(e => ({ key: e.key, label: e.label, signals: rows.filter(r => r.entries[e.key]).length, filled: rows.filter(r => r.entries[e.key] && r.entries[e.key].filled).length, ...part(strat(e.key, BASE.s, BASE.t)) })),
       stops: S.STOPS.map(s => ({ key: s.key, label: s.label, ...part(strat(BASE.e, s.key, BASE.t)) })),
-      zones: ['zoneType', 'zoneAge', 'hvnNear', 'vpocNear', 'zoneStrength', 'zoneDist', 'zoneTest'].flatMap(groups)
+      zones: ['zoneType', 'ltaGroup', 'zoneAge', 'hvnNear', 'vpocNear', 'zoneStrength', 'zoneDist', 'zoneTest'].flatMap(groups),
+      // Jednotlivé LTA úrovně jako hlavní zóna (jen přehled, do hledání konstelací nevstupují – bylo by to přes 40 košů).
+      lta: [...new Set(rows.filter(r => r.zone.type === 'LTA').map(r => r.zone.name))].sort()
+        .map(name => ({ name, ...part(base, r => r.zone.type === 'LTA' && r.zone.name === name) })).sort((a, b) => b.all.n - a.all.n)
     };
   }
 
@@ -526,7 +534,7 @@
   function occurrencesCsv(res) {
     const head = ['Den', 'Část', 'Směr', 'M2 (konec svíčky)', 'Potvrzení', 'Test', 'Číslo testu', 'M2 low', 'M2 high', 'Zóna', 'Zóna z (dnů zpět)', 'Zóna od', 'Zóna do', 'SL velký', 'Návrat (ticků)', 'Zavření testu − VPOC (ticků)', ...DIMS.map(d => d.label),
       ...S.ENTRIES.flatMap(e => [`${e.key} vstup`, `${e.key} cena`, `${e.key} svíček od testu`, `${e.key} R (S1, 1:2)`])];
-    return csv([head, ...res.occurrences.map(o => [o.day, o.oos ? 'ověření' : 'výběr', o.side, o.m2At, o.confirmAt, o.testAt, o.testNo, o.m2Low, o.m2High, ZONE_LABEL[o.zone.type], o.zone.age || 0, o.zone.lo, o.zone.hi, o.bigS1, o.pullback, o.testVpoc, ...DIMS.map(d => o.ctx[d.key]),
+    return csv([head, ...res.occurrences.map(o => [o.day, o.oos ? 'ověření' : 'výběr', o.side, o.m2At, o.confirmAt, o.testAt, o.testNo, o.m2Low, o.m2High, zoneLabel(o.zone), o.zone.age || 0, o.zone.lo, o.zone.hi, o.bigS1, o.pullback, o.testVpoc, ...DIMS.map(d => o.ctx[d.key]),
       ...S.ENTRIES.flatMap(e => { const x = o.entries[e.key]; return [x ? x.at || 'nenaplněno' : null, x && x.filled ? x.price : null, x ? x.bars : null, o.r[e.key]]; })])]);
   }
   function constellationsCsv(res) {
@@ -536,5 +544,5 @@
       ...res.top.map((c, i) => [i + 1, LABELS[c.label], c.why, entryLabel(c.e), stopLabel(c.s), csvTarget(c.t), c.text.join(' + ') || 'bez podmínky', c.boot, c.power, ...part(c.is), ...part(c.oos)])]);
   }
 
-  return { DIMS, BASE, contextOf, dayBackground, daySummary, prepareDays, scan, statsOf, bootstrapLow, splitAt, subsetsOf, search, labelOf, labelText, detailOf, run, weekOf, occurrencesCsv, constellationsCsv, entryLabel, stopLabel, targetLabel, strat, listFor, seeded };
+  return { DIMS, BASE, ltaOfRoot, zoneLabel, contextOf, dayBackground, daySummary, prepareDays, scan, statsOf, bootstrapLow, splitAt, subsetsOf, search, labelOf, labelText, detailOf, run, weekOf, occurrencesCsv, constellationsCsv, entryLabel, stopLabel, targetLabel, strat, listFor, seeded };
 }));

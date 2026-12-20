@@ -69,3 +69,13 @@ K potvrzení Adamem: pořadí tabulky (nad hranicí náhody první), nejmenší 
   svátky CME (Nový rok, Velký pátek, Vánoce) řetěz nepřeruší. Ponecháno: HVN / VPOC „u M2“ jen z dneška, síla zóny
   z minulého dne vůči mediánu toho dne.
 - Výsledek na 100 dnech: všechny konstelace „náhoda“ (nejsilnější 2,8, hranice 5,2), základ −0,06 R na 1 100 obchodech.
+
+## 0.5.207 (20. 12. 2026) – LTA úrovně jako zóny
+- Adam: „zónami myslím LTA zóny a levels, mám je archivované“. Odpovědi: všechny úrovně kromě high / low dne a Asie;
+  „zóna bývá od–do v rozmezí“, Put Wall apod. ± 4 ticky; „Návrh na konci implementuj“ (volba Zdroj zón + rozpad podle úrovně).
+- Vlastní rozhodnutí: ZoneRangeLower/Upper beru jako ticky od ceny (LUDVIK ES 12–62, 6E 15 – v bodech by to nedávalo smysl);
+  jen úrovně s kontraktem dne (lokální LUDVIK na starém kontraktu po rolování vypadne); verze úrovní platná při zavření
+  potvrzující svíčky; LTA zóna „test“ = dotyk dnes od začátku seance před M2; jednotlivé úrovně jen přehled, do hledání
+  konstelací jdou skupiny (40+ košů by zvedlo hranici náhody); výchozí zdroj zůstává profil (ověřený detektor platí dál).
+- Výsledek (31 dnů 2. 11.–18. 12.): LTA základ +0,12 R na 342 obchodech, profil ve stejném období +0,18 R na 384. Skupina
+  LUDVIK +0,37 R (98), NS / LTL −0,54 R (49). Nic nad hranicí náhody; na víc je potřeba delší archiv.

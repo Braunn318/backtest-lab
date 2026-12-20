@@ -487,3 +487,33 @@ test('kontrola 0.5.206: useknutý den přeruší řetěz, svátek ne; odhad prof
   const r = E.run([mk('2026-11-09'), mk('2026-11-10')], { perms: 20, minN: 5 });
   assert.ok(r.sensitivity.some(x => /HVN/.test(x.label)));
 });
+
+test('LTA úrovně: zóna LUDVIK od–do, čára ± ticky, bez high / low dne a Asie, jen kontrakt dne a verze platná při potvrzení', () => {
+  const at = (hhmm) => new Date(D.zoned('2026-11-10', hhmm, 'Europe/Berlin')).toISOString();
+  const lv = (name, t, extra = {}) => ({ source: extra.source || 'System/GammaEsNq.xml', instrument: extra.instrument || 'ES 12-26', root: 'ES', name, price: px(t), ...extra });
+  const lta = { versions: [
+    { from: at('09:00'), levels: [lv('Put Wall', 2), lv('LUDVIK', 0, { source: 'System/LUDVIK_NT8.xml', zoneLower: 3, zoneUpper: 2 }), lv('ID HIGH', 5, { source: 'System/IDYE_NT8.xml' }),
+      lv('vPOC ASIE', 1), lv('L1', 3, { instrument: 'ES 03-27' }), lv('NS0', 4, { source: 'System/NS_LTL_NT8.xml' }), lv('NS0', 4, { source: 'System/NS_LTL50_NT8.xml' }), { ...lv('X', 0), root: 'NQ' }] },
+    { from: at('15:45'), levels: [lv('Call Wall', 1)] }
+  ] };
+  const file = { ...marketDay([M2, CONFIRM, TEST]), lta };
+  const p = P({ zoneSource: 'lta' });
+  const d = prep(file, p);
+  assert.deepEqual(d.lta[0].zones.map(z => [z.name, z.group, z.lo, z.hi]),
+    [['Put Wall', 'Gamma', 20002 - 4, 20002 + 4], ['LUDVIK', 'LUDVIK', 20000 - 3, 20000 + 2], ['NS0', 'NS / LTL', 20000, 20008]]);
+  const o = D.detectSide(d, p).occurrences[0];
+  assert.deepEqual(o.zones.map(z => [z.type, z.name]), [['LTA', 'NS0'], ['LTA', 'Put Wall'], ['LTA', 'LUDVIK']]);   // nejblíž hraně M2; Call Wall až od 15:45
+  // obojí: profil i LTA; profil: LTA se nečte vůbec.
+  assert.ok(D.detectSide(prep(file, P({ zoneSource: 'both' })), P({ zoneSource: 'both' })).occurrences[0].zones.some(z => z.type === 'VA30'));
+  assert.equal(prep(file, P()).lta, undefined);
+  assert.match(D.prepareDay(marketDay([M2, CONFIRM, TEST]), p).reason, /bez LTA/);
+  // Short: zrcadlo otočí zóny.
+  const m = D.mirror(d);
+  assert.deepEqual([m.lta[0].zones[0].lo, m.lta[0].zones[0].hi], [-20006, -19998]);
+  // Celý běh: přehled úrovní, koš skupiny, CSV.
+  const r = E.run([file, { ...marketDay([M2, CONFIRM, TEST], { day: '2026-11-11' }), lta: { versions: lta.versions.map(v => ({ ...v, from: v.from.replace('11-10', '11-11') })) } }], { zoneSource: 'lta', perms: 20, minN: 5 });
+  assert.ok(r.answers.lta.some(x => x.name === 'NS0' && x.all.n > 0));
+  assert.ok(r.occurrences.every(x => x.ctx.ltaGroup === 'NS / LTL'));
+  assert.match(E.occurrencesCsv(r), /;LTA NS0;/);
+  assert.deepEqual(E.ltaOfRoot(lta, 'NQ').versions[0].levels.map(l => l.name), ['X']);
+});

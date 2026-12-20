@@ -164,6 +164,10 @@
     if (estPct > p.maxEstPct + 1e-9) return bad(`profil před oknem by byl z ${Math.round(estPct)} % odhadnutý (chybí 30min svíčky)`);
     d.from = from; d.to = to; d.open = zoned(day, '09:30', 'America/New_York');
     d.prior = [];   // zóny minulých dnů (doplní LabRetestEval.prepareDays)
+    if (p.zoneSource && p.zoneSource !== 'profile') {
+      d.lta = ltaZones(file, tick, p);
+      if (!d.lta.length) return bad('bez LTA úrovní v archivu');
+    }
     d.memo = new Map();
     return d;
   }
@@ -174,7 +178,8 @@
     return {
       ...d, sign: -d.sign, o: neg(d.o), h: neg(d.l), l: neg(d.h), c: neg(d.c), delta: negF(d.delta), vpHi: negF(d.vpLo), vpLo: negF(d.vpHi),
       halves: d.halves.map(x => ({ end: x.end, vpoc: x.vpoc.map(v => -v), rows: x.rows.map(r => [-r[0], r[1]]) })),
-      prior: (d.prior || []).map(z => ({ ...z, lo: -z.hi, hi: -z.lo })), memo: new Map()
+      prior: (d.prior || []).map(z => ({ ...z, lo: -z.hi, hi: -z.lo })),
+      lta: d.lta ? d.lta.map(v => ({ from: v.from, zones: v.zones.map(z => ({ ...z, lo: -z.hi, hi: -z.lo })) })) : d.lta, memo: new Map()
     };
   }
 
@@ -274,6 +279,36 @@
     return out;
   }
 
+  // ------------------------------------------------------------- LTA úrovně
+
+  // Bez high / low dne a Asie (Adam 20. 12.). Skupina podle souboru úrovní.
+  const LTA_SKIP = /^(ID HIGH|ID LOW|HIGH ASIE|LOW ASIE|vPOC ASIE)$/i;
+  const LTA_GROUPS = [['LUDVIK', /LUDVIK/i], ['Gamma', /Gamma/i], ['ID', /IDYE/i], ['Y', /^(System|Local)\/Y/i], ['W', /^(System|Local)\/W/i], ['M', /^(System|Local)\/M(?!arket)/i],
+    ['NS / LTL', /NS_LTL/i], ['ATR', /ATR/i], ['OPEN / SETT', /OPEN|SETT/i]];
+  const ltaGroup = source => { const g = LTA_GROUPS.find(x => x[1].test(String(source || ''))); return g ? g[0] : 'jiné'; };
+
+  // Verze úrovní dne → [{ from (ms), zones }] v ticích; jen kontrakt dne. Zóna LUDVIK: cena − zoneLower … cena + zoneUpper ticků,
+  // úroveň bez zóny: cena ± ltaWidth ticků. Stejné úrovně ze dvou souborů (NS_LTL a NS_LTL50) jen jednou.
+  function ltaZones(file, tick, p) {
+    const lta = file.lta, out = [];
+    if (!lta || !Array.isArray(lta.versions)) return out;
+    for (const v of lta.versions) {
+      const from = Date.parse(v.from), seen = new Set(), zones = [];
+      if (!Number.isFinite(from)) continue;
+      for (const l of v.levels || []) {
+        if (l.root !== file.root || (file.instrumentFull && l.instrument !== file.instrumentFull) || LTA_SKIP.test(String(l.name || '').trim()) || !Number.isFinite(l.price)) continue;
+        const has = Number(l.zoneLower) > 0 || Number(l.zoneUpper) > 0, x = l.price / tick;
+        const lo = Math.floor(x + 1e-9) - (has ? Number(l.zoneLower) || 0 : p.ltaWidth), hi = Math.ceil(x - 1e-9) + (has ? Number(l.zoneUpper) || 0 : p.ltaWidth);
+        const name = /^\d+\/\d+ - /.test(l.name) ? 'Gamma (čas)' : String(l.name).trim(), k = name + '|' + lo + '|' + hi;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        zones.push({ type: 'LTA', name, group: ltaGroup(l.source), price: l.price, lo, hi });
+      }
+      if (zones.length) out.push({ from, zones });
+    }
+    return out.sort((a, b) => a.from - b.from);
+  }
+
   // ------------------------------------------------------------- M2, zóna, testy
 
   // M2 = poslední negativní svíčka před potvrzením; potvrzení = celá svíčka nad
@@ -302,14 +337,22 @@
       list.push({
         type, lo: z.lo, hi: z.hi, strength: z.strength == null ? s.strength(z.lo, z.hi) : z.strength,
         tested: z.end == null ? null : s.touched(z.end, z.lo, z.hi, m.m2 - 1),
-        overlap, edgeDist: Math.max(0, H - z.hi), gap: overlap ? 0 : L - z.hi, age: z.age || 0, from: z.from || null
+        overlap, edgeDist: Math.max(0, H - z.hi), gap: overlap ? 0 : L - z.hi, age: z.age || 0, from: z.from || null, name: z.name || null, group: z.group || null
       });
     };
-    s.va30.forEach(z => add('VA30', z));
-    s.vpoc30.forEach(z => add('VPOC30', z));
-    s.hvn.forEach(z => add('HVN', z));
-    // Zóny minulých dnů: na začátku dne netestované; test dnes před M2 → tested.
-    for (const z of d.prior || []) add(z.type, { ...z, end: -Infinity });
+    if (p.zoneSource !== 'lta') {
+      s.va30.forEach(z => add('VA30', z));
+      s.vpoc30.forEach(z => add('VPOC30', z));
+      s.hvn.forEach(z => add('HVN', z));
+      // Zóny minulých dnů: na začátku dne netestované; test dnes před M2 → tested.
+      for (const z of d.prior || []) add(z.type, { ...z, end: -Infinity });
+    }
+    // LTA: verze platná při zavření potvrzující svíčky; dotyk dnes před M2 → tested.
+    if (d.lta && d.lta.length) {
+      let v = null;
+      for (const x of d.lta) if (x.from <= d.end[m.confirm]) v = x;
+      if (v) for (const z of v.zones) add('LTA', { ...z, end: -Infinity });
+    }
     return list.sort((a, b) => a.edgeDist - b.edgeDist || a.gap - b.gap || (b.strength || 0) - (a.strength || 0));
   }
 
@@ -345,5 +388,5 @@
     return { occurrences: out, stats };
   }
 
-  return { prepareDay, dayLevels, priorZones, mirror, stateAt, findM2, zonesFor, detectSide, valueArea, hvnZones, toProfile, medianOf, windowOf, zoned, berlin, MIN };
+  return { LTA_GROUPS: LTA_GROUPS.map(g => g[0]).concat('jiné'), ltaZones, prepareDay, dayLevels, priorZones, mirror, stateAt, findM2, zonesFor, detectSide, valueArea, hvnZones, toProfile, medianOf, windowOf, zoned, berlin, MIN };
 }));

@@ -23,7 +23,7 @@
   const pill = c => `<span class="pill ${PILL[c.label]}" title="${esc(c.why)}">${esc(E.labelText(c.label))}</span>`;
   const HOW = { target: 'cíl', sl: 'SL', time: 'konec okna', be: '½ cíl, ½ BE' };
   const ZONE = { VA30: 'VA 30M', VPOC30: 'VPOC 30M', HVN: 'HVN', pVA: 'VA dne', pVPOC: 'VPOC dne', pHVN: 'HVN', pVPOC30: 'VPOC 30M' };
-  const zoneName = z => ZONE[z.type] + (z.age ? (z.age === 1 ? ' včera' : ` před ${z.age} dny`) : '');
+  const zoneName = z => (z.type === 'LTA' ? 'LTA ' + (z.name || '') : ZONE[z.type]) + (z.age ? (z.age === 1 ? ' včera' : ` před ${z.age} dny`) : '');
   const KIND = { market: 'market', limit: 'limit', stop: 'stop' };
   const PHASE = { read: 'Načítám dny', scan: 'Hledám M2 a simuluji vstupy', chance: 'Zkouším, co umí náhoda', sensitivity: 'Zkouším jiné parametry' };
 
@@ -314,7 +314,8 @@
       + sec('variants', 'Varianty vstupu, SL a zóny', stateOf(res.answers.entries.find(e => e.key === 'AF')), `${res.stats.occurrences} návratů k M2`,
         `<div class="sub-title">Vstupy (SL S1, cíl 1:2)</div><div class="table-scroll"><table class="items"><thead><tr><th>Vstup</th>${SIGNAL_HEAD}${PART_HEAD}</tr></thead><tbody>${partRows(res.answers.entries)}</tbody></table></div>
          <div class="sub-title">SL (vstup A, jinak B / C / D; cíl 1:2)</div><div class="table-scroll"><table class="items"><thead><tr><th>SL</th>${PART_HEAD}</tr></thead><tbody>${partRows(res.answers.stops)}</tbody></table></div>
-         <div class="sub-title">Zóny (stejný základ)</div><div class="table-scroll"><table class="items"><thead><tr><th>Zóna</th>${PART_HEAD}</tr></thead><tbody>${partRows(res.answers.zones.map(z => ({ ...z, label: `${z.label}: ${z.bucket}` })))}</tbody></table></div>`)
+         <div class="sub-title">Zóny (stejný základ)</div><div class="table-scroll"><table class="items"><thead><tr><th>Zóna</th>${PART_HEAD}</tr></thead><tbody>${partRows(res.answers.zones.map(z => ({ ...z, label: `${z.label}: ${z.bucket}` })))}</tbody></table></div>`
+         + (res.answers.lta && res.answers.lta.length ? `<div class="sub-title">LTA úrovně jako hlavní zóna (stejný základ)</div><p class="hint">Jen přehled: jednotlivé úrovně do hledání konstelací nevstupují (bylo by jich přes 40), hledá se podle skupin. Málo obchodů = náhoda.</p><div class="table-scroll"><table class="items"><thead><tr><th>Úroveň</th>${PART_HEAD}</tr></thead><tbody>${partRows(res.answers.lta.map(x => ({ ...x, label: x.name })))}</tbody></table></div>` : ''))
       + sec('sensitivity', 'Co když se parametr trochu změní?', 'ok', 'výsledek, který stojí na jednom přesném čísle, je podezřelý',
         `<div class="table-scroll"><table class="items"><thead><tr><th>Parametr</th><th class="num">Návratů</th><th class="num">Základ N</th><th class="num">Základ</th><th class="num">1. konstelace N</th><th class="num">1. konstelace</th></tr></thead><tbody>${res.sensitivity.map(x => `<tr class="${x.current ? 'hl' : ''}"><td>${esc(x.label)}: <b>${esc(x.value)}</b>${x.current ? ' <span class="muted">(teď)</span>' : ''}</td><td class="num">${x.found}</td><td class="num">${x.base.n}</td>${rCell(x.base.mean)}<td class="num">${x.top ? x.top.n : '—'}</td>${x.top ? rCell(x.top.mean) : '<td class="num">—</td>'}</tr>`).join('')}</tbody></table></div><p class="hint">Počítá se přes všechny dny dohromady (výběr i ověření).</p>`)
       + sec('excluded', 'Vyřazené dny', 'ok', res.coverage.excluded.length ? days(res.coverage.excluded.length) : 'žádný',

@@ -298,7 +298,9 @@ customDataDir deníku; Lab 0.5.203):
   ticky s poznámkou. Logika (sltp, overview, summary, whatif.describeConfig) bere jednotku volitelně,
   bez ní ticky. Zdraví dat zůstává v ticích. Vydané 2. 11. jako pre-release v0.5.202-test; čeká na ověření.
 - 0.5.204 (6. 12.): srozumitelnost Diagnózy (viz sekce Srozumitelnost), Slovníček, „Jak číst“, legenda,
-  nápovědy v Co kdyby. 279 testů (2 přeskočené bez LAB_FIXTURE). Commitnuto na test, nevydané.
+  nápovědy v Co kdyby. 279 testů (2 přeskočené bez LAB_FIXTURE). Vyšlo až v rámci v0.5.205-test.
+- 0.5.205 (18. 12.): M2 retest (viz sekce níže) + oprava cesty k exportu (aiExportDir). 306 testů. Vydané 20. 12. jako
+  pre-release v0.5.205-test; čeká na ověření uživatelem, pak merge do main. M2 retest potřebuje deník 4.8.111.
 
 ## Srozumitelnost (docs/ZADANI_LAB_SROZUMITELNOST.md, 0.5.204, 6. 12.)
 - „Dopad“ zrušen (nedával smysl: zisková skupina mezi ztrátami, číslo větší než celý výsledek). NEVRACET.

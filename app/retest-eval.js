@@ -471,7 +471,7 @@
   // ------------------------------------------------------------- citlivost
 
   const SENSITIVITY = [
-    ['K', 3], ['K', 5], ['K', 8], ['hvnK', 1.5], ['hvnK', 2], ['hvnK', 3], ['signalRule', 'touch'], ['signalRule', 'inside'],
+    ['K', 3], ['K', 5], ['K', 8], ['maxZoneGap', 4], ['maxZoneGap', 8], ['maxZoneGap', 16], ['hvnK', 1.5], ['hvnK', 2], ['hvnK', 3], ['signalRule', 'touch'], ['signalRule', 'inside'],
     ['limitFill', 'through'], ['limitFill', 'touch'], ['slipTicks', 0], ['slipTicks', 1], ['slipTicks', 2]
   ];
 

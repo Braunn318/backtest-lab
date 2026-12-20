@@ -2,7 +2,8 @@
 M2 retest – zóna jen blízko M2.
 - Setup → „Zóna nejdál (ticků pod M2)“, výchozí 8: zóna se počítá, jen když její horní hrana leží nejvýš tolik ticků
   pod low M2 (short zrcadlově). 0 = jen zóna, která se s M2 překrývá. Dřív stačila jakákoli zóna pod M2, s LTA
-  úrovněmi tak měla zónu skoro každá M2. Mění pravidla detektoru → ověření detektoru znovu.
+  úrovněmi tak měla zónu skoro každá M2. 100000 = bez omezení. Citlivost zkouší 4 / 8 / 16. Mění pravidla
+  detektoru → ověření detektoru znovu.
 - Testy: 314.
 
 ## 0.5.207 - 2026-12-20

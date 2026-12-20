@@ -17,6 +17,7 @@ const M2 = [12, 12, 6, 7, -50, 9];
 const CONFIRM = [13, 24, 13, 22, 80, 18];
 //           o   h   l  c   delta vpoc
 const TEST = [22, 22, 8, 11, 10, 9];          // zavře 2 ticky nad VPOC → A market na 11 + skluz
+const ZONE_A = [[-4, 50], [-3, 50], [-2, 100], [-1, 100], [0, 400], [1, 100], [2, 100], [3, 50], [4, 50]];
 
 test('1: M2 = poslední negativní svíčka, potvrzení do K svíček, zavření pod M2 ji ruší', () => {
   const p = P();
@@ -413,4 +414,59 @@ test('kontrola: změna parametru během běhu → výsledek je označený jako z
   await new Promise(r => setTimeout(r, 10));
   assert.match(scr.render({ views }), /je z předchozího běhu/);
   delete window.labAPI;
+});
+
+// ------------------------------------------------------------- 0.5.206: zóny minulých dnů, odhad profilu, graf
+
+test('zóny minulých dnů: VA / VPOC / HVN dne a nedotčené VPOC 30M; dotčené dalším dnem vypadnou', () => {
+  const p = P();
+  // Den 1: dvě půlhodiny s profilem kolem 0 a kolem 40 (VPOC 30M 40 zůstane nedotčený, svíčky ho nepřekročí).
+  const y = marketDay([M2, CONFIRM, TEST], { day: '2026-11-09', halves: [[[0, 50], [1, 400], [2, 50]], [[39, 50], [40, 400], [41, 50]]] });
+  const L = D.dayLevels(y, p);
+  const vpoc30 = file => D.dayLevels(file, p).zones.filter(z => z.type === 'pVPOC30').map(z => z.lo);
+  assert.deepEqual(vpoc30(y), [20001, 20040]);
+  const y2 = marketDay([M2, CONFIRM, TEST, [2, 2, 0, 1, 0, 1]], { day: '2026-11-09', halves: [[[0, 50], [1, 400], [2, 50]], [[39, 50], [40, 400], [41, 50]]] });
+  assert.deepEqual(vpoc30(y2), [20040], 'VPOC 30M, na který den později sáhl, nezůstane');
+  assert.ok(L.zones.some(z => z.type === 'pVA') && L.zones.some(z => z.type === 'pVPOC') && L.zones.some(z => z.type === 'pHVN'));
+  // Řetěz: zóna předvčerejška, které se včerejšek dotkl, vypadne.
+  const z = { type: 'pVPOC30', lo: 100, hi: 100, strength: 1 };
+  const old = { day: '2026-11-06', h: Int32Array.of(110), l: Int32Array.of(105), zones: [z] };
+  const hit = { day: '2026-11-09', h: Int32Array.of(101), l: Int32Array.of(95), zones: [] };
+  const miss = { day: '2026-11-09', h: Int32Array.of(99), l: Int32Array.of(95), zones: [] };
+  assert.equal(D.priorZones([hit, old]).length, 0);
+  assert.deepEqual(D.priorZones([miss, old]).map(x => [x.type, x.age, x.from]), [['pVPOC30', 2, '2026-11-06']]);
+});
+
+test('zóny minulých dnů: jen předchozí pracovní dny bez díry a se stejným kontraktem; short je zrcadlo', () => {
+  const mk = (day, contract) => marketDay([M2, CONFIRM, TEST], { day, contract });
+  const prior = (files, over) => E.prepareDays(files, P(over)).days.map(x => x.d.prior.length);
+  const [a] = prior([mk('2026-11-10')]);
+  assert.equal(a, 0);
+  const [, b] = prior([mk('2026-11-09'), mk('2026-11-10')]);
+  assert.ok(b > 0);
+  assert.deepEqual(prior([mk('2026-11-06'), mk('2026-11-10')]), [0, 0]);                 // chybí pondělí → nic
+  assert.deepEqual(prior([mk('2026-11-09', 'ES 09-26'), mk('2026-11-10')]), [0, 0]);     // jiný kontrakt
+  assert.deepEqual(prior([mk('2026-11-09'), mk('2026-11-10')], { prevDays: 0 }), [0, 0]);
+  const d = E.prepareDays([mk('2026-11-09'), mk('2026-11-10')], P()).days[1].d, m = D.mirror(d);
+  assert.deepEqual(m.prior.map(z => [z.lo, z.hi]), d.prior.map(z => [-z.hi, -z.lo]));
+  assert.notEqual(PR.detectorKey({ prevDays: 1 }), PR.detectorKey({}));
+});
+
+test('odhad profilu: chybějící půlhodina před oknem den nevyřadí do limitu, nad ním ano', () => {
+  const f = marketDay([M2, CONFIRM, TEST], { halves: [ZONE_A, ZONE_A, ZONE_A, ZONE_A] });
+  f.bars30m.splice(1, 1);   // 1 ze 4 půlhodin = 25 % objemu se odhadne
+  assert.equal(D.prepareDay(f, P()).ok, true);
+  const r = D.prepareDay(f, P({ maxEstPct: 20 }));
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /z 25 % odhadnutý/);
+});
+
+test('výskyt nese časy a zóny pro graf; obchod v detailu odkazuje na výskyt', () => {
+  const r = E.run([marketDay([M2, CONFIRM, TEST])], { perms: 20, minN: 5 });
+  const o = r.occurrences[0];
+  assert.equal(o.idx, 0);
+  assert.ok(o.t.m2 < o.t.confirm && o.t.confirm < o.t.test && o.t.test <= o.t.end);
+  assert.ok(o.zonesAll.length >= 1 && o.zonesAll[0].type === o.zone.type);
+  assert.ok(r.base.detail.trades.every(t => r.occurrences[t.occ].day === t.day));
+  assert.match(E.occurrencesCsv(r), /;(VA 30M|VPOC 30M|HVN);0;/);
 });

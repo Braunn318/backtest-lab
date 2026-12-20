@@ -160,10 +160,12 @@
     let vHalf = 0, vBars = 0;
     for (const h of before) for (const r of h.rows) vHalf += r[1];
     for (let i = 0; i < n && d.end[i] <= lastHalf; i++) vBars += d.v[i];
-    if (vBars > 0 && vHalf < vBars * (1 - p.maxNullPct / 100)) return bad(`profil před oknem pokrývá jen ${Math.round(vHalf / vBars * 100)} % objemu`);
+    const estPct = vBars > 0 ? Math.max(0, 100 - vHalf / vBars * 100) : 0;
+    if (estPct > p.maxEstPct + 1e-9) return bad(`profil před oknem by byl z ${Math.round(estPct)} % odhadnutý (chybí 30min svíčky)`);
     // Která půlhodina s profilem minutu pokrývá (∞ = žádná, třeba kvůli díře v ticích).
     d.halfEnd = Float64Array.from(d.end, e => { const h = d.halves.find(x => e <= x.end && e > x.end - 30 * MIN); return h ? h.end : Infinity; });
     d.from = from; d.to = to; d.open = zoned(day, '09:30', 'America/New_York');
+    d.prior = [];   // zóny minulých dnů (doplní LabRetestEval.prepareDays)
     d.memo = new Map();
     return d;
   }
@@ -173,7 +175,8 @@
     const neg = a => Int32Array.from(a, x => -x), negF = a => Float64Array.from(a, x => -x);
     return {
       ...d, sign: -d.sign, o: neg(d.o), h: neg(d.l), l: neg(d.h), c: neg(d.c), delta: negF(d.delta), vpHi: negF(d.vpLo), vpLo: negF(d.vpHi),
-      halves: d.halves.map(x => ({ end: x.end, vpoc: x.vpoc.map(v => -v), rows: x.rows.map(r => [-r[0], r[1]]) })), memo: new Map()
+      halves: d.halves.map(x => ({ end: x.end, vpoc: x.vpoc.map(v => -v), rows: x.rows.map(r => [-r[0], r[1]]) })),
+      prior: (d.prior || []).map(z => ({ ...z, lo: -z.hi, hi: -z.lo })), memo: new Map()
     };
   }
 
@@ -222,6 +225,54 @@
     return s;
   }
 
+  // ------------------------------------------------------------- zóny celého dne (pro další dny)
+
+  // Celý den (i vyřazený oknem) → zóny pro DALŠÍ dny, ve skutečných cenách (ticky long):
+  // VA, VPOC a HVN profilu dne a VPOC 30min svíček, na které se do konce dne nesáhlo.
+  // Chybějící půlhodiny se doplní z minut stejně jako ve stateAt. Bez 30min svíček null.
+  function dayLevels(file, p) {
+    if (!file || !(file.v >= 2) || !Array.isArray(file.bars) || !file.bars.length) return null;
+    const tick = Number(file.tickSize) > 0 ? Number(file.tickSize) : TICKS[file.root];
+    const halves = (file.bars30m || []).filter(b => Array.isArray(b.profile) && b.profile.length);
+    if (!tick || !halves.length) return null;
+    const n = file.bars.length, end = new Float64Array(n), h = new Int32Array(n), l = new Int32Array(n);
+    const rows = [], ends = halves.map(b => Date.parse(b.t));
+    file.bars.forEach((b, i) => { end[i] = Date.parse(b.t); h[i] = toTicks(b.h, tick); l[i] = toTicks(b.l, tick); });
+    for (const b of halves) for (const r of b.profile) rows.push([toTicks(r[0], tick), r[1]]);
+    file.bars.forEach((b, i) => {
+      if (ends.some(e => end[i] <= e && end[i] > e - 30 * MIN)) return;
+      const w = h[i] - l[i] + 1, v = Number(b.v) || 0;
+      for (let x = l[i]; x <= h[i]; x++) rows.push([x, v / w]);
+    });
+    const prof = toProfile(rows), { zones: hvn, sm, median } = hvnZones(prof, p.hvnK, p.hvnSmooth);
+    const strength = (lo, hi) => { let m = 0; for (let x = lo; x <= hi; x++) { const v = sm[x - prof.base]; if (v > m) m = v; } return median > 0 ? m / median : null; };
+    const zones = [], va = valueArea(prof, p.vaPct);
+    if (va) {
+      zones.push({ type: 'pVA', lo: va.val, hi: va.vah, strength: strength(va.val, va.vah) });
+      zones.push({ type: 'pVPOC', lo: va.vpoc, hi: va.vpoc, strength: strength(va.vpoc, va.vpoc) });
+    }
+    for (const z of hvn) zones.push({ type: 'pHVN', lo: z.lo, hi: z.hi, strength: z.strength });
+    halves.forEach((b, k) => (b.vpoc || []).forEach(x => {
+      const v = toTicks(x, tick);
+      for (let i = 0; i < n; i++) if (end[i] - MIN >= ends[k] && l[i] <= v && h[i] >= v) return;
+      zones.push({ type: 'pVPOC30', lo: v, hi: v, strength: strength(v, v) });
+    }));
+    return { ok: true, day: file.day, contract: file.instrumentFull || '', tick, h, l, zones };
+  }
+
+  // Dotkly se svíčky dne ceny zóny?
+  const touchedDay = (L, lo, hi) => { for (let i = 0; i < L.h.length; i++) if (L.l[i] <= hi && L.h[i] >= lo) return true; return false; };
+
+  // Zóny pro den z minulých dnů (chain = předchozí dny od včerejška, bez díry, stejný kontrakt):
+  // zóna dne chain[k] platí, když na ni ve dnech chain[0 … k−1] nikdo nesáhl.
+  function priorZones(chain) {
+    const out = [];
+    chain.forEach((L, k) => {
+      for (const z of L.zones) if (!chain.slice(0, k).some(M => touchedDay(M, z.lo, z.hi))) out.push({ ...z, age: k + 1, from: L.day });
+    });
+    return out;
+  }
+
   // ------------------------------------------------------------- M2, zóna, testy
 
   // M2 = poslední negativní svíčka před potvrzením; potvrzení = celá svíčka nad
@@ -250,12 +301,14 @@
       list.push({
         type, lo: z.lo, hi: z.hi, strength: z.strength == null ? s.strength(z.lo, z.hi) : z.strength,
         tested: z.end == null ? null : s.touched(z.end, z.lo, z.hi, m.m2 - 1),
-        overlap, edgeDist: Math.max(0, H - z.hi), gap: overlap ? 0 : L - z.hi
+        overlap, edgeDist: Math.max(0, H - z.hi), gap: overlap ? 0 : L - z.hi, age: z.age || 0, from: z.from || null
       });
     };
     s.va30.forEach(z => add('VA30', z));
     s.vpoc30.forEach(z => add('VPOC30', z));
     s.hvn.forEach(z => add('HVN', z));
+    // Zóny minulých dnů: na začátku dne netestované; test dnes před M2 → tested.
+    for (const z of d.prior || []) add(z.type, { ...z, end: -Infinity });
     return list.sort((a, b) => a.edgeDist - b.edgeDist || a.gap - b.gap || (b.strength || 0) - (a.strength || 0));
   }
 
@@ -291,5 +344,5 @@
     return { occurrences: out, stats };
   }
 
-  return { prepareDay, mirror, stateAt, findM2, zonesFor, detectSide, valueArea, hvnZones, toProfile, medianOf, windowOf, zoned, berlin, MIN };
+  return { prepareDay, dayLevels, priorZones, mirror, stateAt, findM2, zonesFor, detectSide, valueArea, hvnZones, toProfile, medianOf, windowOf, zoned, berlin, MIN };
 }));

@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('labAPI', {
   retestPlan: params => ipcRenderer.invoke('retest:plan', params),
   retestRun: params => ipcRenderer.invoke('retest:run', params),
   retestStop: () => ipcRenderer.invoke('retest:stop'),
+  retestDay: (root, day) => ipcRenderer.invoke('retest:day', { root, day }),
   retestExport: (key, kind) => ipcRenderer.invoke('retest:export', { key, kind }),
   onRetestProgress: callback => {
     const listener = (_event, message) => callback(message);

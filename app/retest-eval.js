@@ -24,7 +24,8 @@
   // test: hodnota zná až zavření (nebo low) testovací svíčky → nesmí filtrovat vstup P.
   const DIMS = [
     { key: 'side', label: 'Směr', buckets: ['long', 'short'] },
-    { key: 'zoneType', label: 'Typ zóny', buckets: ['VA 30M', 'VPOC 30M', 'HVN'] },
+    { key: 'zoneType', label: 'Typ zóny', buckets: ['VA 30M', 'VPOC 30M', 'HVN', 'VA dne (dřív)', 'VPOC dne (dřív)', 'HVN (dřív)', 'VPOC 30M (dřív)'] },
+    { key: 'zoneAge', label: 'Zóna z', buckets: ['dneška', 'včerejška', 'starší'] },
     { key: 'hvnNear', label: 'HVN u M2 (do 8 ticků)', buckets: ['ne', 'ano'] },
     { key: 'vpocNear', label: 'VPOC 30M u M2 (do 8 ticků)', buckets: ['ne', 'ano'] },
     { key: 'zoneStrength', label: 'Síla zóny (× medián)', buckets: ['do 2', '2–3', 'nad 3'] },
@@ -45,6 +46,8 @@
     { key: 'open', label: 'Cena × otevření RTH', buckets: ['ve směru', 'proti směru'] }
   ];
   const DIM = Object.fromEntries(DIMS.map(d => [d.key, d]));
+  const ZONE_LABEL = { VA30: 'VA 30M', VPOC30: 'VPOC 30M', HVN: 'HVN', pVA: 'VA dne', pVPOC: 'VPOC dne', pHVN: 'HVN dne', pVPOC30: 'VPOC 30M' };
+  const ZONE_TYPES = { VA30: 0, VPOC30: 1, HVN: 2, pVA: 3, pVPOC: 4, pHVN: 5, pVPOC30: 6 };
 
   // Souhrn celého dne pro DALŠÍ dny: VA, rozpětí (nikdy se nepoužije pro den sám).
   function daySummary(d, p) {
@@ -74,7 +77,8 @@
   function contextOf(d, o, p, bg) {
     const b = o.test - 1, T = o.test, s = D.stateAt(d, b, p), sign = d.sign, out = {};
     out.side = sign > 0 ? 0 : 1;
-    out.zoneType = { VA30: 0, VPOC30: 1, HVN: 2 }[o.zone.type];
+    out.zoneType = ZONE_TYPES[o.zone.type];
+    out.zoneAge = Math.min(2, o.zone.age || 0);
     // Hlavní zóna je skoro vždy VA (je široká) – proto zvlášť, jestli u M2 leží i HVN / VPOC.
     const near = type => (o.zones.some(z => z.type === type && z.gap <= 8) ? 1 : 0);
     out.hvnNear = near('HVN');
@@ -115,10 +119,24 @@
 
   // Dny (soubory) → připravené dny + pozadí; excluded = vyřazené s důvodem.
   function prepareDays(files, p) {
-    const days = [], excluded = [], history = [];
+    const days = [], excluded = [], history = [], levels = [];
     let nullBars = 0, bars = 0;
     for (const file of files) {
       const d = D.prepareDay(file, p);
+      // Zóny minulých dnů: předchozí pracovní dny bez díry v datech, stejný kontrakt (i dny vyřazené oknem).
+      if (d.ok && p.prevDays > 0) {
+        const chain = [];
+        let want = prevWeekday(d.day);
+        for (let k = levels.length - 1; k >= 0 && chain.length < p.prevDays; k--) {
+          const L = levels[k];
+          if (L.day > want) continue;
+          if (L.day !== want || !L.ok || L.contract !== d.contract) break;
+          chain.push(L);
+          want = prevWeekday(want);
+        }
+        d.prior = D.priorZones(chain);
+      }
+      if (file && file.day) levels.push(D.dayLevels(file, p) || { day: file.day, ok: false });
       if (file && Array.isArray(file.bars) && file.v >= 2) { bars += file.bars.length; nullBars += file.bars.filter(b => b.delta == null).length; }
       const inRange = (!p.from || (file && file.day >= p.from)) && (!p.to || (file && file.day <= p.to));
       if (!d.ok) { if (inRange) excluded.push({ day: d.day, reason: d.reason }); continue; }
@@ -157,15 +175,18 @@
     const short = d.sign < 0;
     return {
       di, day: o.day, side: o.side, testNo: o.testNo, testT: d.end[o.test],
+      // Konce svíček (ms UTC) pro graf výskytu.
+      t: { m2: d.end[o.m2], confirm: d.end[o.confirm], test: d.end[o.test], end: d.end[o.validEnd] },
+      zonesAll: o.zones.slice(0, 6).map(x => ({ type: x.type, age: x.age || 0, lo: short ? price(x.hi) : price(x.lo), hi: short ? price(x.lo) : price(x.hi) })),
       m2At: hhmm(d.end[o.m2]), confirmAt: hhmm(d.end[o.confirm]), testAt: hhmm(d.end[o.test]),
       m2Low: short ? price(o.hi) : price(o.lo), m2High: short ? price(o.lo) : price(o.hi),
-      zone: { type: z.type, lo: short ? price(z.hi) : price(z.lo), hi: short ? price(z.lo) : price(z.hi), strength: z.strength, tested: z.tested, overlap: z.overlap, gap: z.gap },
+      zone: { type: z.type, age: z.age || 0, from: z.from || null, lo: short ? price(z.hi) : price(z.lo), hi: short ? price(z.lo) : price(z.hi), strength: z.strength, tested: z.tested, overlap: z.overlap, gap: z.gap },
       testVpoc: Number.isNaN(d.vpHi[o.test]) ? null : d.c[o.test] - d.vpHi[o.test],
       pullback: o.pullback, height: o.hi - o.lo, bigS1: (o.hi - o.lo + 1) * d.tick > p.s1MaxPoints, zonesMore: o.zonesMore,
       ctx: contextOf(d, o, p, bg),
       entries: Object.fromEntries(S.ENTRIES.map(e => {
         const en = entries[e.key];
-        return [e.key, en ? { at: en.unfilled ? null : hhmm(d.end[en.fill]), signalAt: e.key === 'P' ? null : hhmm(d.end[en.signal]), price: price(en.price), kind: en.kind, via: en.via || null, filled: !en.unfilled, bars: en.unfilled ? null : en.fill - o.test } : null];
+        return [e.key, en ? { at: en.unfilled ? null : hhmm(d.end[en.fill]), t: en.unfilled ? null : d.end[en.fill], signalAt: e.key === 'P' ? null : hhmm(d.end[en.signal]), price: price(en.price), kind: en.kind, via: en.via || null, filled: !en.unfilled, bars: en.unfilled ? null : en.fill - o.test } : null];
       })),
       sim
     };
@@ -402,7 +423,7 @@
       }),
       weeks, months: groupBy(list, x => x.row.day.slice(0, 7)), contrast: weekContrast(list, weeks),
       both: list.filter(x => x.sim.both).length,
-      trades: list.map(x => { const en = x.row.entries[c.e]; return { day: x.row.day, side: x.row.side, m2At: x.row.m2At, testAt: x.row.testAt, testNo: x.row.testNo, bars: en.bars, at: en.at, price: en.price, kind: en.kind, via: en.via, r: x.r, how: x.sim.how[c.ti], mfe: x.sim.mfeR, mae: x.sim.maeR, oos: x.di >= split }; })
+      trades: list.map(x => { const en = x.row.entries[c.e]; return { occ: x.row.idx, day: x.row.day, side: x.row.side, m2At: x.row.m2At, testAt: x.row.testAt, testNo: x.row.testNo, bars: en.bars, at: en.at, price: en.price, kind: en.kind, via: en.via, r: x.r, how: x.sim.how[c.ti], mfe: x.sim.mfeR, mae: x.sim.maeR, oos: x.di >= split }; })
     };
   }
 
@@ -423,7 +444,7 @@
     return {
       entries: S.ENTRIES.map(e => ({ key: e.key, label: e.label, signals: rows.filter(r => r.entries[e.key]).length, filled: rows.filter(r => r.entries[e.key] && r.entries[e.key].filled).length, ...part(strat(e.key, BASE.s, BASE.t)) })),
       stops: S.STOPS.map(s => ({ key: s.key, label: s.label, ...part(strat(BASE.e, s.key, BASE.t)) })),
-      zones: ['zoneType', 'hvnNear', 'vpocNear', 'zoneStrength', 'zoneDist', 'zoneTest'].flatMap(groups)
+      zones: ['zoneType', 'zoneAge', 'hvnNear', 'vpocNear', 'zoneStrength', 'zoneDist', 'zoneTest'].flatMap(groups)
     };
   }
 
@@ -454,6 +475,7 @@
     const p = PR.clean(params), say = (phase, done, total) => onProgress && onProgress({ phase, done, total });
     const prep = prepareDays(files, p), dayCount = prep.days.length;
     const { rows, stats } = scan(prep.days, p, (a, b) => say('scan', a, b));
+    rows.forEach((x, i) => { x.idx = i; });
     const split = splitAt(dayCount, p.splitPct);
     const found = search(rows, split, dayCount, p, (a, b) => say('chance', a, b));
     const base = strat(BASE.e, BASE.s, BASE.t);
@@ -489,9 +511,9 @@
   const csvTarget = k => { const t = S.TARGETS.find(x => x.key === k); return t.kind === 'r' ? String(t.r).replace('.', ',') + 'R' : t.label; };
 
   function occurrencesCsv(res) {
-    const head = ['Den', 'Část', 'Směr', 'M2 (konec svíčky)', 'Potvrzení', 'Test', 'Číslo testu', 'M2 low', 'M2 high', 'Zóna', 'Zóna od', 'Zóna do', 'SL velký', 'Návrat (ticků)', 'Zavření testu − VPOC (ticků)', ...DIMS.map(d => d.label),
+    const head = ['Den', 'Část', 'Směr', 'M2 (konec svíčky)', 'Potvrzení', 'Test', 'Číslo testu', 'M2 low', 'M2 high', 'Zóna', 'Zóna z (dnů zpět)', 'Zóna od', 'Zóna do', 'SL velký', 'Návrat (ticků)', 'Zavření testu − VPOC (ticků)', ...DIMS.map(d => d.label),
       ...S.ENTRIES.flatMap(e => [`${e.key} vstup`, `${e.key} cena`, `${e.key} svíček od testu`, `${e.key} R (S1, 1:2)`])];
-    return csv([head, ...res.occurrences.map(o => [o.day, o.oos ? 'ověření' : 'výběr', o.side, o.m2At, o.confirmAt, o.testAt, o.testNo, o.m2Low, o.m2High, o.zone.type, o.zone.lo, o.zone.hi, o.bigS1, o.pullback, o.testVpoc, ...DIMS.map(d => o.ctx[d.key]),
+    return csv([head, ...res.occurrences.map(o => [o.day, o.oos ? 'ověření' : 'výběr', o.side, o.m2At, o.confirmAt, o.testAt, o.testNo, o.m2Low, o.m2High, ZONE_LABEL[o.zone.type], o.zone.age || 0, o.zone.lo, o.zone.hi, o.bigS1, o.pullback, o.testVpoc, ...DIMS.map(d => o.ctx[d.key]),
       ...S.ENTRIES.flatMap(e => { const x = o.entries[e.key]; return [x ? x.at || 'nenaplněno' : null, x && x.filled ? x.price : null, x ? x.bars : null, o.r[e.key]]; })])]);
   }
   function constellationsCsv(res) {

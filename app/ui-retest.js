@@ -22,7 +22,8 @@
   const PILL = { chance: 'na', early: 'warn', holds: 'info' };
   const pill = c => `<span class="pill ${PILL[c.label]}" title="${esc(c.why)}">${esc(E.labelText(c.label))}</span>`;
   const HOW = { target: 'cíl', sl: 'SL', time: 'konec okna', be: '½ cíl, ½ BE' };
-  const ZONE = { VA30: 'VA 30M', VPOC30: 'VPOC 30M', HVN: 'HVN' };
+  const ZONE = { VA30: 'VA 30M', VPOC30: 'VPOC 30M', HVN: 'HVN', pVA: 'VA dne', pVPOC: 'VPOC dne', pHVN: 'HVN', pVPOC30: 'VPOC 30M' };
+  const zoneName = z => ZONE[z.type] + (z.age ? (z.age === 1 ? ' včera' : ` před ${z.age} dny`) : '');
   const KIND = { market: 'market', limit: 'limit', stop: 'stop' };
   const PHASE = { read: 'Načítám dny', scan: 'Hledám M2 a simuluji vstupy', chance: 'Zkouším, co umí náhoda', sensitivity: 'Zkouším jiné parametry' };
 
@@ -73,6 +74,92 @@
   function histogram(bins, unit) {
     const max = Math.max(1, ...bins.map(b => b.n));
     return `<div class="histogram">${bins.map((b, i) => `<div class="hbar"><span class="hlabel">${esc(n1(b.from))}${i === bins.length - 1 ? '+' : ''} ${unit}</span><span class="htrack"><i style="width:${(b.n / max * 100).toFixed(0)}%"></i></span><span class="hval">${b.n}</span></div>`).join('')}</div>`;
+  }
+
+  // ------------------------------------------------------------- graf výskytu
+
+  const BERLIN = new Intl.DateTimeFormat('cs-CZ', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
+  const berlinTime = ms => BERLIN.format(new Date(ms));   // konec svíčky, jako osa NT8
+
+  // Klik na řádek výskytu: svíčky dne se načtou jednou (jen čtení přes main).
+  async function showChart(api, idx, where) {
+    if (st.chart && st.chart.idx === idx && st.chart.where === where) { st.chart = null; api.render(); return; }
+    const o = st.result && st.result.occurrences[idx];
+    if (!o) return;
+    st.chart = { idx, where, loading: true };
+    api.render();
+    const key = st.result.params.root + '|' + o.day;
+    st.days = st.days || new Map();
+    if (!st.days.has(key)) {
+      const res = window.labAPI && window.labAPI.retestDay ? await window.labAPI.retestDay(st.result.params.root, o.day) : { ok: false, error: 'Bez přístupu k datům.' };
+      if (!res || !res.ok) { if (st.chart && st.chart.idx === idx) st.chart = { idx, where, error: (res && res.error) || 'Den se nepodařilo načíst.' }; api.render(); return; }
+      st.days.set(key, res);
+      if (st.days.size > 20) st.days.delete(st.days.keys().next().value);
+    }
+    if (st.chart && st.chart.idx === idx && st.chart.where === where) {
+      st.chart = { idx, where, data: st.days.get(key) };
+      api.render();
+      const el = document.querySelector('.rt-chart');
+      if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function chartPanel(where) {
+    const c = st.chart;
+    if (!c || c.where !== where || !st.result) return '';
+    const o = st.result.occurrences[c.idx];
+    const head = `<div class="rt-chart-head"><b>${esc(czDate(o.day))} · ${o.side} · test ${o.testAt}${o.testNo > 1 ? ` (${o.testNo}.)` : ''}</b><a href="#" class="goto" data-rt="chart-close">zavřít graf</a></div>`;
+    if (c.loading) return `<div class="rt-chart">${head}<p class="muted">Načítám svíčky dne…</p></div>`;
+    if (c.error) return `<div class="rt-chart">${head}<p class="error">${esc(c.error)}</p></div>`;
+    const chosen = where === 'detail' && st.selected >= 0 ? st.result.top[st.selected] : null;
+    const strat = chosen || { e: 'AF', s: 'S1', t: 'r2' };
+    return `<div class="rt-chart">${head}${occChart(o, c.data, strat, st.result.params)}</div>`;
+  }
+
+  // Svíčky od 30 min před M2 do 15 min po konci platnosti; zóny, M2, test, vstup, SL a pevný cíl.
+  function occChart(o, data, strat, p) {
+    const tick = data.tick || st.result.coverage.tick || 0.25, long = o.side === 'long';
+    const all = data.bars, i0 = Math.max(0, all.findIndex(b => b[0] >= o.t.m2) - 30), i1e = all.findIndex(b => b[0] >= o.t.end);
+    const list = all.slice(i0, Math.min(all.length, (i1e < 0 ? all.length - 1 : i1e) + 16));
+    if (!list.length) return '<p class="muted">V datech dne nejsou svíčky výskytu.</p>';
+    const en = o.entries[strat.e], idxOf = t => list.findIndex(b => b[0] >= t);
+    const testBar = list[idxOf(o.t.test)];
+    let sl = null;
+    if (en && en.filled) {
+      if (strat.s === 'S3' && testBar) sl = long ? testBar[3] - tick : testBar[2] + tick;
+      else sl = long ? o.m2Low - tick : o.m2High + tick;
+      if (strat.s === 'S2' && Math.abs(en.price - sl) > p.s2MaxPoints) sl = long ? en.price - p.s2MaxPoints : en.price + p.s2MaxPoints;
+    }
+    const tg = S.TARGETS.find(x => x.key === strat.t), target = en && en.filled && sl !== null && tg && tg.kind === 'r' ? en.price + (en.price - sl) * tg.r : null;
+    const zones = (o.zonesAll || [o.zone]);
+    let lo = Math.min(...list.map(b => b[3])), hi = Math.max(...list.map(b => b[2]));
+    for (const v of [sl, target, en && en.filled ? en.price : null]) if (v !== null && v !== undefined) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    for (const z of zones) { if (z.hi >= lo - 40 * tick && z.lo <= hi + 40 * tick) { lo = Math.min(lo, Math.max(z.lo, lo - 40 * tick)); hi = Math.max(hi, Math.min(z.hi, hi + 40 * tick)); } }
+    const W = 900, H = 340, L = 8, R = 62, T = 10, B = 24, cw = (W - L - R) / list.length;
+    const pad = (hi - lo) * 0.04 || tick * 4, y = v => (T + (1 - (v - lo + pad) / (hi - lo + 2 * pad)) * (H - T - B)), x = i => L + i * cw + cw / 2;
+    const yy = v => y(v).toFixed(1);
+    const clip = v => Math.max(T, Math.min(H - B, v));
+    const zoneSvg = zones.map((z, k) => {
+      const a = clip(y(z.hi + tick / 2)), b = clip(y(z.lo - tick / 2));
+      return `<rect x="${L}" y="${Math.min(a, b).toFixed(1)}" width="${(W - L - R).toFixed(1)}" height="${Math.max(1.5, Math.abs(b - a)).toFixed(1)}" class="rt-zone${k ? '' : ' main'}"><title>${esc(zoneName(z))} ${price(z.lo)}${z.hi !== z.lo ? ' – ' + price(z.hi) : ''}</title></rect>`
+        + (k ? '' : `<text x="${L + 4}" y="${(Math.min(a, b) + 11).toFixed(1)}" class="rt-ctext main">${esc(zoneName(z))}</text>`);
+    }).reverse().join('');
+    const zoneList = zones.map((z, k) => `${k ? '' : '<b>'}${esc(zoneName(z))} ${price(z.lo)}${z.hi !== z.lo ? '–' + price(z.hi) : ''}${k ? '' : '</b>'}`).join(' · ');
+    const m2i = idxOf(o.t.m2), ci = idxOf(o.t.confirm), ei = idxOf(o.t.end);
+    const box = m2i >= 0 ? `<rect x="${(x(m2i) - cw / 2).toFixed(1)}" y="${yy(o.m2High)}" width="${(((ei < 0 ? list.length - 1 : ei) - m2i + 1) * cw).toFixed(1)}" height="${Math.max(1, y(o.m2Low) - y(o.m2High)).toFixed(1)}" class="rt-m2"><title>M2 ${price(o.m2Low)} – ${price(o.m2High)}</title></rect>` : '';
+    const candles = list.map((b, i) => {
+      const up = b[4] >= b[1], top = y(Math.max(b[1], b[4])), bot = y(Math.min(b[1], b[4]));
+      return `<line x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="${yy(b[2])}" y2="${yy(b[3])}" class="rt-wick"/><rect x="${(x(i) - cw * 0.35).toFixed(1)}" y="${top.toFixed(1)}" width="${(cw * 0.7).toFixed(1)}" height="${Math.max(1, bot - top).toFixed(1)}" class="rt-candle ${up ? 'up' : 'down'}"><title>${berlinTime(b[0])} O ${price(b[1])} H ${price(b[2])} L ${price(b[3])} C ${price(b[4])}</title></rect>`;
+    }).join('');
+    const mark = (t, label, cls) => { const i = idxOf(t); if (i < 0) return ''; const b = list[i], yv = long ? y(b[3]) + 14 : y(b[2]) - 6; return `<text x="${x(i).toFixed(1)}" y="${clip(yv).toFixed(1)}" class="rt-mark ${cls}">${label}</text>`; };
+    const hline = (v, label, cls, from) => (v === null || v === undefined ? '' : `<line x1="${(from === undefined ? L : x(from)).toFixed(1)}" x2="${W - R}" y1="${yy(v)}" y2="${yy(v)}" class="rt-hl ${cls}"/><text x="${W - R + 4}" y="${(y(v) + 3).toFixed(1)}" class="rt-ctext ${cls}">${label} ${price(v)}</text>`);
+    const fillI = en && en.filled ? idxOf(en.t) : -1;
+    const times = list.map((b, i) => (i % 15 === 0 ? `<text x="${x(i).toFixed(1)}" y="${H - 6}" class="ch-lab">${berlinTime(b[0])}</text>` : '')).join('');
+    const stratText = `${E.entryLabel ? E.entryLabel(strat.e) : strat.e} · ${E.stopLabel ? E.stopLabel(strat.s) : strat.s} · cíl ${tg ? tg.label : strat.t}`;
+    return `<div class="ch-scroll"><svg class="chart rt-occ-chart" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Graf výskytu">${zoneSvg}${box}${candles}
+      ${mark(o.t.m2, 'M2', 'm2')}${mark(o.t.confirm, 'P', 'conf')}${mark(o.t.test, 'T', 'test')}${fillI >= 0 ? `<circle cx="${x(fillI).toFixed(1)}" cy="${yy(en.price)}" r="4.5" class="rt-entry"><title>vstup ${en.via || strat.e} ${en.at} za ${price(en.price)}</title></circle>` : ''}
+      ${fillI >= 0 ? hline(en.price, 'vstup', 'entry', fillI) + hline(sl, 'SL', 'sl', fillI) + hline(target, 'cíl', 'tg', fillI) : ''}${times}</svg></div>
+      <p class="hint">Zóny pod M2 (hlavní tučně, ostatní jen obrys): ${zoneList}</p><p class="hint">${esc(stratText)}${en && !en.filled ? ' · limit se nenaplnil' : !en ? ' · tahle varianta tu vstup nedala' : ''}. Časy jsou konec svíčky v Berlíně. M2 = obdélník, P = potvrzení, T = test, tečka = vstup. </p>`;
   }
 
   // ------------------------------------------------------------- odpovědi
@@ -133,8 +220,8 @@
 
   function tradesTable(list) {
     return `<div class="table-scroll rt-list"><table class="items"><thead><tr><th>Den</th><th>Směr</th><th>M2</th><th>Test</th><th>Vstup</th><th class="num" title="Svíček od testu do vstupu">Svíček</th><th class="num">Cena</th><th>Typ</th><th>Konec</th><th class="num">Výsledek</th><th class="num">MFE</th><th class="num">MAE</th><th>Část</th></tr></thead><tbody>
-      ${list.map(t => `<tr><td class="mono">${esc(czDate(t.day))}</td><td><span class="pill side ${t.side}">${t.side}</span></td><td class="mono">${t.m2At}</td><td class="mono">${t.testAt}${t.testNo > 1 ? ` (${t.testNo}.)` : ''}</td><td class="mono">${t.at}${t.via ? ` <span class="muted">${t.via}</span>` : ''}</td><td class="num">${t.bars}</td><td class="num mono">${price(t.price)}</td><td>${KIND[t.kind]}</td><td>${HOW[t.how]}</td>${rCell(t.r)}<td class="num">${n1(t.mfe)}</td><td class="num">${n1(t.mae)}</td><td class="muted">${t.oos ? 'ověření' : 'výběr'}</td></tr>`).join('')}
-      </tbody></table></div>`;
+      ${list.map(t => `<tr class="rt-occ${st.chart && st.chart.idx === t.occ && st.chart.where === 'detail' ? ' hl' : ''}" data-rt-occ="${t.occ}" data-rt-where="detail" title="Klik = graf výskytu"><td class="mono">${esc(czDate(t.day))}</td><td><span class="pill side ${t.side}">${t.side}</span></td><td class="mono">${t.m2At}</td><td class="mono">${t.testAt}${t.testNo > 1 ? ` (${t.testNo}.)` : ''}</td><td class="mono">${t.at}${t.via ? ` <span class="muted">${t.via}</span>` : ''}</td><td class="num">${t.bars}</td><td class="num mono">${price(t.price)}</td><td>${KIND[t.kind]}</td><td>${HOW[t.how]}</td>${rCell(t.r)}<td class="num">${n1(t.mfe)}</td><td class="num">${n1(t.mae)}</td><td class="muted">${t.oos ? 'ověření' : 'výběr'}</td></tr>`).join('')}
+      </tbody></table></div>${chartPanel('detail')}`;
   }
 
   function detailBody(c) {
@@ -150,7 +237,7 @@
       <div class="two-col even"><div><div class="sub-title">Největší pohyb ve směru (MFE)</div>${histogram(d.mfe, 'R')}</div><div><div class="sub-title">Největší pohyb proti (MAE)</div>${histogram(d.mae, 'R')}</div></div>
       <div class="sub-title">Cíl na hladině a částečný výstup</div>
       <div class="table-scroll"><table class="items"><thead><tr><th>Cíl</th><th class="num">N</th><th class="num">Win %</th><th class="num">Výběr</th><th class="num">Ověření</th></tr></thead><tbody>${levels.map(x => `<tr><td>${esc(x.label)}</td><td class="num">${x.n}</td><td class="num">${pct(x.win)}</td>${rCell(x.is)}${rCell(x.oos)}</tr>`).join('')}</tbody></table></div>
-      <details class="trades"><summary>Obchody (${d.trades.length}) s časy pro kontrolu v replayi</summary>${tradesTable(d.trades)}</details>`;
+      <details class="trades"${st.chart && st.chart.where === 'detail' ? ' open' : ''}><summary>Obchody (${d.trades.length}) s časy pro kontrolu v replayi</summary>${tradesTable(d.trades)}</details>`;
   }
 
   function partRows(list) {
@@ -162,8 +249,8 @@
   function checkTable(res) {
     const list = st.lastRows ? res.occurrences.slice(-20) : res.occurrences.slice(0, 20);
     return `<div class="table-scroll"><table class="items"><thead><tr><th>Den</th><th>Směr</th><th>M2</th><th>M2 low – high</th><th>Potvrzení</th><th>Test</th><th>Zóna</th><th>Vstup (A, jinak B / C / D)</th></tr></thead><tbody>
-      ${list.map(o => { const en = o.entries.AF; return `<tr><td class="mono">${esc(czDate(o.day))}</td><td><span class="pill side ${o.side}">${o.side}</span></td><td class="mono">${o.m2At}</td><td class="mono">${price(o.m2Low)} – ${price(o.m2High)}</td><td class="mono">${o.confirmAt}</td><td class="mono">${o.testAt} (${o.testNo}.)</td><td>${esc(ZONE[o.zone.type])} <span class="mono">${price(o.zone.lo)}${o.zone.hi !== o.zone.lo ? ' – ' + price(o.zone.hi) : ''}</span></td><td class="mono">${en ? (en.filled ? `${en.via} ${en.at} za ${price(en.price)}` : `${en.via} limit ${price(en.price)} nenaplněn`) : '—'}</td></tr>`; }).join('')}
-      </tbody></table></div>`;
+      ${list.map(o => { const en = o.entries.AF; return `<tr class="rt-occ${st.chart && st.chart.idx === o.idx && st.chart.where === 'check' ? ' hl' : ''}" data-rt-occ="${o.idx}" title="Klik = graf výskytu"><td class="mono">${esc(czDate(o.day))}</td><td><span class="pill side ${o.side}">${o.side}</span></td><td class="mono">${o.m2At}</td><td class="mono">${price(o.m2Low)} – ${price(o.m2High)}</td><td class="mono">${o.confirmAt}</td><td class="mono">${o.testAt} (${o.testNo}.)</td><td>${esc(zoneName(o.zone))} <span class="mono">${price(o.zone.lo)}${o.zone.hi !== o.zone.lo ? ' – ' + price(o.zone.hi) : ''}</span></td><td class="mono">${en ? (en.filled ? `${en.via} ${en.at} za ${price(en.price)}` : `${en.via} limit ${price(en.price)} nenaplněn`) : '—'}</td></tr>`; }).join('')}
+      </tbody></table></div>${chartPanel('check')}`;
   }
 
   // ------------------------------------------------------------- obrazovka
@@ -258,7 +345,7 @@
     st.plan = plan && plan.ok ? plan : { roots: [], files: 0 };
     st.error = plan && !plan.ok ? plan.error : null;
     st.paramsKey = plan && plan.key;
-    if (plan && plan.result && plan.key !== st.key) { st.result = plan.result; st.key = plan.key; st.selected = firstGood(st.result); }
+    if (plan && plan.result && plan.key !== st.key) { st.result = plan.result; st.key = plan.key; st.selected = firstGood(st.result); st.chart = null; }
     api.render();
   }
 
@@ -267,7 +354,7 @@
     api.render();
     const res = await window.labAPI.retestRun(paramsOf(api.views));
     st.running = false;
-    if (res && res.ok) { st.result = res.result; st.key = res.key; st.selected = firstGood(st.result); }
+    if (res && res.ok) { st.result = res.result; st.key = res.key; st.selected = firstGood(st.result); st.chart = null; }
     else if (res && res.cancelled) st.note = 'Výpočet byl zastaven.';
     else st.error = (res && res.error) || 'Průchod se nepovedl.';
     api.render();
@@ -290,8 +377,9 @@
   }
 
   function onClick(e, api) {
-    const t = e.target.closest && e.target.closest('[data-rt],[data-rt-row]');
+    const t = e.target.closest && e.target.closest('[data-rt],[data-rt-row],[data-rt-occ]');
     if (!t) return;
+    if (t.dataset.rtOcc !== undefined) { showChart(api, Number(t.dataset.rtOcc), t.dataset.rtWhere || 'check'); return; }
     if (t.dataset.rtRow !== undefined) { st.selected = Number(t.dataset.rtRow); api.render(); const el = document.getElementById('rtDetail'); if (el) el.scrollIntoView({ block: 'start' }); return; }
     if (t.tagName === 'A') e.preventDefault();
     const act = t.dataset.rt;
@@ -300,6 +388,7 @@
     else if (act === 'csv-occ') exportCsv(api, 'occurrences');
     else if (act === 'csv-top') exportCsv(api, 'constellations');
     else if (act === 'base') { st.selected = -1; api.render(); }
+    else if (act === 'chart-close') { st.chart = null; api.render(); }
     else if (act === 'rows') { st.lastRows = !st.lastRows; api.render(); }
     else if (act === 'verify') { saveRetest(api, { verified: st.result.detectorKey }); api.render(); }
     else if (act === 'unverify') { saveRetest(api, { verified: undefined }); api.render(); }

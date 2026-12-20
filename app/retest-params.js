@@ -29,6 +29,8 @@
     { key: 'hvnK', group: 'setup', label: 'HVN: násobek mediánu', type: 'num', def: 2, min: 1, max: 10, detect: true,
       hint: 'Cena patří do HVN, když má vyhlazený objem aspoň tolikrát větší než medián profilu dne.' },
     { key: 'hvnSmooth', group: 'setup', label: 'HVN: vyhlazení (ticků)', type: 'num', def: 5, min: 1, max: 41, int: true, odd: true, detect: true, hint: 'Jen lichý počet (cena uprostřed).' },
+    { key: 'prevDays', group: 'setup', label: 'Zóny z minulých dnů (dnů zpět)', type: 'num', def: 3, min: 0, max: 10, int: true, detect: true,
+      hint: 'VA, VPOC a HVN celých předchozích dnů a VPOC jejich 30min svíček, které do začátku dne nikdo netestoval. 0 = jen zóny dne.' },
     { key: 'vaPct', group: 'setup', label: 'Value area (%)', type: 'num', def: 70, min: 1, max: 100, detect: true },
     { key: 'signalRule', group: 'setup', label: 'Signální svíčka B / C / D', type: 'choice', def: 'touch', options: [['touch', 'dotkne se M2 a nezavře za ní'], ['inside', 'zavře uvnitř M2']] },
     { key: 'minDelta', group: 'setup', label: 'C: nejmenší |delta|', type: 'num', def: 0, min: 0, max: 1000000 },
@@ -43,7 +45,9 @@
     { key: 's1MaxPoints', group: 'exec', label: 'S1 „velký“ nad (bodů)', type: 'num', def: 4, min: 0.25, max: 200, hint: 'Setup se nevyřadí, jen označí.' },
     { key: 'minRiskTicks', group: 'exec', label: 'Nejmenší SL (ticků)', type: 'num', def: 4, min: 1, max: 100, int: true, hint: 'Menší riziko by dalo nesmyslně velké R – takový vstup se nepočítá.' },
 
-    { key: 'maxNullPct', group: 'eval', label: 'Vyřadit den nad (% svíček bez delty)', type: 'num', def: 5, min: 0, max: 100 },
+    { key: 'maxNullPct', group: 'eval', label: 'Vyřadit den nad (% svíček bez delty v okně)', type: 'num', def: 5, min: 0, max: 100 },
+    { key: 'maxEstPct', group: 'eval', label: 'Vyřadit den nad (% odhadnutého profilu)', type: 'num', def: 25, min: 0, max: 100,
+      hint: 'Půlhodina, ve které jediná minuta nemá ticky, nemá profil. Její objem se odhadne z minutových svíček. Nad tento podíl objemu před oknem se den vyřadí.' },
     { key: 'splitPct', group: 'eval', label: 'Výběr = prvních (% dnů)', type: 'num', def: 60, min: 20, max: 90 },
     { key: 'minN', group: 'eval', label: 'Nejmenší N ve výběru', type: 'num', def: 30, min: 5, max: 1000, int: true },
     { key: 'perms', group: 'eval', label: 'Kontrola náhody (zamíchání)', type: 'num', def: 100, min: 20, max: 1000, int: true }

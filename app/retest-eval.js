@@ -51,7 +51,7 @@
   const ZONE_TYPES = { VA30: 0, VPOC30: 1, HVN: 2, pVA: 3, pVPOC: 4, pHVN: 5, pVPOC30: 6, LTA: 7 };
   const zoneLabel = z => (z.type === 'LTA' ? 'LTA ' + z.name : ZONE_LABEL[z.type]);
   // Archiv LTA dne zúžený na jeden instrument (worker ho tak drží v paměti).
-  const ltaOfRoot = (lta, root) => ({ versions: (lta && Array.isArray(lta.versions) ? lta.versions : []).map(v => ({ from: v.from, levels: (v.levels || []).filter(l => l.root === root) })) });
+  const ltaOfRoot = (lta, root) => ({ versions: (lta && Array.isArray(lta.versions) ? lta.versions : []).map(v => ({ from: v.from, levels: (v.levels || []).filter(l => l.root === D.ltaRoot(root)) })) });
 
   // Souhrn celého dne pro DALŠÍ dny: VA, rozpětí (nikdy se nepoužije pro den sám).
   function daySummary(d, p) {
@@ -92,7 +92,7 @@
     const b = o.test - 1, T = o.test, s = D.stateAt(d, b, p), sign = d.sign, out = {};
     out.side = sign > 0 ? 0 : 1;
     out.zoneType = ZONE_TYPES[o.zone.type];
-    out.zoneAge = Math.min(2, o.zone.age || 0);
+    out.zoneAge = o.zone.type === 'LTA' ? null : Math.min(2, o.zone.age || 0);
     out.ltaGroup = o.zone.type === 'LTA' ? D.LTA_GROUPS.indexOf(o.zone.group) : null;
     // Hlavní zóna je skoro vždy VA (je široká) – proto zvlášť, jestli u M2 leží i HVN / VPOC.
     const near = type => (o.zones.some(z => z.type === type && z.gap <= 8) ? 1 : 0);
@@ -158,6 +158,7 @@
       if (!d.ok) { if (inRange) excluded.push({ day: d.day, reason: d.reason }); continue; }
       const bg = dayBackground(d, history);
       history.push(daySummary(d, p));
+      if (d.noLta) { if (inRange) excluded.push({ day: d.day, reason: d.noLta }); continue; }
       if (inRange) days.push({ d, bg });
     }
     return { days, excluded, bars, nullBars };
@@ -476,13 +477,14 @@
 
   // Drží výsledek, když se parametr trochu změní? (Jen základ a první konstelace.)
   function sensitivity(days, p, files, split, best, baseRows, onProgress) {
-    return SENSITIVITY.map(([key, value], i) => {
+    const list = p.zoneSource === 'profile' ? SENSITIVITY : SENSITIVITY.concat([['ltaWidth', 2], ['ltaWidth', 4], ['ltaWidth', 8]]);
+    return list.map(([key, value], i) => {
       // Detekční parametr mění i přípravu dnů (zóny minulých dnů) → znovu od souborů.
       const q = { ...p, [key]: value }, field0 = PR.FIELDS.find(f => f.key === key);
       const rows = p[key] === value ? baseRows : scan(field0.detect ? prepareDays(files, q).days : days, q).rows;
       const base = listFor(rows, strat(BASE.e, BASE.s, BASE.t));
       const top = best ? listFor(rows, best) : [];
-      if (onProgress) onProgress(i + 1, SENSITIVITY.length);
+      if (onProgress) onProgress(i + 1, list.length);
       const field = PR.FIELDS.find(f => f.key === key);
       const label = field.type === 'choice' ? field.options.find(o => o[0] === value)[1] : String(value).replace('.', ',');
       return { label: field.label, value: label, current: p[key] === value, found: rows.length, base: statsOf(base, days.length), top: best ? statsOf(top, days.length) : null };

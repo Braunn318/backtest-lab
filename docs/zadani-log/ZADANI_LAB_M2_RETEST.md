@@ -79,3 +79,6 @@ K potvrzení Adamem: pořadí tabulky (nad hranicí náhody první), nejmenší 
   konstelací jdou skupiny (40+ košů by zvedlo hranici náhody); výchozí zdroj zůstává profil (ověřený detektor platí dál).
 - Výsledek (31 dnů 2. 11.–18. 12.): LTA základ +0,12 R na 342 obchodech, profil ve stejném období +0,18 R na 384. Skupina
   LUDVIK +0,37 R (98), NS / LTL −0,54 R (49). Nic nad hranicí náhody; na víc je potřeba delší archiv.
+- Nezávislá kontrola, opraveno: den bez LTA rozbíjel ATR a včerejšek dalších dnů; den s úrovněmi až po okně se počítal jako
+  použitý s 0 obchody (teď vyřazen, 29 dnů); prázdná verze nepřepsala starší; Asie i podle souboru ASvPOC; MES → úrovně ES;
+  citlivost zkouší ltaWidth; podpis detektoru v profilu se nemění; LTA zóny mimo koš „Zóna z“.

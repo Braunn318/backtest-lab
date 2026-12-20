@@ -506,7 +506,7 @@ test('LTA úrovně: zóna LUDVIK od–do, čára ± ticky, bez high / low dne a 
   // obojí: profil i LTA; profil: LTA se nečte vůbec.
   assert.ok(D.detectSide(prep(file, P({ zoneSource: 'both' })), P({ zoneSource: 'both' })).occurrences[0].zones.some(z => z.type === 'VA30'));
   assert.equal(prep(file, P()).lta, undefined);
-  assert.match(D.prepareDay(marketDay([M2, CONFIRM, TEST]), p).reason, /bez LTA/);
+  assert.match(D.prepareDay(marketDay([M2, CONFIRM, TEST]), p).noLta, /není archiv LTA/);
   // Short: zrcadlo otočí zóny.
   const m = D.mirror(d);
   assert.deepEqual([m.lta[0].zones[0].lo, m.lta[0].zones[0].hi], [-20006, -19998]);
@@ -516,4 +516,25 @@ test('LTA úrovně: zóna LUDVIK od–do, čára ± ticky, bez high / low dne a 
   assert.ok(r.occurrences.every(x => x.ctx.ltaGroup === 'NS / LTL'));
   assert.match(E.occurrencesCsv(r), /;LTA NS0;/);
   assert.deepEqual(E.ltaOfRoot(lta, 'NQ').versions[0].levels.map(l => l.name), ['X']);
+});
+
+test('kontrola 0.5.207: den bez LTA zůstane včerejškem, verze po okně den vyřadí, prázdná verze přepíše starší, Asie podle zdroje, MES bere ES', () => {
+  const at = (day, hhmm) => new Date(D.zoned(day, hhmm, 'Europe/Berlin')).toISOString();
+  const lv = (name, t, extra = {}) => ({ source: 'System/GammaEsNq.xml', instrument: 'ES 12-26', root: 'ES', name, price: px(t), ...extra });
+  const day = (d, versions) => ({ ...marketDay([M2, CONFIRM, TEST], { day: d }), lta: versions && { versions } });
+  const p = P({ zoneSource: 'lta' });
+  const r = E.prepareDays([day('2026-11-09'), day('2026-11-10', [{ from: at('2026-11-10', '18:00'), levels: [lv('Put Wall', 2)] }]),
+    day('2026-11-11', [{ from: at('2026-11-11', '09:00'), levels: [lv('Put Wall', 2)] }])], p);
+  assert.deepEqual(r.excluded.map(x => x.reason), ['pro den není archiv LTA úrovní', 'LTA úrovně kontraktu dne vznikly až po okně']);
+  assert.equal(r.days.length, 1);
+  assert.ok(r.days[0].bg.yesterday || r.days[0].bg.prevVa || Object.keys(r.days[0].bg).length);
+  // Prázdná verze (jiný kontrakt) přepíše starší → žádná zóna.
+  const f2 = day('2026-11-10', [{ from: at('2026-11-10', '09:00'), levels: [lv('Put Wall', 2)] }, { from: at('2026-11-10', '10:00'), levels: [lv('Put Wall', 2, { instrument: 'ES 03-27' })] }]);
+  assert.equal(D.detectSide(prep(f2, p), p).occurrences.length, 0);
+  // Asie vyřazená podle souboru, MES čte úrovně ES.
+  const f3 = { ...day('2026-11-10', [{ from: at('2026-11-10', '09:00'), levels: [lv('ASIE MID', 2, { source: 'System/ASvPOC_NT8.xml' }), lv('Put Wall', 2)] }]), root: 'MES', instrumentFull: 'MES 12-26' };
+  assert.deepEqual(prep(f3, p).lta[0].zones.map(z => z.name), ['Put Wall']);
+  // Podpis detektoru v režimu profil nezávisí na LTA polích.
+  assert.equal(PR.detectorKey({ ltaWidth: 8 }), PR.detectorKey({}));
+  assert.notEqual(PR.detectorKey({ zoneSource: 'lta', ltaWidth: 8 }), PR.detectorKey({ zoneSource: 'lta' }));
 });

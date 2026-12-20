@@ -94,7 +94,9 @@
 
   const keyOf = (params, only = () => true) => { const p = clean(params); return FIELDS.filter(only).map(f => f.key + '=' + p[f.key]).join(';'); };
   // Podpis nastavení, které mění, co detektor najde.
-  const detectorKey = params => keyOf(params, f => f.detect);
+  // Zdroj zón a šířka LTA čáry v režimu profil nic nemění → podpis (a ověření) jako dřív.
+  const LTA_KEYS = ['zoneSource', 'ltaWidth'];
+  const detectorKey = params => { const prof = clean(params).zoneSource === 'profile'; return keyOf(params, f => f.detect && !(prof && LTA_KEYS.includes(f.key))); };
 
   // views.json: { params: odchylky, verified: podpis detektoru, který uživatel potvrdil }
   function sanitizeView(input) {

@@ -164,9 +164,12 @@
     if (estPct > p.maxEstPct + 1e-9) return bad(`profil před oknem by byl z ${Math.round(estPct)} % odhadnutý (chybí 30min svíčky)`);
     d.from = from; d.to = to; d.open = zoned(day, '09:30', 'America/New_York');
     d.prior = [];   // zóny minulých dnů (doplní LabRetestEval.prepareDays)
+    // Bez LTA se den nevyřadí tady (musí dál sloužit jako včerejšek a ATR), jen označí – vyřadí ho prepareDays.
     if (p.zoneSource && p.zoneSource !== 'profile') {
       d.lta = ltaZones(file, tick, p);
-      if (!d.lta.length) return bad('bez LTA úrovní v archivu');
+      d.noLta = file.lta === 'unreadable' ? 'archiv LTA úrovní nejde přečíst'
+        : !file.lta ? 'pro den není archiv LTA úrovní'
+        : !d.lta.some(v => v.from <= w.to && v.zones.length) ? 'LTA úrovně kontraktu dne vznikly až po okně' : null;
     }
     d.memo = new Map();
     return d;
@@ -282,7 +285,10 @@
   // ------------------------------------------------------------- LTA úrovně
 
   // Bez high / low dne a Asie (Adam 20. 12.). Skupina podle souboru úrovní.
-  const LTA_SKIP = /^(ID HIGH|ID LOW|HIGH ASIE|LOW ASIE|vPOC ASIE)$/i;
+  const LTA_SKIP = /^(ID HIGH|ID LOW)$|ASIE/i, LTA_SKIP_SRC = /ASvPOC/i;
+  // Mikro a malé kontrakty mají stejné ceny jako velký → úrovně velkého.
+  const LTA_ROOT = { MES: 'ES', MNQ: 'NQ', MYM: 'YM', M2K: 'RTY', MGC: 'GC', MCL: 'CL', FDXS: 'FDAX', FDXM: 'FDAX' };
+  const ltaRoot = r => LTA_ROOT[r] || r;
   const LTA_GROUPS = [['LUDVIK', /LUDVIK/i], ['Gamma', /Gamma/i], ['ID', /IDYE/i], ['Y', /^(System|Local)\/Y/i], ['W', /^(System|Local)\/W/i], ['M', /^(System|Local)\/M(?!arket)/i],
     ['NS / LTL', /NS_LTL/i], ['ATR', /ATR/i], ['OPEN / SETT', /OPEN|SETT/i]];
   const ltaGroup = source => { const g = LTA_GROUPS.find(x => x[1].test(String(source || ''))); return g ? g[0] : 'jiné'; };
@@ -290,13 +296,13 @@
   // Verze úrovní dne → [{ from (ms), zones }] v ticích; jen kontrakt dne. Zóna LUDVIK: cena − zoneLower … cena + zoneUpper ticků,
   // úroveň bez zóny: cena ± ltaWidth ticků. Stejné úrovně ze dvou souborů (NS_LTL a NS_LTL50) jen jednou.
   function ltaZones(file, tick, p) {
-    const lta = file.lta, out = [];
+    const lta = file.lta, out = [], root = ltaRoot(file.root), month = String(file.instrumentFull || '').split(/\s+/)[1] || null;
     if (!lta || !Array.isArray(lta.versions)) return out;
     for (const v of lta.versions) {
       const from = Date.parse(v.from), seen = new Set(), zones = [];
       if (!Number.isFinite(from)) continue;
       for (const l of v.levels || []) {
-        if (l.root !== file.root || (file.instrumentFull && l.instrument !== file.instrumentFull) || LTA_SKIP.test(String(l.name || '').trim()) || !Number.isFinite(l.price)) continue;
+        if (l.root !== root || (month && String(l.instrument || '').split(/\s+/)[1] !== month) || LTA_SKIP.test(String(l.name || '').trim()) || LTA_SKIP_SRC.test(String(l.source || '')) || !Number.isFinite(l.price)) continue;
         const has = Number(l.zoneLower) > 0 || Number(l.zoneUpper) > 0, x = l.price / tick;
         const lo = Math.floor(x + 1e-9) - (has ? Number(l.zoneLower) || 0 : p.ltaWidth), hi = Math.ceil(x - 1e-9) + (has ? Number(l.zoneUpper) || 0 : p.ltaWidth);
         const name = /^\d+\/\d+ - /.test(l.name) ? 'Gamma (čas)' : String(l.name).trim(), k = name + '|' + lo + '|' + hi;
@@ -304,7 +310,7 @@
         seen.add(k);
         zones.push({ type: 'LTA', name, group: ltaGroup(l.source), price: l.price, lo, hi });
       }
-      if (zones.length) out.push({ from, zones });
+      out.push({ from, zones });   // i prázdná verze: přepíše starší
     }
     return out.sort((a, b) => a.from - b.from);
   }
@@ -388,5 +394,5 @@
     return { occurrences: out, stats };
   }
 
-  return { LTA_GROUPS: LTA_GROUPS.map(g => g[0]).concat('jiné'), ltaZones, prepareDay, dayLevels, priorZones, mirror, stateAt, findM2, zonesFor, detectSide, valueArea, hvnZones, toProfile, medianOf, windowOf, zoned, berlin, MIN };
+  return { ltaRoot, LTA_GROUPS: LTA_GROUPS.map(g => g[0]).concat('jiné'), ltaZones, prepareDay, dayLevels, priorZones, mirror, stateAt, findM2, zonesFor, detectSide, valueArea, hvnZones, toProfile, medianOf, windowOf, zoned, berlin, MIN };
 }));

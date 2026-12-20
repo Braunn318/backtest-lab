@@ -297,7 +297,7 @@ test('celý běh: pokrytí, výskyty s časy, odpovědi, citlivost a CSV', () =>
   assert.deepEqual([o.m2At, o.confirmAt, o.testAt, o.entries.A.at, o.entries.A.price], ['15:31', '15:32', '15:33', '15:33', px(12)]);
   assert.deepEqual([o.m2Low, o.m2High], [px(6), px(12)]);
   assert.equal(res.top.length, 0, 'pod 30 obchodů se neřadí');
-  assert.equal(res.sensitivity.length, 13);
+  assert.equal(res.sensitivity.length, 16);
   assert.ok(res.answers.entries.find(x => x.key === 'A').all.n >= 12);
   const csv = E.occurrencesCsv(res).split('\r\n');
   assert.equal(csv.length, res.occurrences.length + 2);

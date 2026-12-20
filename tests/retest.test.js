@@ -470,3 +470,20 @@ test('výskyt nese časy a zóny pro graf; obchod v detailu odkazuje na výskyt'
   assert.ok(r.base.detail.trades.every(t => r.occurrences[t.occ].day === t.day));
   assert.match(E.occurrencesCsv(r), /;(VA 30M|VPOC 30M|HVN);0;/);
 });
+
+test('kontrola 0.5.206: useknutý den přeruší řetěz, svátek ne; odhad profilu do začátku okna; citlivost přepočítá zóny', () => {
+  const mk = day => marketDay([M2, CONFIRM, TEST], { day });
+  const cut = { ...mk('2026-11-09'), sessionBegin: '2026-11-09T13:00:00.000Z', sessionEnd: '2026-11-09T15:30:00.000Z' };
+  assert.ok(D.dayLevels(cut, P()));   // 150 svíček na 150 minut
+  cut.bars = cut.bars.slice(0, 20);
+  assert.equal(D.dayLevels(cut, P()), null);
+  const prior = files => E.prepareDays(files, P()).days.map(x => x.d.prior.length);
+  assert.equal(prior([mk('2026-12-24'), mk('2026-12-28')])[1] > 0, true, 'Vánoce nejsou díra');
+  assert.deepEqual(prior([mk('2026-12-22'), mk('2026-12-28')]), [0, 0]);
+  // Půlhodina těsně před oknem chybí → její objem se počítá jako odhad.
+  const f = marketDay([M2, CONFIRM, TEST], { halves: [ZONE_A, ZONE_A, ZONE_A, ZONE_A] });
+  f.bars30m.pop();
+  assert.match(D.prepareDay(f, P({ maxEstPct: 20 })).reason, /z 25 % odhadnutý/);
+  const r = E.run([mk('2026-11-09'), mk('2026-11-10')], { perms: 20, minN: 5 });
+  assert.ok(r.sensitivity.some(x => /HVN/.test(x.label)));
+});

@@ -1,3 +1,19 @@
+## 0.5.206 - 2026-12-20
+M2 retest – zóny z minulých dnů a graf výskytu (na první průchod reálných dat).
+- Zóny z minulých dnů (Setup → „Zóny z minulých dnů“, výchozí 3 dny zpět, 0 = jen dnešek): VA, VPOC a HVN
+  celých předchozích dnů a VPOC jejich 30min svíček, na které do konce dne nikdo nesáhl. Platí jen zóny, na které
+  se do začátku dneška nesáhlo (jinak „Zóna před M2: test“). Jen stejný kontrakt a předchozí pracovní dny bez díry
+  v datech. Nové koše „Typ zóny“ (VA dne, VPOC dne, HVN, VPOC 30M dřív) a „Zóna z“ (dneška / včerejška / starší).
+  Mění pravidla detektoru → ověření detektoru je potřeba udělat znovu.
+- Graf výskytu: klik na řádek v Kontrole detektoru nebo v seznamu obchodů konstelace ukáže 1min svíčky okolo,
+  M2, potvrzení, test, vstup, SL a cíl a zóny pod M2 (hlavní vyplněná, ostatní obrys).
+- Oprava: den se vyřazoval, když půlhodině chyběl profil kvůli jediné minutě bez ticků (na 120 dnech ES zbylo
+  62). Chybějící profil se odhadne z minutových svíček; nový parametr „Vyřadit den nad (% odhadnutého profilu)“,
+  výchozí 25 (stejných 120 dnů → 100). Useknutý den (třeba jen 20 minut dat) zóny pro další dny nedává a řetěz
+  dnů přeruší; Vánoce, Nový rok a Velký pátek díru nedělají.
+- CSV výskytů: zóna česky a sloupec „Zóna z (dnů zpět)“.
+- Testy: 311.
+
 ## 0.5.205 - 2026-12-18
 M2 retest – průchod historií trhu (docs/ZADANI_LAB_M2_RETEST.md). Potřebuje deník 4.8.111 s Historií trhu
 a konektorem v12; bez stažených dnů obrazovka řekne, co chybí. Ostatní obrazovky beze změny.

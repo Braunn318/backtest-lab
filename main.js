@@ -364,9 +364,10 @@ ipcMain.handle('retest:run', async (_e, params) => {
 });
 ipcMain.handle('retest:stop', () => { stopRetest(); return { ok: true }; });
 // Svíčky jednoho dne pro graf výskytu (jen čtení).
-ipcMain.handle('retest:day', (_e, { root, day } = {}) => {
+ipcMain.handle('retest:day', (_e, arg) => {
   try {
-    if (!MK.ROOT_RE.test(String(root || '')) || !/^\d{4}-\d{2}-\d{2}$/.test(String(day || ''))) return { ok: false, error: 'Neplatný den.' };
+    const { root, day } = arg || {};
+    if (!MK.ROOT_RE.test(String(root || '')) || /^\.+$/.test(String(root)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(day || ''))) return { ok: false, error: 'Neplatný den.' };
     const file = JSON.parse(fs.readFileSync(path.join(MK.marketDir(sourceInfo().dir), root, `${day}.json`), 'utf8'));
     return { ok: true, tick: Number(file.tickSize) || null, bars: (file.bars || []).map(b => [Date.parse(b.t), b.o, b.h, b.l, b.c]) };
   } catch (error) { return { ok: false, error: `Den ${day} se nepodařilo načíst.` }; }

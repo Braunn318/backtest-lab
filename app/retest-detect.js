@@ -155,15 +155,13 @@
     if (count < expected * 0.9) return bad(`v okně jen ${count} z ${expected} svíček`);
     const before = d.halves.filter(h => h.end <= w.from);
     if (!before.length) return bad('chybí 30min svíčky před oknem');
-    // Dopoledne s dírami by dalo špatné HVN: 30min svíčky musí pokrýt seanci do okna.
-    const lastHalf = Math.max(...before.map(h => h.end));
-    let vHalf = 0, vBars = 0;
-    for (const h of before) for (const r of h.rows) vHalf += r[1];
-    for (let i = 0; i < n && d.end[i] <= lastHalf; i++) vBars += d.v[i];
-    const estPct = vBars > 0 ? Math.max(0, 100 - vHalf / vBars * 100) : 0;
-    if (estPct > p.maxEstPct + 1e-9) return bad(`profil před oknem by byl z ${Math.round(estPct)} % odhadnutý (chybí 30min svíčky)`);
     // Která půlhodina s profilem minutu pokrývá (∞ = žádná, třeba kvůli díře v ticích).
     d.halfEnd = Float64Array.from(d.end, e => { const h = d.halves.find(x => e <= x.end && e > x.end - 30 * MIN); return h ? h.end : Infinity; });
+    // Dopoledne s dírami by dalo špatné HVN: podíl objemu do začátku okna, který žádná půlhodina s profilem nepokrývá.
+    let vEst = 0, vBars = 0;
+    for (let i = 0; i < n && d.end[i] <= w.from; i++) { vBars += d.v[i]; if (!(d.halfEnd[i] <= w.from)) vEst += d.v[i]; }
+    const estPct = vBars > 0 ? vEst / vBars * 100 : 0;
+    if (estPct > p.maxEstPct + 1e-9) return bad(`profil před oknem by byl z ${Math.round(estPct)} % odhadnutý (chybí 30min svíčky)`);
     d.from = from; d.to = to; d.open = zoned(day, '09:30', 'America/New_York');
     d.prior = [];   // zóny minulých dnů (doplní LabRetestEval.prepareDays)
     d.memo = new Map();
@@ -235,6 +233,9 @@
     const tick = Number(file.tickSize) > 0 ? Number(file.tickSize) : TICKS[file.root];
     const halves = (file.bars30m || []).filter(b => Array.isArray(b.profile) && b.profile.length);
     if (!tick || !halves.length) return null;
+    // Useknutý den (třeba jen 20 minut) by dal falešné zóny a „nedotčené“ starší zóny → přeruší řetěz.
+    const span = (Date.parse(file.sessionEnd) - Date.parse(file.sessionBegin)) / MIN;
+    if (span > 0 && file.bars.length < span * 0.9) return null;
     const n = file.bars.length, end = new Float64Array(n), h = new Int32Array(n), l = new Int32Array(n);
     const rows = [], ends = halves.map(b => Date.parse(b.t));
     file.bars.forEach((b, i) => { end[i] = Date.parse(b.t); h[i] = toTicks(b.h, tick); l[i] = toTicks(b.l, tick); });

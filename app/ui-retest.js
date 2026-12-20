@@ -124,13 +124,23 @@
     if (!list.length) return '<p class="muted">V datech dne nejsou svíčky výskytu.</p>';
     const en = o.entries[strat.e], idxOf = t => list.findIndex(b => b[0] >= t);
     const testBar = list[idxOf(o.t.test)];
-    let sl = null;
+    // SL a cíl stejně jako LabRetestSim: v ticích, short zrcadlově (x = cena × směr ÷ tick).
+    const sg = long ? 1 : -1, tk = v => Math.round(sg * v / tick), back = x => sg * x * tick;
+    const tg = S.TARGETS.find(x => x.key === strat.t);
+    let sl = null, target = null, why = '';
     if (en && en.filled) {
-      if (strat.s === 'S3' && testBar) sl = long ? testBar[3] - tick : testBar[2] + tick;
-      else sl = long ? o.m2Low - tick : o.m2High + tick;
-      if (strat.s === 'S2' && Math.abs(en.price - sl) > p.s2MaxPoints) sl = long ? en.price - p.s2MaxPoints : en.price + p.s2MaxPoints;
+      const ent = tk(en.price);
+      let s = tk(long ? o.m2Low : o.m2High) - 1;
+      if (strat.s === 'S3') s = testBar ? tk(long ? testBar[3] : testBar[2]) - 1 : null;
+      if (strat.s === 'S2') s = Math.max(s, ent - Math.round(p.s2MaxPoints / tick));
+      if (strat.e === 'P' && strat.s === 'S3') why = ' · S3 se u vstupu P nepočítá (low testu v okamžiku plnění není známé)';
+      else if (s !== null && ent - s < p.minRiskTicks) why = ` · SL pod ${p.minRiskTicks} ticky – obchod se nepočítá`;
+      else if (s !== null) {
+        sl = back(s);
+        if (tg && tg.kind === 'r') target = back(Math.ceil(ent + tg.r * (ent - s) - 1e-9));
+        else why = ' · cíl na hladině nebo dělený se v grafu nekreslí';
+      }
     }
-    const tg = S.TARGETS.find(x => x.key === strat.t), target = en && en.filled && sl !== null && tg && tg.kind === 'r' ? en.price + (en.price - sl) * tg.r : null;
     const zones = (o.zonesAll || [o.zone]);
     let lo = Math.min(...list.map(b => b[3])), hi = Math.max(...list.map(b => b[2]));
     for (const v of [sl, target, en && en.filled ? en.price : null]) if (v !== null && v !== undefined) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
@@ -159,7 +169,7 @@
     return `<div class="ch-scroll"><svg class="chart rt-occ-chart" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Graf výskytu">${zoneSvg}${box}${candles}
       ${mark(o.t.m2, 'M2', 'm2')}${mark(o.t.confirm, 'P', 'conf')}${mark(o.t.test, 'T', 'test')}${fillI >= 0 ? `<circle cx="${x(fillI).toFixed(1)}" cy="${yy(en.price)}" r="4.5" class="rt-entry"><title>vstup ${en.via || strat.e} ${en.at} za ${price(en.price)}</title></circle>` : ''}
       ${fillI >= 0 ? hline(en.price, 'vstup', 'entry', fillI) + hline(sl, 'SL', 'sl', fillI) + hline(target, 'cíl', 'tg', fillI) : ''}${times}</svg></div>
-      <p class="hint">Zóny pod M2 (hlavní tučně, ostatní jen obrys): ${zoneList}</p><p class="hint">${esc(stratText)}${en && !en.filled ? ' · limit se nenaplnil' : !en ? ' · tahle varianta tu vstup nedala' : ''}. Časy jsou konec svíčky v Berlíně. M2 = obdélník, P = potvrzení, T = test, tečka = vstup. </p>`;
+      <p class="hint">Zóny u M2 (hlavní tučně, ostatní jen obrys): ${zoneList}</p><p class="hint">${esc(stratText)}${en && !en.filled ? ' · limit se nenaplnil' : !en ? ' · tahle varianta tu vstup nedala' : esc(why)}. Časy jsou konec svíčky v Berlíně. M2 = obdélník, P = potvrzení, T = test, tečka = vstup. </p>`;
   }
 
   // ------------------------------------------------------------- odpovědi
@@ -380,14 +390,14 @@
     const t = e.target.closest && e.target.closest('[data-rt],[data-rt-row],[data-rt-occ]');
     if (!t) return;
     if (t.dataset.rtOcc !== undefined) { showChart(api, Number(t.dataset.rtOcc), t.dataset.rtWhere || 'check'); return; }
-    if (t.dataset.rtRow !== undefined) { st.selected = Number(t.dataset.rtRow); api.render(); const el = document.getElementById('rtDetail'); if (el) el.scrollIntoView({ block: 'start' }); return; }
+    if (t.dataset.rtRow !== undefined) { st.selected = Number(t.dataset.rtRow); if (st.chart && st.chart.where === 'detail') st.chart = null; api.render(); const el = document.getElementById('rtDetail'); if (el) el.scrollIntoView({ block: 'start' }); return; }
     if (t.tagName === 'A') e.preventDefault();
     const act = t.dataset.rt;
     if (act === 'run') run(api);
     else if (act === 'stop') window.labAPI.retestStop();
     else if (act === 'csv-occ') exportCsv(api, 'occurrences');
     else if (act === 'csv-top') exportCsv(api, 'constellations');
-    else if (act === 'base') { st.selected = -1; api.render(); }
+    else if (act === 'base') { st.selected = -1; if (st.chart && st.chart.where === 'detail') st.chart = null; api.render(); }
     else if (act === 'chart-close') { st.chart = null; api.render(); }
     else if (act === 'rows') { st.lastRows = !st.lastRows; api.render(); }
     else if (act === 'verify') { saveRetest(api, { verified: st.result.detectorKey }); api.render(); }

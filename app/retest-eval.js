@@ -46,7 +46,7 @@
     { key: 'open', label: 'Cena × otevření RTH', buckets: ['ve směru', 'proti směru'] }
   ];
   const DIM = Object.fromEntries(DIMS.map(d => [d.key, d]));
-  const ZONE_LABEL = { VA30: 'VA 30M', VPOC30: 'VPOC 30M', HVN: 'HVN', pVA: 'VA dne', pVPOC: 'VPOC dne', pHVN: 'HVN dne', pVPOC30: 'VPOC 30M' };
+  const ZONE_LABEL = { VA30: 'VA 30M', VPOC30: 'VPOC 30M', HVN: 'HVN', pVA: 'VA dne (dřív)', pVPOC: 'VPOC dne (dřív)', pHVN: 'HVN (dřív)', pVPOC30: 'VPOC 30M (dřív)' };
   const ZONE_TYPES = { VA30: 0, VPOC30: 1, HVN: 2, pVA: 3, pVPOC: 4, pHVN: 5, pVPOC30: 6 };
 
   // Souhrn celého dne pro DALŠÍ dny: VA, rozpětí (nikdy se nepoužije pro den sám).
@@ -59,6 +59,16 @@
   }
 
   const prevWeekday = day => { const t = new Date(day + 'T12:00:00Z'); do t.setUTCDate(t.getUTCDate() - 1); while (t.getUTCDay() % 6 === 0); return t.toISOString().slice(0, 10); };
+  // Celodenní zavření CME (index futures): Nový rok, Velký pátek, Vánoce – chybějící soubor není díra v datech.
+  function closedDay(day) {
+    const y = Number(day.slice(0, 4)), md = day.slice(5);
+    if (md === '01-01' || md === '12-25') return true;
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+    const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const easter = new Date(Date.UTC(y, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1));
+    easter.setUTCDate(easter.getUTCDate() - 2);
+    return easter.toISOString().slice(0, 10) === day;
+  }
 
   // Co je o dni známé předem: včerejšek jen když je to opravdu předchozí pracovní den
   // (chybějící nebo vyřazený den = neznámé) a stejný kontrakt.
@@ -130,6 +140,7 @@
         for (let k = levels.length - 1; k >= 0 && chain.length < p.prevDays; k--) {
           const L = levels[k];
           if (L.day > want) continue;
+          while (L.day < want && closedDay(want)) want = prevWeekday(want);
           if (L.day !== want || !L.ok || L.contract !== d.contract) break;
           chain.push(L);
           want = prevWeekday(want);
@@ -456,9 +467,11 @@
   ];
 
   // Drží výsledek, když se parametr trochu změní? (Jen základ a první konstelace.)
-  function sensitivity(days, p, split, best, baseRows, onProgress) {
+  function sensitivity(days, p, files, split, best, baseRows, onProgress) {
     return SENSITIVITY.map(([key, value], i) => {
-      const rows = p[key] === value ? baseRows : scan(days, { ...p, [key]: value }).rows;
+      // Detekční parametr mění i přípravu dnů (zóny minulých dnů) → znovu od souborů.
+      const q = { ...p, [key]: value }, field0 = PR.FIELDS.find(f => f.key === key);
+      const rows = p[key] === value ? baseRows : scan(field0.detect ? prepareDays(files, q).days : days, q).rows;
       const base = listFor(rows, strat(BASE.e, BASE.s, BASE.t));
       const top = best ? listFor(rows, best) : [];
       if (onProgress) onProgress(i + 1, SENSITIVITY.length);
@@ -480,7 +493,7 @@
     const found = search(rows, split, dayCount, p, (a, b) => say('chance', a, b));
     const base = strat(BASE.e, BASE.s, BASE.t);
     const best = found.top[0] || null;
-    const sens = sensitivity(prep.days, p, split, best, rows, (a, b) => say('sensitivity', a, b));
+    const sens = sensitivity(prep.days, p, files, split, best, rows, (a, b) => say('sensitivity', a, b));
     const dayList = prep.days.map(x => x.d.day);
     return {
       params: p, detectorKey: PR.detectorKey(p),

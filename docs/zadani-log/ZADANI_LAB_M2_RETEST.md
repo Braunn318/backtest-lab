@@ -56,3 +56,16 @@ Opraveno, s testy „kontrola: …“:
     „Skluz na SL“ (výchozí 0), v CSV návrat v ticích, zavření − VPOC a počet svíček od testu do vstupu.
 
 K potvrzení Adamem: pořadí tabulky (nad hranicí náhody první), nejmenší SL 4 ticky, SL bez skluzu ve výchozím stavu.
+
+## 0.5.206 (20. 12. 2026) – po prvním průchodu reálných dat
+- Data: 120 dnů ES verze 2 (6. 7.–18. 12.). Použitelných bylo jen 62: konektor v12 zahodí profil celé půlhodiny, když jediná
+  minuta nemá ticky, a Lab pak den vyřadil. Teď se chybějící profil odhadne z minut (maxEstPct 25) → 103 dnů.
+- Adam chtěl „obojí“: zóny z minulých dnů a graf výskytu. Vlastní rozhodnutí: výchozí 3 dny zpět; „netestované“ = na začátku
+  dneška nedotčené (dnešní dotyk před M2 jen tested, jako u dnešních zón); jen stejný kontrakt a řetěz bez díry (svátek ho přeruší);
+  VA / VPOC / HVN dne a VPOC 30M, na které do konce svého dne nikdo nesáhl.
+- Nezávislá kontrola 0.5.206, opraveno: useknutý den (11-18: 21 minut) dával zóny a „nedotčené“ starší zóny → dayLevels ho odmítne;
+  odhad profilu se nepočítal do začátku okna (12-16 prošel s 86 % odhadu); citlivost u HVN nepřepočítala zóny minulých dnů;
+  graf: SL S2 a cíl zaokrouhlené jako simulace, čáry se nekreslí, kde simulace obchod nemá; IPC odmítne kořen „..“;
+  svátky CME (Nový rok, Velký pátek, Vánoce) řetěz nepřeruší. Ponecháno: HVN / VPOC „u M2“ jen z dneška, síla zóny
+  z minulého dne vůči mediánu toho dne.
+- Výsledek na 100 dnech: všechny konstelace „náhoda“ (nejsilnější 2,8, hranice 5,2), základ −0,06 R na 1 100 obchodech.

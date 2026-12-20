@@ -301,6 +301,8 @@ customDataDir deníku; Lab 0.5.203):
   nápovědy v Co kdyby. 279 testů (2 přeskočené bez LAB_FIXTURE). Vyšlo až v rámci v0.5.205-test.
 - 0.5.205 (18. 12.): M2 retest (viz sekce níže) + oprava cesty k exportu (aiExportDir). 306 testů. Vydané 20. 12. jako
   pre-release v0.5.205-test; čeká na ověření uživatelem, pak merge do main. M2 retest potřebuje deník 4.8.111.
+- 0.5.206 (20. 12.): zóny z minulých dnů, graf výskytu, odhad chybějícího profilu půlhodiny. 311 testů. Vydané 20. 12.
+  jako pre-release v0.5.206-test (na Adamův pokyn k vydávání rovnou na test); čeká na ověření.
 
 ## Srozumitelnost (docs/ZADANI_LAB_SROZUMITELNOST.md, 0.5.204, 6. 12.)
 - „Dopad“ zrušen (nedával smysl: zisková skupina mezi ztrátami, číslo větší než celý výsledek). NEVRACET.
@@ -330,7 +332,13 @@ customDataDir deníku; Lab 0.5.203):
   jinde platí dál „Lab nic nedoporučuje“.
 - Obrazovka má standalone: true (bez deníku), sidebar() → #retestParams, mount / refresh. Ověření detektoru =
   views.retest.verified = detectorKey; změna parametru s detect:true ho zneplatní.
-- Stav 18. 12.: v exportu žádný den verze 2 → na reálných datech neověřeno, čeká na stažení historie a kontrolu 20 výskytů.
+- Zóny minulých dnů (0.5.206): D.dayLevels(soubor) pro KAŽDÝ soubor (i vyřazený oknem), řetěz předchozích pracovních dnů
+  bez díry a se stejným kontraktem (prepareDays), D.priorZones = zóny, na které se v dalších dnech nesáhlo → d.prior (ticky long,
+  mirror je otáčí). Dnešní dotyk před M2 = tested. Typy pVA / pVPOC / pHVN / pVPOC30, age = dnů zpět.
+- Půlhodina bez profilu (konektor v12 ji zahodí kvůli jediné minutě bez ticků) se doplní z minut; den se vyřadí až nad
+  maxEstPct (25 %) odhadnutého objemu před oknem. Lepší oprava patří do konektoru (posílat profil půlhodiny podle jejího objemu).
+- Graf výskytu: IPC retest:day (jen čtení souboru dne), výskyt nese t (ms konců svíček) a zonesAll, obchod v detailu occ.
+- Stav 20. 12.: Adam stáhl 120 dnů ES (100 použitelných); všechny konstelace „náhoda“, základ −0,06 R.
 
 ## Konvence
 - Číslování verzí (pokyn uživatele 22. 10. 2026): po 0.5.1 jde 0.5.201, 0.5.202, 0.5.203 … (čte se

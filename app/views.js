@@ -25,12 +25,12 @@
   // updateTestChannel = povolit testovací (pre-release) verze při ruční kontrole aktualizací.
   const BOOL_VIEWS = new Set(['includeSkipLive', 'includeNoFill', 'includeSkipped', 'showOutsideIndex', 'navAdvancedOpen', 'updateTestChannel']);
   // howToClosed = obrazovky se sbaleným rámečkem „Jak číst tuto obrazovku“ (výchozí rozbalený).
-  const OBJECT_VIEWS = ['openSections', 'whatif', 'diagWords', 'howToClosed', 'retest'];
+  const OBJECT_VIEWS = ['openSections', 'whatif', 'diagWords', 'howToClosed', 'retest', 'tester'];
   const VIEW_KEYS = ['journalId', 'dateFrom', 'dateTo', 'instrument', 'setupCode', 'includeSkipLive', 'includeNoFill', 'includeSkipped', 'showOutsideIndex', 'navAdvancedOpen', 'updateTestChannel', 'sourceDir', 'theme', 'screen', 'unitMode', ...Object.keys(VIEW_NUMBERS), ...OBJECT_VIEWS];
 
   // Rozbalené sekce, zvlášť pro každou obrazovku: { sltp: ['mae', 'grid'], … }.
   // Výchozí stav je sbaleno – ukládá se jen to, co uživatel rozbalil.
-  const SECTION_SCREENS = ['health', 'sltp', 'levels', 'context', 'risk', 'diagnosis', 'whatif', 'retest'];
+  const SECTION_SCREENS = ['health', 'sltp', 'levels', 'context', 'risk', 'diagnosis', 'whatif', 'retest', 'tester'];
   const HOWTO_SCREENS = ['diagnosis', 'whatif', 'health', 'retest'];
   const SECTION_ID = /^[a-z0-9-]{1,40}$/;
   const MAX_OPEN = 40;
@@ -157,6 +157,10 @@
         // M2 retest: odchylky parametrů a podpis detektoru, který uživatel ověřil v grafu.
         const r = RetestParams.sanitizeView(v);
         if (r) out[key] = r;
+      } else if (key === 'tester') {
+        // Strategy tester: konfigurace (strategie, parametry, filtry). Tvar čistí LabStrategyTester.clean
+        // při každém čtení; sem jen hrubá pojistka velikosti a čisté JSON.
+        try { const s = JSON.stringify(v); if (v && typeof v === 'object' && !Array.isArray(v) && s.length <= 20000) out[key] = JSON.parse(s); } catch { /* zahodit */ }
       } else if (key === 'unitMode') {
         // Jednotka vzdáleností – ukládá se jen nevýchozí „body“.
         if (v === 'points') out[key] = 'points';

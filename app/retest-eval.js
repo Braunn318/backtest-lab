@@ -201,12 +201,21 @@
       testVpoc: Number.isNaN(d.vpHi[o.test]) ? null : d.c[o.test] - d.vpHi[o.test],
       pullback: o.pullback, height: o.hi - o.lo, bigS1: (o.hi - o.lo + 1) * d.tick > p.s1MaxPoints, zonesMore: o.zonesMore,
       ctx: contextOf(d, o, p, bg),
+      // Signální svíčka vstupu A (Strategy tester): delta ve směru, zavření nad VPOC (ticky), objem × medián 20, čas a cena.
+      sig: entries.A ? sigOf(d, entries.A.signal, price) : null,
       entries: Object.fromEntries(S.ENTRIES.map(e => {
         const en = entries[e.key];
         return [e.key, en ? { at: en.unfilled ? null : hhmm(d.end[en.fill]), t: en.unfilled ? null : d.end[en.fill], signalAt: e.key === 'P' ? null : hhmm(d.end[en.signal]), price: price(en.price), kind: en.kind, via: en.via || null, filled: !en.unfilled, bars: en.unfilled ? null : en.fill - o.test } : null];
       })),
       sim
     };
+  }
+
+  function sigOf(d, b, price) {
+    const vols = [];
+    for (let k = Math.max(0, b - 20); k < b; k++) vols.push(d.v[k]);
+    const med = D.medianOf(vols);
+    return { t: d.end[b], close: price(d.c[b]), delta: Number.isNaN(d.delta[b]) ? null : d.delta[b], closePoc: Number.isNaN(d.vpHi[b]) ? null : d.c[b] - d.vpHi[b], volK: med > 0 ? d.v[b] / med : null };
   }
 
   const weekOf = day => { const t = new Date(day + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() - (t.getUTCDay() + 6) % 7); return t.toISOString().slice(0, 10); };

@@ -60,9 +60,11 @@ test('okno, preload a knihovny na fs nesahají', () => {
   }
 });
 
-test('worker průchodu historií jen čte', () => {
-  assert.equal([...read('lib/retest-worker.js').matchAll(WRITE_CALL)].length, 0);
-  assert.equal(/fs\.(?!readFileSync)/.test(read('lib/retest-worker.js')), false);
+test('workery průchodu historií a Strategy testeru jen čtou', () => {
+  for (const w of ['lib/retest-worker.js', 'lib/tester-worker.js']) {
+    assert.equal([...read(w).matchAll(WRITE_CALL)].length, 0, w);
+    assert.equal(/fs\.(?!readFileSync)/.test(read(w)), false, w);
+  }
 });
 
 test('assertExportTarget: jen .csv a nikdy do složek deníku', () => {

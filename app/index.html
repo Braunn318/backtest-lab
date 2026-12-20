@@ -379,6 +379,20 @@ details.trades>summary{cursor:pointer;color:var(--blue);font-size:12.5px;user-se
 .rt-field[title]>span{text-decoration:underline dotted;text-underline-offset:3px;cursor:help}
 .rt-changed{color:var(--blue);font-size:10px}
 .side-group input[type="text"],.side-group input[type="time"]{width:100%;background:var(--panel);border:1px solid var(--line);color:var(--text);padding:8px 9px;border-radius:9px}
+/* Strategy tester. */
+.st-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px 14px;margin-top:8px}
+.st-field{display:block}
+.st-field>.st-label{display:block;color:var(--muted);font-size:11.5px;margin-bottom:3px}
+.st-field input,.st-field select,.st-filter-head select,.st-strategy,[data-st-add]{width:100%;background:var(--panel);border:1px solid var(--line);color:var(--text);padding:6px 8px;border-radius:8px}
+.st-filter-head select,.st-strategy,[data-st-add]{width:auto}
+.st-range{display:flex;gap:5px;align-items:center}.st-range input{min-width:0}.st-range span{color:var(--muted);font-size:11px}
+.st-toggle{font-size:11px;margin-left:4px}
+.st-filter{border-top:1px solid var(--line);padding:10px 0 4px}.st-filter.off{opacity:.55}
+.st-filter-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.st-ftext{font-size:12px;flex:1}
+.st-verdict{font-size:15px;margin:6px 0 12px}
+.st-split{stroke:var(--orange);stroke-dasharray:3 3;stroke-width:1}
+.st-gridcard>summary{cursor:pointer}
 /* Aktualizace. */
 .btn.primary{background:var(--blue);color:var(--btn-primary-text);border-color:var(--blue)}
 .btn:disabled{opacity:.5;cursor:default}
@@ -400,6 +414,7 @@ details.trades>summary{cursor:pointer;color:var(--blue);font-size:12.5px;user-se
     <nav class="nav" id="nav">
       <button type="button" data-screen="diagnosis">Diagnóza<span class="q">Kde ztrácím a kde vydělávám?</span></button>
       <button type="button" data-screen="whatif">Co kdyby<span class="q">Jiná pravidla dne, cíl nebo SL</span></button>
+      <button type="button" data-screen="tester">Strategy tester<span class="q">Strategie, parametry a filtry</span></button>
       <button type="button" data-screen="retest">M2 retest<span class="q">Průchod celou historií trhu</span></button>
       <button type="button" data-screen="health">Data<span class="q">Zdraví dat a co vyplnit</span></button>
       <button type="button" class="nav-group" id="navAdvanced" aria-expanded="false" aria-controls="navAdvancedList">Pokročilé <span class="nav-chev">▸</span></button>
@@ -521,11 +536,13 @@ details.trades>summary{cursor:pointer;color:var(--blue);font-size:12.5px;user-se
 <script src="retest-detect.js"></script>
 <script src="retest-sim.js"></script>
 <script src="retest-eval.js"></script>
+<script src="st-core.js"></script>
 <script src="ui-common.js"></script>
 <script src="ui-summary.js"></script>
 <script src="ui-diagnosis.js"></script>
 <script src="ui-whatif.js"></script>
 <script src="ui-retest.js"></script>
+<script src="ui-tester.js"></script>
 <script src="ui-health.js"></script>
 <script src="ui-sltp.js"></script>
 <script src="ui-levels.js"></script>

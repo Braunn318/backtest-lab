@@ -118,7 +118,7 @@
 
   // Svíčky od 30 min před M2 do 15 min po konci platnosti; zóny, M2, test, vstup, SL a pevný cíl.
   function occChart(o, data, strat, p) {
-    const tick = data.tick || st.result.coverage.tick || 0.25, long = o.side === 'long';
+    const tick = data.tick || (st.result && st.result.coverage.tick) || 0.25, long = o.side === 'long';
     const all = data.bars, i0 = Math.max(0, all.findIndex(b => b[0] >= o.t.m2) - 30), i1e = all.findIndex(b => b[0] >= o.t.end);
     const list = all.slice(i0, Math.min(all.length, (i1e < 0 ? all.length - 1 : i1e) + 16));
     if (!list.length) return '<p class="muted">V datech dne nejsou svíčky výskytu.</p>';
@@ -425,5 +425,5 @@
   }
 
   window.LabScreens = window.LabScreens || {};
-  window.LabScreens.retest = { title: 'M2 retest – průchod historií', question: 'Co by M2 na retestu volume zóny udělal na všech dnech v historii?', standalone: true, render, sidebar, mount, refresh, onClick, onChange, onToggle, _state: st, answerList };
+  window.LabScreens.retest = { title: 'M2 retest – průchod historií', question: 'Co by M2 na retestu volume zóny udělal na všech dnech v historii?', standalone: true, render, sidebar, mount, refresh, onClick, onChange, onToggle, _state: st, answerList, occChart, paramsOf };
 })();

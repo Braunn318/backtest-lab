@@ -14,6 +14,16 @@ contextBridge.exposeInMainWorld('labAPI', {
   retestRun: params => ipcRenderer.invoke('retest:run', params),
   retestStop: () => ipcRenderer.invoke('retest:stop'),
   retestDay: (root, day) => ipcRenderer.invoke('retest:day', { root, day }),
+  // Strategy tester: data jednou (worker), filtry pak hned.
+  testerPrepare: params => ipcRenderer.invoke('tester:prepare', params),
+  testerRun: (key, cfg) => ipcRenderer.invoke('tester:run', { key, cfg }),
+  testerStop: () => ipcRenderer.invoke('tester:stop'),
+  testerOccurrence: (key, idx) => ipcRenderer.invoke('tester:occurrence', { key, idx }),
+  onTesterProgress: fn => {
+    const listener = (_e, m) => fn(m);
+    ipcRenderer.on('tester:progress', listener);
+    return () => ipcRenderer.removeListener('tester:progress', listener);
+  },
   retestExport: (key, kind) => ipcRenderer.invoke('retest:export', { key, kind }),
   onRetestProgress: callback => {
     const listener = (_event, message) => callback(message);

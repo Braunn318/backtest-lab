@@ -16,6 +16,7 @@ const MK = require('./lib/market');
 const { Worker } = require('worker_threads');
 const RP = require('./app/retest-params.js');
 const RE = require('./app/retest-eval.js');
+const ST = require('./app/st-core.js');
 
 // Vlastní userData Labu (%APPDATA%\backtest-lab) – nastavuje se před 'ready',
 // aby ani cache Chromia nevznikla jinde. Kdyby vyšla stejná jako u deníku,
@@ -133,6 +134,63 @@ function runRetest(params) {
     worker.on('error', error => finish({ ok: false, error: error.message }));
     worker.on('exit', () => finish({ ok: false, cancelled: true, error: 'Výpočet byl zastaven.' }));
   });
+}
+
+// ------------------------------------------------------------- Strategy tester
+//
+// Worker jednou projde dny (detektor + simulace), řádky a minutové close zůstanou
+// v paměti podle klíče dat; filtry a rozsahy se pak počítají tady (rychlé).
+
+let testerWorker = null;
+const testerData = new Map();   // klíč → { data, ema } (poslední 2)
+
+function stopTester() {
+  const w = testerWorker;
+  testerWorker = null;
+  if (w) w.terminate();
+}
+
+function prepareTester(params) {
+  const plan = retestPlan(params);
+  if (testerData.has(plan.key)) return Promise.resolve({ ok: true, key: plan.key, info: testerInfo(testerData.get(plan.key).data) });
+  if (!plan.files.length) return Promise.resolve({ ok: false, error: `Pro ${plan.params.root} nejsou v exportu deníku žádné dny trhu.` });
+  stopTester();
+  return new Promise(resolve => {
+    const worker = new Worker(path.join(__dirname, 'lib', 'tester-worker.js'), { workerData: { files: plan.files, params: plan.params }, resourceLimits: { maxOldGenerationSizeMb: 4096 } });
+    testerWorker = worker;
+    const finish = answer => { if (testerWorker === worker) testerWorker = null; resolve(answer); };
+    worker.on('message', m => {
+      if (testerWorker !== worker) return;
+      if (m.type === 'progress') { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('tester:progress', m); return; }
+      if (m.type === 'error') return finish({ ok: false, error: m.error });
+      testerData.set(plan.key, { data: m.result, ema: ST.emaStore(m.result.bars) });
+      if (testerData.size > 2) testerData.delete(testerData.keys().next().value);
+      finish({ ok: true, key: plan.key, info: testerInfo(m.result) });
+    });
+    worker.on('error', error => finish({ ok: false, error: error.message }));
+    worker.on('exit', () => finish({ ok: false, cancelled: true, error: 'Výpočet byl zastaven.' }));
+  });
+}
+
+const testerInfo = d => ({ coverage: d.coverage, split: d.splitInfo, occurrences: d.rows.length, tick: d.tick });
+
+function runTester(key, cfg) {
+  const held = testerData.get(key);
+  if (!held) return { ok: false, error: 'Data testu už nejsou v paměti – načti je znovu.' };
+  const d = held.data;
+  try {
+    return ST.run(d.rows, held.ema, cfg, { split: d.dayCount ? d.split : 0, dayCount: d.dayCount, tick: d.tick || 1, seed: 7 });
+  } catch (error) {
+    return { ok: false, error: error.message };
+  }
+}
+
+// Jeden výskyt z dat testu pro graf (bez simulace).
+function testerOccurrence(key, idx) {
+  const held = testerData.get(key), row = held && held.data.rows[idx];
+  if (!row) return null;
+  const { sim, ...rest } = row;
+  return rest;
 }
 
 // Druhý a poslední zápis: CSV, které uživatel ukládá přes dialog.
@@ -378,6 +436,10 @@ ipcMain.handle('retest:day', (_e, arg) => {
     return { ok: true, tick: Number(file.tickSize) || null, bars: (file.bars || []).map(b => [Date.parse(b.t), b.o, b.h, b.l, b.c]) };
   } catch (error) { return { ok: false, error: `Den ${day} se nepodařilo načíst.` }; }
 });
+ipcMain.handle('tester:prepare', (_e, params) => prepareTester(params));
+ipcMain.handle('tester:run', (_e, { key, cfg } = {}) => runTester(String(key || ''), cfg));
+ipcMain.handle('tester:stop', () => { stopTester(); return { ok: true }; });
+ipcMain.handle('tester:occurrence', (_e, { key, idx } = {}) => testerOccurrence(String(key || ''), Number(idx)));
 ipcMain.handle('retest:export', (_e, { key, kind } = {}) => exportRetest(String(key || ''), kind));
 ipcMain.handle('update:getState', () => updateState);
 ipcMain.handle('update:check', (_e, options) => checkForUpdates(true, !!(options && options.test)));

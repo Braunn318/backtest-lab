@@ -306,6 +306,7 @@ customDataDir deníku; Lab 0.5.203):
 - 0.5.207 (20. 12.): LTA úrovně jako zdroj zón. 313 testů. Den bez LTA = d.noLta, vyřadí se až po history (ATR, včerejšek).
   Podpis detektoru bere zoneSource/ltaWidth jen mimo profil. Vydáno jako v0.5.207-test.
 - 0.5.208 (20. 12.): maxZoneGap (výchozí 8 ticků) – zóna nejdál N ticků pod low M2 (zonesFor). 314 testů.
+- 0.5.209 (21. 12.): Strategy tester fáze 1 (viz sekce níže). 323 testů.
 
 ## Srozumitelnost (docs/ZADANI_LAB_SROZUMITELNOST.md, 0.5.204, 6. 12.)
 - „Dopad“ zrušen (nedával smysl: zisková skupina mezi ztrátami, číslo větší než celý výsledek). NEVRACET.
@@ -345,6 +346,19 @@ customDataDir deníku; Lab 0.5.203):
   worker ho zúží na kořen (E.ltaOfRoot), D.ltaZones → d.lta = verze [{from, zones}] v ticích; zonesFor bere verzi platnou při
   potvrzení. Bez ID HIGH/LOW a Asie (Adam). ZoneRangeLower/Upper = ticky (ověřeno jen podle velikostí, Adam: „zóna od–do“).
 - Stav 20. 12.: Adam stáhl 120 dnů ES (100 použitelných); všechny konstelace „náhoda“, základ −0,06 R.
+
+## Strategy tester (docs/zadani-log/ZADANI_LAB_STRATEGY_TESTER.md, 0.5.209)
+- app/st-core.js (LabStrategyTester) = strategie (STRATEGIES, parametry hodnota / rozsah { from, to, step }), katalog filtrů
+  (FILTERS: ema / ctx / time, scope all / long / short), clean, combos (strop MAX_COMBOS 300), emaSeries / closedAt, passes,
+  evaluate, run. Čisté funkce nad řádky LabRetestEval.scan – detektor a simulaci NEPOČÍTÁ znovu.
+- Řádek scan nese sig (signální svíčka vstupu A: t, close v ceně, delta, closePoc v ticích, volK). Nový parametr signálu =
+  nové pole v sigOf (retest-eval.js) + pole strategie + signalOk.
+- lib/tester-worker.js jen čte (test readonly), vrací lehké řádky + minutové close [t, c, kontrakt]; main.js drží 2 sady
+  v paměti (testerData) a ST.run volá synchronně (IPC tester:prepare / run / stop / occurrence). Data = nastavení M2 retestu.
+- EMA jen z uzavřených TF svíček (closedAt ≤ čas konce signální svíčky), při změně kontraktu znovu od nuly.
+- Rozsah: detail = nejlepší průměr VE VÝBĚRU (≥ 30 obchodů), ověření do volby nevidí. Nový filtr = položka FILTERS + větev
+  v passes + filterText + test.
+- Konfigurace views.tester (views.js jen hrubá pojistka JSON ≤ 20 kB, tvar čistí ST.clean při čtení).
 
 ## Konvence
 - Číslování verzí (pokyn uživatele 22. 10. 2026): po 0.5.1 jde 0.5.201, 0.5.202, 0.5.203 … (čte se

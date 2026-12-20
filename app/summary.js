@@ -31,6 +31,7 @@
   const NAV = [
     { screen: 'diagnosis' },
     { screen: 'whatif' },
+    { screen: 'tester' },
     { screen: 'retest' },
     { group: 'data', label: 'Data', screens: ['health'] },
     { group: 'advanced', label: 'Pokročilé', screens: ['sltp', 'levels', 'context', 'risk'] }

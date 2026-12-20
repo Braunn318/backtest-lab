@@ -340,6 +340,7 @@
     const add = (type, z) => {
       if (!(d.c[m.confirm] > z.hi) || z.lo > H) return;
       const overlap = z.hi >= L;
+      if (!overlap && L - z.hi > (p.maxZoneGap == null ? Infinity : p.maxZoneGap)) return;
       list.push({
         type, lo: z.lo, hi: z.hi, strength: z.strength == null ? s.strength(z.lo, z.hi) : z.strength,
         tested: z.end == null ? null : s.touched(z.end, z.lo, z.hi, m.m2 - 1),

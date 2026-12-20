@@ -1,7 +1,7 @@
 {
   "name": "backtest-lab",
-  "version": "0.5.207",
-  "description": "Backtest Lab 0.5.207 – Diagnóza (kde ztrácím a kde vydělávám), Co kdyby (pravidla dne, cíl, SL), M2 retest (průchod historií trhu), data a pokročilé analýzy z Futures Journal PRO, automatické aktualizace (read-only).",
+  "version": "0.5.208",
+  "description": "Backtest Lab 0.5.208 – Diagnóza (kde ztrácím a kde vydělávám), Co kdyby (pravidla dne, cíl, SL), M2 retest (průchod historií trhu), data a pokročilé analýzy z Futures Journal PRO, automatické aktualizace (read-only).",
   "main": "main.js",
   "private": true,
   "author": "Jája S",

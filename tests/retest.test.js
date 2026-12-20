@@ -538,3 +538,16 @@ test('kontrola 0.5.207: den bez LTA zůstane včerejškem, verze po okně den vy
   assert.equal(PR.detectorKey({ ltaWidth: 8 }), PR.detectorKey({}));
   assert.notEqual(PR.detectorKey({ zoneSource: 'lta', ltaWidth: 8 }), PR.detectorKey({ zoneSource: 'lta' }));
 });
+
+test('maxZoneGap: zóna dál než N ticků pod low M2 se nepočítá (short zrcadlově)', () => {
+  const f = marketDay([M2, CONFIRM, TEST]);
+  const zs = (over, side) => { const p = P({ side: side || 'long', ...over }); const d = side === 'short' ? D.mirror(prep(mirrorFile(f), p)) : prep(f, p); return D.detectSide(d, p).occurrences.flatMap(o => o.zones.map(z => [z.type, z.gap])); };
+  const all = zs({ maxZoneGap: 1000 });
+  assert.ok(all.some(z => z[1] > 0) && all.some(z => z[1] === 0));
+  const allS = zs({ maxZoneGap: 1000 }, 'short');   // VA při shodě objemů může být o tick jinde (vaOf) → short proti sobě
+  for (const g of [0, 2, 4, 8]) {
+    assert.deepEqual(zs({ maxZoneGap: g }), all.filter(z => z[1] <= g));
+    assert.deepEqual(zs({ maxZoneGap: g }, 'short'), allS.filter(z => z[1] <= g));
+  }
+  assert.notEqual(PR.detectorKey({ maxZoneGap: 20 }), PR.detectorKey({}));
+});

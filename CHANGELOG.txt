@@ -1,3 +1,10 @@
+## 0.5.208 - 2026-12-20
+M2 retest – zóna jen blízko M2.
+- Setup → „Zóna nejdál (ticků pod M2)“, výchozí 8: zóna se počítá, jen když její horní hrana leží nejvýš tolik ticků
+  pod low M2 (short zrcadlově). 0 = jen zóna, která se s M2 překrývá. Dřív stačila jakákoli zóna pod M2, s LTA
+  úrovněmi tak měla zónu skoro každá M2. Mění pravidla detektoru → ověření detektoru znovu.
+- Testy: 314.
+
 ## 0.5.207 - 2026-12-20
 M2 retest – LTA úrovně jako zóny.
 - Setup → „Zdroj zón“: profil objemu (jako dosud, výchozí) / LTA úrovně / obojí. LTA úrovně z archivu deníku

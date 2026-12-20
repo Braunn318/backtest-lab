@@ -304,7 +304,8 @@ customDataDir deníku; Lab 0.5.203):
 - 0.5.206 (20. 12.): zóny z minulých dnů, graf výskytu, odhad chybějícího profilu půlhodiny. 311 testů. Vydané 20. 12.
   jako pre-release v0.5.206-test (na Adamův pokyn k vydávání rovnou na test); čeká na ověření.
 - 0.5.207 (20. 12.): LTA úrovně jako zdroj zón. 313 testů. Den bez LTA = d.noLta, vyřadí se až po history (ATR, včerejšek).
-  Podpis detektoru bere zoneSource/ltaWidth jen mimo profil.
+  Podpis detektoru bere zoneSource/ltaWidth jen mimo profil. Vydáno jako v0.5.207-test.
+- 0.5.208 (20. 12.): maxZoneGap (výchozí 8 ticků) – zóna nejdál N ticků pod low M2 (zonesFor). 314 testů.
 
 ## Srozumitelnost (docs/ZADANI_LAB_SROZUMITELNOST.md, 0.5.204, 6. 12.)
 - „Dopad“ zrušen (nedával smysl: zisková skupina mezi ztrátami, číslo větší než celý výsledek). NEVRACET.

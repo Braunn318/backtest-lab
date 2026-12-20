@@ -82,3 +82,8 @@ K potvrzení Adamem: pořadí tabulky (nad hranicí náhody první), nejmenší 
 - Nezávislá kontrola, opraveno: den bez LTA rozbíjel ATR a včerejšek dalších dnů; den s úrovněmi až po okně se počítal jako
   použitý s 0 obchody (teď vyřazen, 29 dnů); prázdná verze nepřepsala starší; Asie i podle souboru ASvPOC; MES → úrovně ES;
   citlivost zkouší ltaWidth; podpis detektoru v profilu se nemění; LTA zóny mimo koš „Zóna z“.
+
+## 0.5.208 (20. 12. 2026) – zóna jen blízko M2
+- Adam „ano“ na návrh omezit vzdálenost zóny od M2 (výchozí 8 ticků). Platí pro všechny zdroje zón (profil i LTA).
+- Výsledek: profil 100 dnů −0,07 R (998 obchodů), od 2. 11. profil +0,19 R (355), LTA +0,14 R (229, dřív 338 bez omezení),
+  obojí +0,16 R (343). Nic nad hranicí náhody.

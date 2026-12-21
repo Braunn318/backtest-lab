@@ -36,7 +36,7 @@ test('main.js: zapisovací volání fs jen uvnitř writeViews a writeExportCsv',
   assert.deepEqual(outside.map(m => m[0]), [], 'zápis mimo writeViews / writeExportCsv');
   assert.equal([...csv.body.matchAll(WRITE_CALL)].length, 1);
   assert.ok(csv.body.indexOf('assertExportTarget') < csv.body.indexOf('fs.writeFileSync'), 'pojistka před zápisem CSV');
-  assert.match(csv.body, /forbidden: \[JOURNAL_DIR, cfg && cfg\.customDataDir, cfg && cfg\.aiExportDir, src, LAB_DIR\]/);
+  assert.match(csv.body, /forbidden: \[JOURNAL_DIR, cfg && cfg\.customDataDir, cfg && cfg\.aiExportDir, src, LAB_DIR, readViews\(\)\.ltaArchiveDir\]/);
   assert.ok(body.includes('assertLabWritable'), 'writeViews musí volat assertLabWritable');
   const writes = [...body.matchAll(WRITE_CALL)].length;
   const asserts = (body.match(/assertLabWritable\(/g) || []).length;
@@ -53,7 +53,7 @@ test('main.js nastavuje vlastní userData před startem', () => {
 test('okno, preload a knihovny na fs nesahají', () => {
   const appFiles = fs.readdirSync(path.join(ROOT, 'app')).filter(f => f.endsWith('.js')).map(f => 'app/' + f);
   assert.ok(appFiles.length >= 5);
-  for (const f of ['preload.js', 'lib/paths.js', 'lib/updates.js', 'lib/market.js', ...appFiles]) {
+  for (const f of ['preload.js', 'lib/paths.js', 'lib/updates.js', 'lib/market.js', 'lib/lta-xml.js', ...appFiles]) {
     const src = read(f);
     assert.equal(/require\(['"](node:)?fs['"]\)/.test(src), false, f + ' načítá fs');
     assert.equal([...src.matchAll(WRITE_CALL)].length, 0, f + ' volá zápis');

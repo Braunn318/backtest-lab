@@ -1,3 +1,10 @@
+## 0.5.210 - 2026-12-21
+Starší LTA zóny z XML archivu.
+- M2 retest → parametry: při zdroji zón „LTA úrovně“ nebo „obojí“ jde vybrat složku se soubory typu
+  Ludvik_NT8_14.9.2026.xml (i NS_LTL50). Dny bez archivu deníku pak berou zóny odtud, platí i pro Strategy tester.
+- Soubor dne platí až od dalšího dne (nejvýš 5 dnů zpět), aby test neviděl zóny, které ráno ještě neexistovaly.
+- Lab složku jen čte. Testy: 326.
+
 ## 0.5.209 - 2026-12-21
 Strategy tester – fáze 1 (docs/zadani-log/ZADANI_LAB_STRATEGY_TESTER.md).
 - Nová obrazovka „Strategy tester“: vyber strategii (zatím M2 + OF), nastav parametry signální svíčky (zavření nad VPOC,

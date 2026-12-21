@@ -26,7 +26,7 @@
   const BOOL_VIEWS = new Set(['includeSkipLive', 'includeNoFill', 'includeSkipped', 'showOutsideIndex', 'navAdvancedOpen', 'updateTestChannel']);
   // howToClosed = obrazovky se sbaleným rámečkem „Jak číst tuto obrazovku“ (výchozí rozbalený).
   const OBJECT_VIEWS = ['openSections', 'whatif', 'diagWords', 'howToClosed', 'retest', 'tester'];
-  const VIEW_KEYS = ['journalId', 'dateFrom', 'dateTo', 'instrument', 'setupCode', 'includeSkipLive', 'includeNoFill', 'includeSkipped', 'showOutsideIndex', 'navAdvancedOpen', 'updateTestChannel', 'sourceDir', 'theme', 'screen', 'unitMode', ...Object.keys(VIEW_NUMBERS), ...OBJECT_VIEWS];
+  const VIEW_KEYS = ['journalId', 'dateFrom', 'dateTo', 'instrument', 'setupCode', 'includeSkipLive', 'includeNoFill', 'includeSkipped', 'showOutsideIndex', 'navAdvancedOpen', 'updateTestChannel', 'sourceDir', 'ltaArchiveDir', 'theme', 'screen', 'unitMode', ...Object.keys(VIEW_NUMBERS), ...OBJECT_VIEWS];
 
   // Rozbalené sekce, zvlášť pro každou obrazovku: { sltp: ['mae', 'grid'], … }.
   // Výchozí stav je sbaleno – ukládá se jen to, co uživatel rozbalil.

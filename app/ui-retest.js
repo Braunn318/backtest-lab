@@ -334,11 +334,32 @@
           : `<input type="${f.type}" ${attrs} value="${esc(p[f.key])}">`;
       return `<label class="rt-field" for="${id}"${f.hint ? ` title="${esc(f.hint)}"` : ''}><span>${esc(f.label)}${p[f.key] !== f.def ? ' <b class="rt-changed" title="Jiné než výchozí">●</b>' : ''}</span>${input}</label>`;
     };
-    return `<span class="side-label">Parametry průchodu</span>${PR.GROUPS.map(([g, label], i) => `<details class="rt-group"${st.groups && st.groups[g] !== undefined ? (st.groups[g] ? ' open' : '') : i < 2 ? ' open' : ''} data-rt-group="${g}"><summary>${esc(label)}</summary>${PR.FIELDS.filter(f => f.group === g).map(field).join('')}</details>`).join('')}
+    return `<span class="side-label">Parametry průchodu</span>${PR.GROUPS.map(([g, label], i) => `<details class="rt-group"${st.groups && st.groups[g] !== undefined ? (st.groups[g] ? ' open' : '') : i < 2 ? ' open' : ''} data-rt-group="${g}"><summary>${esc(label)}</summary>${PR.FIELDS.filter(f => f.group === g).map(field).join('')}</details>`).join('')}${archiveBox(views)}
       <button class="btn" type="button" data-rt="defaults"${changed ? '' : ' disabled'}>Výchozí hodnoty</button>`;
   }
 
+  // Starší LTA úrovně z ručního XML archivu (jen čtení).
+  function archiveBox(views) {
+    if (paramsOf(views).zoneSource === 'profile') return '';
+    const a = st.archive;
+    return `<div class="rt-group"><span class="side-label">Starší LTA zóny (XML)</span>
+      <p class="hint">${views.ltaArchiveDir ? `${esc(views.ltaArchiveDir)}${a ? `<br>${a.files ? `${a.files} souborů, ${esc(czDate(a.from))} – ${esc(czDate(a.to))}` : 'Ve složce nejsou soubory typu Ludvik_NT8_14.9.2026.xml.'}` : ''}` : 'Deník ukládá úrovně až od 1. 11. 2026. Pro starší dny vyber složku se soubory typu Ludvik_NT8_14.9.2026.xml.'}</p>
+      <p class="hint">Soubor platí až od dalšího dne, protože nové zóny vznikají teprve odpoledne.</p>
+      <button class="btn" type="button" data-rt="lta-dir">${views.ltaArchiveDir ? 'Změnit složku…' : 'Vybrat složku…'}</button>${views.ltaArchiveDir ? ' <button class="btn" type="button" data-rt="lta-dir-off">Nepoužívat</button>' : ''}</div>`;
+  }
+
   // ------------------------------------------------------------- ovládání
+
+  async function setArchive(api, dir, info) {
+    st.archive = info;
+    api.setView('ltaArchiveDir', dir || undefined);
+    // Uložit hned: hlavní proces bere složku z views.json při plánu.
+    await window.labAPI.saveViews(api.views);
+    const tester = window.LabScreens.tester;
+    if (tester) tester._state.paramsSeen = null;
+    api.render();
+    refresh(api);
+  }
 
   function saveRetest(api, patch) {
     const next = PR.sanitizeView({ ...viewOf(api.views), ...patch });
@@ -377,6 +398,7 @@
     if (!window.labAPI || st.bound) return;
     st.bound = true;
     window.labAPI.onRetestProgress(p => { st.progress = p; const el = document.getElementById('rtProgress'); if (el) el.textContent = progressText(); });
+    if (window.labAPI.ltaArchiveInfo) window.labAPI.ltaArchiveInfo().then(a => { st.archive = a; if (a) api.render(); });
     refresh(api);
   }
 
@@ -395,6 +417,8 @@
     if (t.tagName === 'A') e.preventDefault();
     const act = t.dataset.rt;
     if (act === 'run') run(api);
+    else if (act === 'lta-dir') window.labAPI.ltaArchiveChoose().then(a => { if (a) setArchive(api, a.dir, a); });
+    else if (act === 'lta-dir-off') setArchive(api, null, null);
     else if (act === 'stop') window.labAPI.retestStop();
     else if (act === 'csv-occ') exportCsv(api, 'occurrences');
     else if (act === 'csv-top') exportCsv(api, 'constellations');

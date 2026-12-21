@@ -35,7 +35,7 @@
       hint: 'Zóna se počítá, jen když její horní hrana leží nejvýš tolik ticků pod low M2 (u shortu nad high). 0 = jen zóna, která se s M2 překrývá, 100000 = bez omezení.' },
     { key: 'zoneSource', group: 'setup', label: 'Zdroj zón', type: 'choice', def: 'profile', detect: true,
       options: [['profile', 'profil objemu (VA, VPOC, HVN)'], ['lta', 'LTA úrovně'], ['both', 'obojí']],
-      hint: 'LTA úrovně z archivu deníku (od 1. 11. 2026), bez high / low dne a Asie. Platí verze úrovní z okamžiku potvrzení M2. Dny bez archivu se s LTA vyřadí.' },
+      hint: 'LTA úrovně z archivu deníku (od 1. 11. 2026) a ze staršího XML archivu, když ho dole vybereš. Bez high / low dne a Asie. Platí verze úrovní z okamžiku potvrzení M2. Dny bez úrovní se s LTA vyřadí.' },
     { key: 'ltaWidth', group: 'setup', label: 'LTA čára bez zóny: ± ticků', type: 'num', def: 4, min: 0, max: 40, int: true, detect: true,
       hint: 'Úroveň bez rozsahu zóny (Put Wall, YvPOC…) se bere jako cena ± tolik ticků. LUDVIK zóny mají svůj rozsah od–do.' },
     { key: 'vaPct', group: 'setup', label: 'Value area (%)', type: 'num', def: 70, min: 1, max: 100, detect: true },

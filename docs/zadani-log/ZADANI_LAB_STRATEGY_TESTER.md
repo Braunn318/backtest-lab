@@ -44,3 +44,12 @@ budeme přidávat postupně.“
   načtení nezůstane starý výsledek. EMA bez pohledu do budoucna a zrcadlení shortu ověřeno proti surovým svíčkám bez neshod.
 - Adam (21. 12.): „Vůbec nevím co znamená výběr a ověření a ty hodnoty R v nich, jestli je to na obchod, celkově, nebo jak.“ →
   „starší dny / novější dny“ s daty, tabulka po obdobích s průměrem na obchod i součtem, vysvětlení R na místě (i v M2 retestu).
+
+## Dávka 0.5.210 (21. 12. 2026) – starší LTA zóny
+- Zadání (Adam): „zóny, které mám v XML zálohované hodně dozadu, takže ty data tam můžeme všechny nahrát.“
+- Archiv: 366 souborů, 1. 1. – 28. 9. 2026 (LUDVIK 193, NS_LTL50 172, NS_LTL 1). Od 29. 9. do 31. 10. není ani archiv, ani deník.
+- Platnost od dalšího dne: deník od listopadu zapisuje nové LUDVIK zóny zhruba mezi 16. a 18. hodinou, okno je
+  15:30–17:00, takže soubor dne D v okně D ještě nemusel existovat. OTEVŘENÉ: přesný čas zveřejnění potvrdí Adam.
+- Rolování kontraktů: deník 4.8.111 / konektor 12 už umí, nic se neprogramovalo.
+- Výsledek (ES, cíl 1:2, S1, R průměr na obchod): zdroj LTA 29 → 78 dnů, 198 obchodů −0,08; do 31. 10. 98 obchodů −0,48;
+  od 1. 11. 100 obchodů +0,32. LUDVIK do 31. 10. −0,58 (70), od 1. 11. +0,50 (35). V obou obdobích nedrží nic.

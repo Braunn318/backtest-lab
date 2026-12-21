@@ -13,6 +13,7 @@ const path = require('path');
 const P = require('./lib/paths');
 const U = require('./lib/updates');
 const MK = require('./lib/market');
+const LX = require('./lib/lta-xml');
 const { Worker } = require('worker_threads');
 const RP = require('./app/retest-params.js');
 const RE = require('./app/retest-eval.js');
@@ -81,6 +82,11 @@ function writeViews(views) {
 let retestWorker = null;
 const retestCache = new Map();   // klíč → výsledek (posledních 6 běhů)
 
+function ltaArchiveInfo(dir) {
+  const list = LX.listArchive(fs, dir);
+  return { files: list.length, from: list.length ? list[0].day : null, to: list.length ? list[list.length - 1].day : null };
+}
+
 function marketRoots() {
   const { dir, origin } = sourceInfo();
   return { dir, origin, roots: MK.listMarket(fs, dir) };
@@ -98,8 +104,10 @@ function retestPlan(params) {
   let ltaKey = '';
   if (p.zoneSource !== 'profile') {
     const lta = MK.ltaFor(fs, dir, files);
-    files = files.map((f, i) => ({ ...f, lta: lta[i] }));
-    ltaKey = '|lta' + MK.signature(lta.filter(Boolean));
+    // Den bez archivu deníku bere starší XML archiv (views.ltaArchiveDir), když ho uživatel zvolil.
+    const xmlDir = readViews().ltaArchiveDir, archive = xmlDir ? LX.listArchive(fs, xmlDir) : [];
+    files = files.map((f, i) => ({ ...f, lta: lta[i], ltaXml: lta[i] || !archive.length ? null : LX.filesFor(archive, f.day) }));
+    ltaKey = '|lta' + MK.signature(lta.filter(Boolean)) + (archive.length ? '|xml' + xmlDir + MK.signature(archive) : '');
   }
   return { params: p, dir, files, key: RP.keyOf(p) + '|' + dir + '|' + MK.signature(files) + ltaKey, roots: roots.map(r => ({ root: r.root, days: r.days.length, from: r.days[0].day, to: r.days[r.days.length - 1].day })) };
 }
@@ -198,7 +206,7 @@ function writeExportCsv(target, text) {
   const src = sourceInfo().dir;
   let cfg = null;
   try { cfg = JSON.parse(fs.readFileSync(path.join(JOURNAL_DIR, 'data-location.json'), 'utf8')); } catch { /* výchozí složka deníku */ }
-  P.assertExportTarget(target, { forbidden: [JOURNAL_DIR, cfg && cfg.customDataDir, cfg && cfg.aiExportDir, src, LAB_DIR] });
+  P.assertExportTarget(target, { forbidden: [JOURNAL_DIR, cfg && cfg.customDataDir, cfg && cfg.aiExportDir, src, LAB_DIR, readViews().ltaArchiveDir] });
   fs.writeFileSync(target, text, 'utf8');
 }
 
@@ -436,6 +444,12 @@ ipcMain.handle('retest:day', (_e, arg) => {
     return { ok: true, tick: Number(file.tickSize) || null, bars: (file.bars || []).map(b => [Date.parse(b.t), b.o, b.h, b.l, b.c]) };
   } catch (error) { return { ok: false, error: `Den ${day} se nepodařilo načíst.` }; }
 });
+ipcMain.handle('lta:choose', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, { title: 'Složka se staršími LTA úrovněmi (XML)', properties: ['openDirectory'] });
+  const dir = result.canceled ? null : result.filePaths[0];
+  return dir ? { dir, ...ltaArchiveInfo(dir) } : null;
+});
+ipcMain.handle('lta:info', () => { const dir = readViews().ltaArchiveDir; return dir ? { dir, ...ltaArchiveInfo(dir) } : null; });
 ipcMain.handle('tester:prepare', (_e, params) => prepareTester(params));
 ipcMain.handle('tester:run', (_e, { key, cfg } = {}) => runTester(String(key || ''), cfg));
 ipcMain.handle('tester:stop', () => { stopTester(); return { ok: true }; });

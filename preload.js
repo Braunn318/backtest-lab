@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('labAPI', {
   readJournal: id => ipcRenderer.invoke('source:read', id),
   saveViews: views => ipcRenderer.invoke('views:set', views),
   chooseSourceDir: () => ipcRenderer.invoke('source:choose'),
+  ltaArchiveChoose: () => ipcRenderer.invoke('lta:choose'),
+  ltaArchiveInfo: () => ipcRenderer.invoke('lta:info'),
   // M2 retest – průchod historií (výpočet běží v hlavním procesu na pozadí).
   retestPlan: params => ipcRenderer.invoke('retest:plan', params),
   retestRun: params => ipcRenderer.invoke('retest:run', params),

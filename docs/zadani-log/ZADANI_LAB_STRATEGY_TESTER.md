@@ -76,3 +76,4 @@ budeme přidávat postupně.“
 - Market Profile filtry: Adam „To ještě nevím. Necháme otevřené.“ – další zatím nepřidávat.
 - Starší zóny má Adam na Discordu, stažení řeší samostatné vlákno.
 - Nezávislá kontrola: pravidlo 12:00 bez chyby, čísla sedí. Čas zveřejnění data nedokazují → ověřit podle časů zpráv na Discordu.
+- Adam 21. 12.: „Z archivu jsou zóny platné vždy pro daný den.“ Čas zveřejnění se neověřuje. Hranice 12:00 v kódu zůstává, na okno 15:30–17:00 nemá vliv; pro okno před 12:00 by se musela zrušit.

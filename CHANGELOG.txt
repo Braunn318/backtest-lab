@@ -1,3 +1,8 @@
+## 0.5.216 - 2026-12-21
+- Složka se staršími zónami se prochází i s podsložkami a čte i ZIPy, které v ní leží. Nově stažené soubory stačí dát vedle ZIPu
+  nebo do podsložky, nic se nepřebaluje. Samostatný XML má před ZIPem přednost.
+- Testy: 350.
+
 ## 0.5.215 - 2026-12-21
 - Vydané zóny (LUDVIK, NS / LTL) platí jen pro svůj den, celý den. Dřív se při chybějícím souboru vzal až 2 dny starý (20 dnů) a v deníku
   od 1. 11. platily ráno ještě včerejší zóny, dokud si NT8 nové nestáhl. Den bez souboru teď zóny nemá. Týká se testeru i M2 retestu.

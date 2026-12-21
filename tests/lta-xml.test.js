@@ -108,3 +108,14 @@ test('vydané zóny platí celý svůj den: soubor dne, jinak poslední verze de
   assert.deepEqual(P(c)[0], [day, [11, 12]], 'a dál platí');
   assert.deepEqual(LX.publishedForDay(journal, xml, day, [prev]).published.LUDVIK, 'xml', 'soubor dne má přednost');
 });
+
+test('složka i s podsložkami a ZIPy v ní; samostatný XML má přednost před ZIPem', () => {
+  const zip = zipOf([['export/Ludvik_NT8_16.11.2026-aa.xml', xml(level('ES 12-26', 7000, '16 LUDVIK')), 8], ['export/Ludvik_NT8_13.11.2026-bb.xml', xml(level('ES 12-26', 6900, '13 LUDVIK')), 0]]);
+  const tree = { root: ['zalohy.zip', 'chybejici', 'poznamka.txt'], 'root/chybejici': ['Ludvik_NT8_16.11.2026.xml', 'Ludvik_NT8_17.11.2026.xml', 'hluboko'], 'root/chybejici/hluboko': ['NS_LTL50_NT8_17.11.2026.xml'] };
+  const files = { 'root/zalohy.zip': zip, 'root/poznamka.txt': 'x', 'root/chybejici/Ludvik_NT8_16.11.2026.xml': xml(level('ES 12-26', 7016, '16 LUDVIK')), 'root/chybejici/Ludvik_NT8_17.11.2026.xml': xml(level('ES 12-26', 7017, '17 LUDVIK')), 'root/chybejici/hluboko/NS_LTL50_NT8_17.11.2026.xml': xml(level('ES 12-26', 7117, '17 NS100')) };
+  const norm = f => f.replace(/\\/g, '/');
+  const fs = { readdirSync: d => { const k = norm(d); if (!tree[k]) throw new Error('ENOTDIR'); return tree[k]; }, statSync: f => { const k = norm(f); return tree[k] ? { isDirectory: () => true, size: 0, mtimeMs: 1 } : { isDirectory: () => false, size: files[k].length, mtimeMs: 1 }; }, readFileSync: f => files[norm(f)] };
+  const a = LX.listArchive(fs, 'root');
+  assert.deepEqual(a.map(x => [x.base, x.day, !!x.zip]), [['LUDVIK', '2026-11-13', true], ['LUDVIK', '2026-11-16', false], ['LUDVIK', '2026-11-17', false], ['NS_LTL50', '2026-11-17', false]]);
+  assert.deepEqual(LX.readLevels(fs, LX.filesFor(a, '2026-11-16'), 'ES', 'ES 12-26', 'x').versions[0].levels.map(l => l.price), [7016]);
+});

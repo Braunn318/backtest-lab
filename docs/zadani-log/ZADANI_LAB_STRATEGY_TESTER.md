@@ -155,3 +155,9 @@ budeme přidávat postupně.“
   Opraveno: čas „ostatní LTA“ u umělé verze od začátku seance. Nález: v 5 dnech jen s deníkem (18., 20., 24., 26., 27. 11.) je LUDVIK
   stejný jako předchozí den. V XML archivu je to u ~15 % dnů běžné nezměněné vydání, takže se den nevyřazuje, jen označí v grafu a v
   tabulce Co je k dispozici. Pomůže XML archiv po 13. 11. 2026.
+
+## Dávka 0.5.216 (21. 12. 2026) – zóny z jedné složky
+- Adam 21. 12.: „Zóny se nemají číst odtam, tam jsem je vkládal jenom kvůli replayi. F:\Claude workspace\Trading\Data others\Zóny Ludvík
+  záloha zip je tady. Zatím jsou dostahované zóny ve složce ,,chybejici". Tak jak to zkompletovat?“
+- Hotovo: složka zón se prochází s podsložkami a ZIPy v ní. Claude zkopíroval 173 souborů NS_LTL z ZonesArchive do podsložky
+  „LTL ze ZonesArchive“ (jinak by LTL leden–září 2026 zmizely); LUDVIK v ZonesArchive je celý i v ZIPu.

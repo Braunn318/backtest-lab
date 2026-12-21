@@ -51,5 +51,9 @@ budeme přidávat postupně.“
 - Platnost od dalšího dne: deník od listopadu zapisuje nové LUDVIK zóny zhruba mezi 16. a 18. hodinou, okno je
   15:30–17:00, takže soubor dne D v okně D ještě nemusel existovat. OTEVŘENÉ: přesný čas zveřejnění potvrdí Adam.
 - Rolování kontraktů: deník 4.8.111 / konektor 12 už umí, nic se neprogramovalo.
-- Výsledek (ES, cíl 1:2, S1, R průměr na obchod): zdroj LTA 29 → 78 dnů, 198 obchodů −0,08; do 31. 10. 98 obchodů −0,48;
-  od 1. 11. 100 obchodů +0,32. LUDVIK do 31. 10. −0,58 (70), od 1. 11. +0,50 (35). V obou obdobích nedrží nic.
+- Nezávislá kontrola: žádný pohled do budoucna, parser shodný s deníkem nad všemi 366 soubory, čísla přepočítaná vlastním
+  kódem seděla. Opraveno: kontrakt dne (soubor jen s jiným měsícem se přeskočí), NS_LTL + NS_LTL50 jedna rodina, stáří nejvýš
+  2 pracovní dny (dřív 5 dnů), důvod vyřazení při jiném kontraktu, zmizelý soubor, neuložená cesta.
+  Neopraveno (drobné): nečitelný den zůstane v paměti do restartu.
+- Výsledek po opravách (ES, cíl 1:2, S1, R průměr na obchod): zdroj LTA 29 → 77 dnů, 195 obchodů −0,06; do 31. 10. 95 obchodů
+  −0,46; od 1. 11. 100 obchodů +0,32. LUDVIK do 31. 10. −0,55 (67), od 1. 11. +0,50 (35). V obou obdobích nedrží nic.

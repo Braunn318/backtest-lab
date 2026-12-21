@@ -17,7 +17,7 @@ test('parseLevels: název bez čísla dne, zóna v ticích, pořadí atributů n
   assert.deepEqual(l, [{ source: 's', instrument: 'ES 09-26', root: 'ES', name: 'LUDVIK', price: 7288.05, zoneLower: 16, zoneUpper: 17 }, { source: 's', instrument: '@XAUUSD', root: 'XAUUSD', name: 'NS100', price: 4000 }]);
 });
 
-test('archiv: soubor dne platí až od dalšího dne, nejvýš 5 dnů zpět, prázdný soubor nahradí předchozí', () => {
+test('archiv: soubor dne platí až od dalšího dne, nejvýš 2 pracovní dny zpět, prázdný soubor nahradí předchozí', () => {
   const fs = fakeFs({
     'Ludvik_NT8_11.9.2026.xml': xml(level('ES 09-26', 7000, '11 LUDVIK', 4, 4)),
     'Ludvik_NT8_14.9.2026.xml': xml(level('NQ 09-26', 1, '14 LUDVIK')),
@@ -26,12 +26,24 @@ test('archiv: soubor dne platí až od dalšího dne, nejvýš 5 dnů zpět, pr�
     'Ludvik_NT8_31.2.2026.xml': 'x', 'jiny.xml': 'x'
   });
   const a = LX.listArchive(fs, 'd');
-  assert.deepEqual(a.map(x => x.family + ' ' + x.day), ['LUDVIK 2026-09-11', 'LUDVIK 2026-09-14', 'NS_LTL50 2026-09-14', 'LUDVIK 2026-09-15']);
-  const lta = LX.readLevels(fs, LX.filesFor(a, '2026-09-15'), 'ES', '2026-09-14T22:00:00Z');
+  assert.deepEqual(a.map(x => x.family + ' ' + x.day), ['LUDVIK 2026-09-11', 'LUDVIK 2026-09-14', 'NS_LTL 2026-09-14', 'LUDVIK 2026-09-15']);
+  const lta = LX.readLevels(fs, LX.filesFor(a, '2026-09-15'), 'ES', 'ES 09-26', '2026-09-14T22:00:00Z');
   assert.deepEqual(lta.versions[0].levels.map(x => x.price).sort(), [7000, 7100], 'dnešní soubor (9999) se nesmí použít');
   assert.equal(LX.filesFor(a, '2026-09-11').length, 0);
   assert.equal(LX.filesFor(a, '2026-09-25').length, 0);
-  assert.equal(LX.readLevels(fs, [], 'ES', 'x'), null);
+  assert.equal(LX.readLevels(fs, [], 'ES', 'ES 09-26', 'x'), null);
   const z = D.ltaZones({ root: 'MES', instrumentFull: 'MES 09-26', lta }, 0.25, { ltaWidth: 4 })[0].zones;
   assert.deepEqual(z.map(x => x.group + ' ' + x.lo + ' ' + x.hi).sort(), ['LUDVIK 27996 28004', 'NS / LTL 28396 28404']);
+});
+
+test('archiv: soubor jen s jiným kontraktem se přeskočí, NS_LTL a NS_LTL50 jsou jedna rodina', () => {
+  const fs = fakeFs({
+    'Ludvik_NT8_18.5.2026.xml': xml(level('ES 06-26', 7000, '18 LUDVIK')),
+    'Ludvik_NT8_19.5.2026.xml': xml(level('ES 09-26', 7050, '19 LUDVIK')),
+    'NS_LTL_NT8_18.5.2026.xml': xml(level('ES 06-26', 6000, '18 NS100')),
+    'NS_LTL50_NT8_19.5.2026.xml': xml(level('ES 06-26', 6100, '19 NS100'))
+  });
+  const files = LX.filesFor(LX.listArchive(fs, 'd'), '2026-05-20');
+  assert.deepEqual(LX.readLevels(fs, files, 'ES', 'ES 06-26', 'x').versions[0].levels.map(l => l.price).sort(), [6100, 7000]);
+  assert.equal(LX.readLevels(fs, files, 'ES', 'ES 12-26', 'x'), null);
 });

@@ -107,7 +107,7 @@ function retestPlan(params) {
     // Den bez archivu deníku bere starší XML archiv (views.ltaArchiveDir), když ho uživatel zvolil.
     const xmlDir = readViews().ltaArchiveDir, archive = xmlDir ? LX.listArchive(fs, xmlDir) : [];
     files = files.map((f, i) => ({ ...f, lta: lta[i], ltaXml: lta[i] || !archive.length ? null : LX.filesFor(archive, f.day) }));
-    ltaKey = '|lta' + MK.signature(lta.filter(Boolean)) + (archive.length ? '|xml' + xmlDir + MK.signature(archive) : '');
+    ltaKey = '|lta' + MK.signature(lta.filter(Boolean)) + (archive.length ? '|xml' + xmlDir + MK.signature(archive.map(x => ({ ...x, day: x.family + x.day }))) : '');
   }
   return { params: p, dir, files, key: RP.keyOf(p) + '|' + dir + '|' + MK.signature(files) + ltaKey, roots: roots.map(r => ({ root: r.root, days: r.days.length, from: r.days[0].day, to: r.days[r.days.length - 1].day })) };
 }

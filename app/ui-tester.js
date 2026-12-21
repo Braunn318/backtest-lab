@@ -178,7 +178,7 @@
     st.loading = true; st.error = null; st.progress = null;
     if (force) { st.info = null; st.result = null; }
     api.render();
-    const res = await window.labAPI.testerPrepare(retestParams(api.views));
+    const res = await window.labAPI.testerPrepare(retestParams(api.views)).catch(() => null);
     st.loading = false;
     if (res && res.ok) { if (res.key !== st.key) { st.chart = null; st.runKey = null; } st.key = res.key; st.info = res.info; }
     else { st.error = (res && res.error) || 'Data se nepodařilo načíst.'; st.key = null; st.info = null; st.result = null; st.runKey = null; st.chart = null; }

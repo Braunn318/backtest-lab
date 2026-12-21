@@ -169,6 +169,7 @@
       d.lta = ltaZones(file, tick, p);
       d.noLta = file.lta === 'unreadable' ? 'archiv LTA úrovní nejde přečíst'
         : !file.lta ? 'pro den není archiv LTA úrovní'
+        : !d.lta.some(v => v.zones.length) ? `archiv nemá LTA úrovně kontraktu ${file.instrumentFull || file.root}`
         : !d.lta.some(v => v.from <= w.to && v.zones.length) ? 'LTA úrovně kontraktu dne vznikly až po okně' : null;
     }
     d.memo = new Map();

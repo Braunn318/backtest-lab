@@ -223,14 +223,14 @@
   // jistota se počítá jen z ověření a to musí mít samo dost obchodů.
   function verdictOf(s, list, seed, tried = 1) {
     if (s.all.n < MIN_TRADES) return { key: 'few', text: `Jen ${s.all.n} obchodů – na závěr je potřeba aspoň ${MIN_TRADES}.` };
-    if (!s.is.n) return { key: 'few', text: 'Ve výběru není žádný obchod, není co ověřovat.' };
-    if (tried > 1 && s.is.mean > 0 && s.oos.n < MIN_TRADES) return { key: 'few', text: `Vybráno z ${tried} kombinací a v ověření je jen ${s.oos.n} obchodů – na závěr je potřeba aspoň ${MIN_TRADES}.` };
+    if (!s.is.n) return { key: 'few', text: 'Ve starších dnech není žádný obchod, není co porovnat.' };
+    if (tried > 1 && s.is.mean > 0 && s.oos.n < MIN_TRADES) return { key: 'few', text: `Vybráno z ${tried} kombinací a v novějších dnech je jen ${s.oos.n} obchodů – na závěr je potřeba aspoň ${MIN_TRADES}.` };
     const low = E.bootstrapLow(tried > 1 && s.oos.n ? list.slice(-s.oos.n) : list, E.seeded(seed || 7));
     const isOk = s.is.mean > 0, oosOk = s.oos.n > 0 && s.oos.mean > 0;
-    if (isOk && oosOk && low > 0) return { key: 'holds', low, text: 'Kladné ve výběru i v ověření a drží i při náhodném výběru dnů.' };
-    if (isOk && oosOk) return { key: 'weak', low, text: 'Kladné ve výběru i v ověření, ale při náhodném výběru dnů to může být nula.' };
-    if (isOk) return { key: 'fails', low, text: 'Kladné jen ve výběru, v ověření ne – nejspíš náhoda.' };
-    return { key: 'loss', low, text: 'Ve výběru záporné.' };
+    if (isOk && oosOk && low > 0) return { key: 'holds', low, text: 'Vydělává ve starších i v novějších dnech a nestojí to jen na pár dnech.' };
+    if (isOk && oosOk) return { key: 'weak', low, text: 'Vydělává ve starších i v novějších dnech, ale málo přesvědčivě: může to být i náhoda.' };
+    if (isOk) return { key: 'fails', low, text: 'Vydělává jen ve starších dnech, v novějších ne – nejspíš náhoda.' };
+    return { key: 'loss', low, text: s.oos.n && s.oos.mean > 0 ? 'Ve starších dnech prodělává, v novějších vydělává – spolehnout se na to zatím nedá.' : s.oos.n ? 'Nevydělává ve starších ani v novějších dnech.' : 'Ve starších dnech nevydělává, v novějších není žádný obchod.' };
   }
 
   const filterText = x => {

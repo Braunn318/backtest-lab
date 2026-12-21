@@ -340,10 +340,10 @@
   const listFor = (rows, c) => { const out = []; for (const r of rows) { if (!matches(r, c.conds)) continue; const x = r.sim[c.ei][c.si]; if (x && x.R[c.ti] === x.R[c.ti]) out.push({ r: x.R[c.ti], di: r.di, row: r, sim: x }); } return out; };
 
   function labelOf(c, threshold) {
-    if (c.oos.n && c.oos.mean <= 0) return { label: 'chance', why: 'v ověření nevydělala' };
+    if (c.oos.n && c.oos.mean <= 0) return { label: 'chance', why: 'v novějších dnech nevydělala' };
     if (threshold === null || c.power <= threshold) return { label: 'chance', why: 'tak dobrou najde i náhoda' };
-    if (c.oos.n < 30) return { label: 'early', why: `v ověření jen ${c.oos.n} obchodů` };
-    return { label: 'holds', why: 'nad hranicí náhody a kladná v ověření' };
+    if (c.oos.n < 30) return { label: 'early', why: `v novějších dnech jen ${c.oos.n} obchodů` };
+    return { label: 'holds', why: 'nad hranicí náhody a kladná i v novějších dnech' };
   }
 
   // Výběr + kontrola náhody + ověření. rows v čase, split = první den ověření.
@@ -545,13 +545,13 @@
   function occurrencesCsv(res) {
     const head = ['Den', 'Část', 'Směr', 'M2 (konec svíčky)', 'Potvrzení', 'Test', 'Číslo testu', 'M2 low', 'M2 high', 'Zóna', 'Zóna z (dnů zpět)', 'Zóna od', 'Zóna do', 'SL velký', 'Návrat (ticků)', 'Zavření testu − VPOC (ticků)', ...DIMS.map(d => d.label),
       ...S.ENTRIES.flatMap(e => [`${e.key} vstup`, `${e.key} cena`, `${e.key} svíček od testu`, `${e.key} R (S1, 1:2)`])];
-    return csv([head, ...res.occurrences.map(o => [o.day, o.oos ? 'ověření' : 'výběr', o.side, o.m2At, o.confirmAt, o.testAt, o.testNo, o.m2Low, o.m2High, zoneLabel(o.zone), o.zone.age || 0, o.zone.lo, o.zone.hi, o.bigS1, o.pullback, o.testVpoc, ...DIMS.map(d => o.ctx[d.key]),
+    return csv([head, ...res.occurrences.map(o => [o.day, o.oos ? 'novější dny' : 'starší dny', o.side, o.m2At, o.confirmAt, o.testAt, o.testNo, o.m2Low, o.m2High, zoneLabel(o.zone), o.zone.age || 0, o.zone.lo, o.zone.hi, o.bigS1, o.pullback, o.testVpoc, ...DIMS.map(d => o.ctx[d.key]),
       ...S.ENTRIES.flatMap(e => { const x = o.entries[e.key]; return [x ? x.at || 'nenaplněno' : null, x && x.filled ? x.price : null, x ? x.bars : null, o.r[e.key]]; })])]);
   }
   function constellationsCsv(res) {
     const part = x => [x.n, x.mean, x.win === null ? null : x.win * 100, x.pf, x.maxDD, x.perDay];
-    const names = t => ['N', 'průměr R', 'win %', 'PF', 'max. propad R', 'obchodů za den'].map(x => `${t}: ${x}`);
-    return csv([['Pořadí', 'Štítek', 'Proč', 'Vstup', 'SL', 'Cíl', 'Podmínky', 'Spodní hranice R', 'Síla', ...names('výběr'), ...names('ověření')],
+    const names = t => ['N', 'průměr R na obchod', 'win %', 'PF', 'max. propad R', 'obchodů za den'].map(x => `${t}: ${x}`);
+    return csv([['Pořadí', 'Štítek', 'Proč', 'Vstup', 'SL', 'Cíl', 'Podmínky', 'Spodní hranice R', 'Síla', ...names('starší dny'), ...names('novější dny')],
       ...res.top.map((c, i) => [i + 1, LABELS[c.label], c.why, entryLabel(c.e), stopLabel(c.s), csvTarget(c.t), c.text.join(' + ') || 'bez podmínky', c.boot, c.power, ...part(c.is), ...part(c.oos)])]);
   }
 

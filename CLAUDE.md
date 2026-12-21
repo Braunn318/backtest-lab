@@ -358,6 +358,8 @@ customDataDir deníku; Lab 0.5.203):
 - EMA jen z uzavřených TF svíček (closedAt ≤ čas konce signální svíčky), při změně kontraktu znovu od nuly.
 - Rozsah: detail = nejlepší průměr VE VÝBĚRU (≥ 30 obchodů), ověření do volby nevidí. Nový filtr = položka FILTERS + větev
   v passes + filterText + test.
+- Texty (Adam 21. 12.): v UI, CSV i reportech NIKDY „výběr / ověření“, ale „starší dny / novější dny“ s daty; u každého R říct
+  „průměr na obchod“, nebo „součet“. V kódu a komentářích is / oos (výběr / ověření) zůstává.
 - Konfigurace views.tester (views.js jen hrubá pojistka JSON ≤ 20 kB, tvar čistí ST.clean při čtení).
 
 ## Konvence

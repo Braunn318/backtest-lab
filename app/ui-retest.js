@@ -50,7 +50,7 @@
     const cut = points.findIndex(p => p.oos), end = cut < 0 ? points.length : cut;
     const line = (a, b, c) => `<polyline points="${ys.slice(a, b + 1).map((v, i) => `${x(a + i)},${y(v)}`).join(' ')}" class="ch-line ${c}"/>`;
     return `<svg class="chart wide" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Equity v R"><line x1="0" y1="${y(0)}" x2="${W}" y2="${y(0)}" class="ch-zero"/>${end ? line(0, end, 's-actual') : ''}${cut >= 0 ? line(end, points.length, 's-variant') : ''}</svg>
-      <div class="ch-legend"><span class="s-actual"><i></i>výběr <b>${esc(r2(ys[end], 1))}</b></span>${cut >= 0 ? `<span class="s-variant"><i></i>ověření <b>${esc(r2(ys[ys.length - 1] - ys[end], 1))}</b></span>` : ''}</div>`;
+      <div class="ch-legend"><span class="s-actual"><i></i>starší dny <b>${esc(r2(ys[end], 1))}</b></span>${cut >= 0 ? `<span class="s-variant"><i></i>novější dny <b>${esc(r2(ys[ys.length - 1] - ys[end], 1))}</b></span>` : ''}</div>`;
   }
 
   // Průměr R podle pevného cíle: výběr a ověření.
@@ -67,8 +67,8 @@
     const lab = v => `<text x="${L - 6}" y="${(Number(y(v)) + 3).toFixed(1)}" class="ch-lab rt-ylab">${esc(v.toFixed(2).replace('.', ','))}</text>`;
     return `<svg class="chart" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Průměr R podle cíle"><line x1="${L}" y1="${y(0)}" x2="${W}" y2="${y(0)}" class="ch-zero"/>
       ${[...new Set([min, 0, max])].map(lab).join('')}${pts.filter(p => [0.5, 1, 1.5, 2, 2.5, 3, 4].includes(p.r)).map(p => `<text x="${x(p.r)}" y="${H - 6}" class="ch-lab">${esc(p.label)}</text>`).join('')}
-      ${line('is', 's-actual', 'výběr')}${line('oos', 's-variant', 'ověření')}</svg>
-      <div class="ch-legend"><span class="s-actual"><i></i>výběr</span><span class="s-variant"><i></i>ověření</span></div>`;
+      ${line('is', 's-actual', 'starší dny')}${line('oos', 's-variant', 'novější dny')}</svg>
+      <div class="ch-legend"><span class="s-actual"><i></i>starší dny</span><span class="s-variant"><i></i>novější dny</span></div>`;
   }
 
   function histogram(bins, unit) {
@@ -179,7 +179,7 @@
     if (!p || p.all.n < 10) return 'na';
     return p.is.n >= 30 && p.oos.n >= 30 && Math.sign(p.is.mean) === Math.sign(p.oos.mean) ? 'ok' : 'weak';
   }
-  const say = p => `${r2(p.all.mean)} z ${p.all.n} obchodů (výběr ${r2(p.is.mean)}, ověření ${r2(p.oos.mean)})`;
+  const say = p => `${r2(p.all.mean)} na obchod z ${p.all.n} obchodů (starší dny ${r2(p.is.mean)}, novější dny ${r2(p.oos.mean)})`;
 
   function answerList(res) {
     const A = Object.fromEntries(res.answers.entries.map(e => [e.key, e])), base = res.base.detail, out = [];
@@ -219,10 +219,10 @@
   const nameOf = c => `${E.entryLabel(c.e)} · ${E.stopLabel(c.s)} · cíl ${E.targetLabel(c.t)}`;
 
   function topTable(res) {
-    if (!res.top.length) return `<p class="muted">Žádná konstelace nemá ve výběru aspoň ${res.params.minN} obchodů v 10 různých dnech.</p>`;
+    if (!res.top.length) return `<p class="muted">Žádná konstelace nemá ve starších dnech aspoň ${res.params.minN} obchodů v 10 různých dnech.</p>`;
     return `<div class="table-scroll"><table class="rt-top"><thead><tr><th></th><th>Štítek</th><th>Vstup · SL · cíl</th><th>Podmínky</th>
-      <th class="num" title="Spodní hranice expectancy ve výběru: 95 % náhodných výběrů dnů vyšlo líp. Podle ní se řadí.">Spodní hranice</th>
-      <th class="num">Výběr</th><th class="num">N</th><th class="num">Ověření</th><th class="num">N</th><th class="num">Win %</th><th class="num" title="Profit factor: součet zisků ÷ součet ztrát (výběr / ověření).">PF</th><th class="num" title="Největší propad equity v R (výběr / ověření).">Propad</th><th class="num" title="Obchodů na den (výběr)">Za den</th></tr></thead><tbody>
+      <th class="num" title="Opatrný odhad průměru R na obchod ve starších dnech: v 95 % náhodně namíchaných dnů vyšel lepší. Podle ní se řadí.">Spodní hranice</th>
+      <th class="num">Starší dny</th><th class="num">N</th><th class="num">Novější dny</th><th class="num">N</th><th class="num">Win %</th><th class="num" title="Profit factor: součet zisků ÷ součet ztrát (starší / novější dny).">PF</th><th class="num" title="Největší propad equity v R (starší / novější dny).">Propad</th><th class="num" title="Obchodů na den (starší dny)">Za den</th></tr></thead><tbody>
       ${res.top.map((c, i) => `<tr class="rt-row${i === st.selected ? ' hl' : ''}${c.label === 'chance' ? ' grey' : ''}" data-rt-row="${i}"><td class="num">${i + 1}</td><td>${pill(c)}<div class="hint">${esc(c.why)}</div></td><td>${esc(nameOf(c))}</td><td>${c.text.length ? c.text.map(esc).join('<br>') : '<span class="muted">bez podmínky</span>'}</td>
         ${rCell(c.boot)}${rCell(c.is.mean)}<td class="num">${c.is.n}</td>${rCell(c.oos.mean)}<td class="num">${c.oos.n}</td><td class="num">${pct(c.is.win)} / ${pct(c.oos.win)}</td><td class="num">${n1(c.is.pf)} / ${n1(c.oos.pf)}</td><td class="num">${n1(c.is.maxDD)} / ${n1(c.oos.maxDD)}</td><td class="num">${n1(c.is.perDay)}</td></tr>`).join('')}
       </tbody></table></div>`;
@@ -230,7 +230,7 @@
 
   function tradesTable(list) {
     return `<div class="table-scroll rt-list"><table class="items"><thead><tr><th>Den</th><th>Směr</th><th>M2</th><th>Test</th><th>Vstup</th><th class="num" title="Svíček od testu do vstupu">Svíček</th><th class="num">Cena</th><th>Typ</th><th>Konec</th><th class="num">Výsledek</th><th class="num">MFE</th><th class="num">MAE</th><th>Část</th></tr></thead><tbody>
-      ${list.map(t => `<tr class="rt-occ${st.chart && st.chart.idx === t.occ && st.chart.where === 'detail' ? ' hl' : ''}" data-rt-occ="${t.occ}" data-rt-where="detail" title="Klik = graf výskytu"><td class="mono">${esc(czDate(t.day))}</td><td><span class="pill side ${t.side}">${t.side}</span></td><td class="mono">${t.m2At}</td><td class="mono">${t.testAt}${t.testNo > 1 ? ` (${t.testNo}.)` : ''}</td><td class="mono">${t.at}${t.via ? ` <span class="muted">${t.via}</span>` : ''}</td><td class="num">${t.bars}</td><td class="num mono">${price(t.price)}</td><td>${KIND[t.kind]}</td><td>${HOW[t.how]}</td>${rCell(t.r)}<td class="num">${n1(t.mfe)}</td><td class="num">${n1(t.mae)}</td><td class="muted">${t.oos ? 'ověření' : 'výběr'}</td></tr>`).join('')}
+      ${list.map(t => `<tr class="rt-occ${st.chart && st.chart.idx === t.occ && st.chart.where === 'detail' ? ' hl' : ''}" data-rt-occ="${t.occ}" data-rt-where="detail" title="Klik = graf výskytu"><td class="mono">${esc(czDate(t.day))}</td><td><span class="pill side ${t.side}">${t.side}</span></td><td class="mono">${t.m2At}</td><td class="mono">${t.testAt}${t.testNo > 1 ? ` (${t.testNo}.)` : ''}</td><td class="mono">${t.at}${t.via ? ` <span class="muted">${t.via}</span>` : ''}</td><td class="num">${t.bars}</td><td class="num mono">${price(t.price)}</td><td>${KIND[t.kind]}</td><td>${HOW[t.how]}</td>${rCell(t.r)}<td class="num">${n1(t.mfe)}</td><td class="num">${n1(t.mae)}</td><td class="muted">${t.oos ? 'novější dny' : 'starší dny'}</td></tr>`).join('')}
       </tbody></table></div>${chartPanel('detail')}`;
   }
 
@@ -238,7 +238,7 @@
     const d = c.detail, k = d.contrast;
     const weeks = d.weeks.map(w => ({ ...w, name: `týden od ${shortDate(w.key)}`, short: shortDate(w.key) }));
     const levels = d.curve.filter(x => x.r === null && x.n);
-    return `<div class="metrics">${UI.metric('Průměr na obchod', r2(d.all.mean), `výběr ${r2(d.is.mean)} · ověření ${r2(d.oos.mean)}`)}${UI.metric('Obchodů', d.all.n, `výběr ${d.is.n} · ověření ${d.oos.n}`)}${UI.metric('Win %', pct(d.all.win), 'kolik obchodů skončilo v plusu')}${UI.metric('Největší propad', n1(d.all.maxDD) + ' R', 'z vrcholu equity')}${UI.metric('SL i cíl v jedné svíčce', d.both, 'u cíle 1:2; vždy počítáno jako SL')}</div>
+    return `<div class="metrics">${UI.metric('Průměr na obchod', r2(d.all.mean), `starší dny ${r2(d.is.mean)} · novější dny ${r2(d.oos.mean)}`)}${UI.metric('Obchodů', d.all.n, `starší dny ${d.is.n} · novější dny ${d.oos.n}`)}${UI.metric('Win %', pct(d.all.win), 'kolik obchodů skončilo v plusu')}${UI.metric('Největší propad', n1(d.all.maxDD) + ' R', 'z vrcholu equity')}${UI.metric('SL i cíl v jedné svíčce', d.both, 'u cíle 1:2; vždy počítáno jako SL')}</div>
       <div class="two-col even"><div><div class="sub-title">Equity v R</div>${equity(d.equity)}</div><div><div class="sub-title">Průměr R podle pevného cíle</div>${curveChart(d.curve)}</div></div>
       <div class="sub-title">Po týdnech (součet R)</div>${bars(weeks, 'Výsledek po týdnech v R')}
       <div class="sub-title">Po měsících (součet R)</div>${bars(d.months.map(m => ({ ...m, name: m.key, short: `${Number(m.key.slice(5))}/${m.key.slice(2, 4)}` })), 'Výsledek po měsících v R')}
@@ -246,7 +246,7 @@
       ${k.rows.length ? `<table class="items"><thead><tr><th>Kontext</th><th class="num">V ziskových týdnech (${k.good})</th><th class="num">Ve ztrátových (${k.bad})</th></tr></thead><tbody>${k.rows.map(x => `<tr><td>${esc(x.dim)}: <b>${esc(x.bucket)}</b></td><td class="num">${pct(x.good)}</td><td class="num">${pct(x.bad)}</td></tr>`).join('')}</tbody></table><p class="hint">Podíl obchodů s daným kontextem. Šest největších rozdílů z mnoha porovnání – může jít o shodu okolností.</p>` : '<p class="muted">Potřebuje aspoň 10 obchodů v ziskových i ztrátových týdnech.</p>'}
       <div class="two-col even"><div><div class="sub-title">Největší pohyb ve směru (MFE)</div>${histogram(d.mfe, 'R')}</div><div><div class="sub-title">Největší pohyb proti (MAE)</div>${histogram(d.mae, 'R')}</div></div>
       <div class="sub-title">Cíl na hladině a částečný výstup</div>
-      <div class="table-scroll"><table class="items"><thead><tr><th>Cíl</th><th class="num">N</th><th class="num">Win %</th><th class="num">Výběr</th><th class="num">Ověření</th></tr></thead><tbody>${levels.map(x => `<tr><td>${esc(x.label)}</td><td class="num">${x.n}</td><td class="num">${pct(x.win)}</td>${rCell(x.is)}${rCell(x.oos)}</tr>`).join('')}</tbody></table></div>
+      <div class="table-scroll"><table class="items"><thead><tr><th>Cíl</th><th class="num">N</th><th class="num">Win %</th><th class="num">Starší dny</th><th class="num">Novější dny</th></tr></thead><tbody>${levels.map(x => `<tr><td>${esc(x.label)}</td><td class="num">${x.n}</td><td class="num">${pct(x.win)}</td>${rCell(x.is)}${rCell(x.oos)}</tr>`).join('')}</tbody></table></div>
       <details class="trades"${st.chart && st.chart.where === 'detail' ? ' open' : ''}><summary>Obchody (${d.trades.length}) s časy pro kontrolu v replayi</summary>${tradesTable(d.trades)}</details>`;
   }
 
@@ -254,7 +254,7 @@
     return list.map(x => `<tr><td>${esc(x.label)}</td>${x.signals === undefined ? '' : `<td class="num">${x.signals}</td><td class="num">${x.filled}</td>`}<td class="num">${x.all.n}</td>${rCell(x.all.mean)}${rCell(x.is.mean)}${rCell(x.oos.mean)}<td class="num">${pct(x.all.win)}</td></tr>`).join('');
   }
   const SIGNAL_HEAD = '<th class="num" title="Kolikrát varianta dala signál">Signálů</th><th class="num" title="Kolik vstupů se naplnilo">Naplněno</th>';
-  const PART_HEAD = '<th class="num" title="Vstupy s dost velkým SL">Obchodů</th><th class="num">Průměr</th><th class="num">Výběr</th><th class="num">Ověření</th><th class="num">Win %</th>';
+  const PART_HEAD = '<th class="num" title="Vstupy s dost velkým SL">Obchodů</th><th class="num">Průměr na obchod</th><th class="num">Starší dny</th><th class="num">Novější dny</th><th class="num">Win %</th>';
 
   function checkTable(res) {
     const list = st.lastRows ? res.occurrences.slice(-20) : res.occurrences.slice(0, 20);
@@ -285,7 +285,7 @@
     else {
       const c = res.coverage, s = res.stats;
       info = `<div class="hero-stats"><span>Použitých dnů <b>${c.days}</b></span><span>vyřazených <b>${c.excluded.length}</b></span><span>M2 <b>${s.m2}</b></span><span>z toho nad zónou <b>${s.withZone}</b></span><span>návratů k M2 <b>${s.occurrences}</b></span><span>SL nad ${n1(res.params.s1MaxPoints, 0)} body <b>${s.bigS1}</b></span><span>otestovaných konstelací <b>${res.search.tested.toLocaleString('cs-CZ')}</b></span></div>
-        <p class="hint">${esc(c.root)} ${esc(czDate(c.from))} – ${esc(czDate(c.to))} · výběr ${days(res.split.isDays)} do ${esc(czDate(res.split.isTo))} · ověření ${days(res.split.oosDays)} od ${esc(czDate(res.split.oosFrom))}${c.contracts.length ? ` · ${c.contracts.map(esc).join(', ')}` : ''}</p>`;
+        <p class="hint">${esc(c.root)} ${esc(czDate(c.from))} – ${esc(czDate(c.to))} · starší dny ${days(res.split.isDays)} do ${esc(czDate(res.split.isTo))} · novější dny ${days(res.split.oosDays)} od ${esc(czDate(res.split.oosFrom))}${c.contracts.length ? ` · ${c.contracts.map(esc).join(', ')}` : ''}</p>`;
     }
     const verified = res && viewOf(views).verified === res.detectorKey;
     const stale = res && st.paramsKey !== st.key;
@@ -306,7 +306,7 @@
       + (verified ? '' : '<div class="obs-warning">Detektor zatím není ověřený v grafu. Než z čísel níž cokoli vyvodíš, porovnej 20 výskytů v sekci „Kontrola detektoru“ se svým NT8.</div>')
       + `<div class="rt-answers">${answers.map(a => `<div class="card sum-q${a.state === 'na' ? ' is-na' : ''}"><div class="sum-head">${UI.stateIcon(a.state)}<span class="sum-title">${esc(a.title)}</span></div><p class="sum-text">${esc(a.text)}</p></div>`).join('')}</div>
       <p class="hint" style="margin:-6px 0 14px">Odpovědi počítají se základem: vstup A, jinak první z B / C / D · SL 1 tick pod M2 · cíl 1:2 · po poplatcích. Každý návrat se počítá sám, souběžné obchody se nevylučují.</p>`
-      + `<div class="card"><h2>Konstelace</h2><p class="section-sub">${esc(topHead)}. Vybrané jen z výběru, ověření je vidět vedle a do pořadí nevstupuje.${s.threshold !== null ? ` Nejlepší z ${s.tested.toLocaleString('cs-CZ')} konstelací by na zamíchaných výsledcích měla sílu do ${n1(s.threshold)}${res.top.length ? `; nejsilnější skutečná má ${n1(Math.max(...res.top.map(c => c.power)))}` : ''}.` : ''}</p>${topTable(res)}</div>`
+      + `<div class="card"><h2>Konstelace</h2><p class="section-sub">${esc(topHead)}. Hledají se jen ve starších dnech. Novější dny vedle ukazují, jestli by fungovaly i dál, a do pořadí nevstupují. Všechna R jsou průměr na jeden obchod.${s.threshold !== null ? ` Nejlepší z ${s.tested.toLocaleString('cs-CZ')} konstelací by na zamíchaných výsledcích měla sílu do ${n1(s.threshold)}${res.top.length ? `; nejsilnější skutečná má ${n1(Math.max(...res.top.map(c => c.power)))}` : ''}.` : ''}</p>${topTable(res)}</div>`
       + `<div class="card" id="rtDetail"><h2>${chosen ? `Detail konstelace ${st.selected + 1} ${pill(chosen)}` : 'Detail základu'}</h2><p class="section-sub">${esc(nameOf(shown))}${shown.text.length ? ' · ' + esc(shown.text.join(' + ')) : ''}${chosen ? ' · <a href="#" class="goto" data-rt="base">ukázat základ</a>' : res.top.length ? ' · konstelaci vybereš kliknutím na řádek tabulky' : ''}</p>${detailBody(shown)}</div>`
       + sec('detector', 'Kontrola detektoru', verified ? 'ok' : 'weak', verified ? 'ověřeno v grafu pro tohle nastavení' : 'porovnej 20 výskytů s NT8',
         `<p class="statement">Časy jsou konec svíčky v Berlíně, stejně jako osa v NT8. Vidíš v grafu stejné M2, potvrzení a test?</p>
@@ -317,7 +317,7 @@
          <div class="sub-title">Zóny (stejný základ)</div><div class="table-scroll"><table class="items"><thead><tr><th>Zóna</th>${PART_HEAD}</tr></thead><tbody>${partRows(res.answers.zones.map(z => ({ ...z, label: `${z.label}: ${z.bucket}` })))}</tbody></table></div>`
          + (res.answers.lta && res.answers.lta.length ? `<div class="sub-title">LTA úrovně jako hlavní zóna (stejný základ)</div><p class="hint">Jen přehled: jednotlivé úrovně do hledání konstelací nevstupují (bylo by jich přes 40), hledá se podle skupin. Málo obchodů = náhoda.</p><div class="table-scroll"><table class="items"><thead><tr><th>Úroveň</th>${PART_HEAD}</tr></thead><tbody>${partRows(res.answers.lta.map(x => ({ ...x, label: x.name })))}</tbody></table></div>` : ''))
       + sec('sensitivity', 'Co když se parametr trochu změní?', 'ok', 'výsledek, který stojí na jednom přesném čísle, je podezřelý',
-        `<div class="table-scroll"><table class="items"><thead><tr><th>Parametr</th><th class="num">Návratů</th><th class="num">Základ N</th><th class="num">Základ</th><th class="num">1. konstelace N</th><th class="num">1. konstelace</th></tr></thead><tbody>${res.sensitivity.map(x => `<tr class="${x.current ? 'hl' : ''}"><td>${esc(x.label)}: <b>${esc(x.value)}</b>${x.current ? ' <span class="muted">(teď)</span>' : ''}</td><td class="num">${x.found}</td><td class="num">${x.base.n}</td>${rCell(x.base.mean)}<td class="num">${x.top ? x.top.n : '—'}</td>${x.top ? rCell(x.top.mean) : '<td class="num">—</td>'}</tr>`).join('')}</tbody></table></div><p class="hint">Počítá se přes všechny dny dohromady (výběr i ověření).</p>`)
+        `<div class="table-scroll"><table class="items"><thead><tr><th>Parametr</th><th class="num">Návratů</th><th class="num">Základ N</th><th class="num">Základ na obchod</th><th class="num">1. konstelace N</th><th class="num">1. konstelace na obchod</th></tr></thead><tbody>${res.sensitivity.map(x => `<tr class="${x.current ? 'hl' : ''}"><td>${esc(x.label)}: <b>${esc(x.value)}</b>${x.current ? ' <span class="muted">(teď)</span>' : ''}</td><td class="num">${x.found}</td><td class="num">${x.base.n}</td>${rCell(x.base.mean)}<td class="num">${x.top ? x.top.n : '—'}</td>${x.top ? rCell(x.top.mean) : '<td class="num">—</td>'}</tr>`).join('')}</tbody></table></div><p class="hint">Počítá se přes všechny dny dohromady (starší i novější). R je průměr na jeden obchod.</p>`)
       + sec('excluded', 'Vyřazené dny', 'ok', res.coverage.excluded.length ? days(res.coverage.excluded.length) : 'žádný',
         `${res.coverage.excluded.length ? `<ul class="fill-list">${res.coverage.excluded.map(x => `<li>${esc(czDate(x.day))} – ${esc(x.reason)}</li>`).join('')}</ul>` : '<p class="muted">Všechny dny prošly.</p>'}<p class="hint">Svíček bez delty celkem ${res.coverage.nullBars.toLocaleString('cs-CZ')} z ${res.coverage.bars.toLocaleString('cs-CZ')}.</p>`);
   }

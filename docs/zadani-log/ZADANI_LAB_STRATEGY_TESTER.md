@@ -42,3 +42,5 @@ budeme přidávat postupně.“
   i z výběru, podle kterého se kombinace vybrala (teď jen z ověření, aspoň 30 obchodů); paměť EMA bez stropu (teď 20 řad);
   rozsah bez kombinace s 30 obchody to řekne; čas přes půlnoc; skryté a vypnuté rozsahy nenásobí kombinace; po zastaveném
   načtení nezůstane starý výsledek. EMA bez pohledu do budoucna a zrcadlení shortu ověřeno proti surovým svíčkám bez neshod.
+- Adam (21. 12.): „Vůbec nevím co znamená výběr a ověření a ty hodnoty R v nich, jestli je to na obchod, celkově, nebo jak.“ →
+  „starší dny / novější dny“ s daty, tabulka po obdobích s průměrem na obchod i součtem, vysvětlení R na místě (i v M2 retestu).

@@ -55,8 +55,8 @@
     { key: 'maxNullPct', group: 'eval', label: 'Vyřadit den nad (% svíček bez delty v okně)', type: 'num', def: 5, min: 0, max: 100 },
     { key: 'maxEstPct', group: 'eval', label: 'Vyřadit den nad (% odhadnutého profilu)', type: 'num', def: 25, min: 0, max: 100,
       hint: 'Půlhodina, ve které jediná minuta nemá ticky, nemá profil. Její objem se odhadne z minutových svíček. Nad tento podíl objemu před oknem se den vyřadí.' },
-    { key: 'splitPct', group: 'eval', label: 'Výběr = prvních (% dnů)', type: 'num', def: 60, min: 20, max: 90 },
-    { key: 'minN', group: 'eval', label: 'Nejmenší N ve výběru', type: 'num', def: 30, min: 5, max: 1000, int: true },
+    { key: 'splitPct', group: 'eval', label: 'Starší dny = prvních (% dnů)', type: 'num', def: 60, min: 20, max: 90 },
+    { key: 'minN', group: 'eval', label: 'Nejmíň obchodů ve starších dnech', type: 'num', def: 30, min: 5, max: 1000, int: true },
     { key: 'perms', group: 'eval', label: 'Kontrola náhody (zamíchání)', type: 'num', def: 100, min: 20, max: 1000, int: true }
   ];
   const GROUPS = [['data', 'Data'], ['window', 'Okno dne'], ['setup', 'Setup'], ['exec', 'Vstup, SL, poplatky'], ['eval', 'Vyhodnocení']];

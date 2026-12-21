@@ -19,7 +19,7 @@
   const rCell = v => `<td class="num ${cls(v)}">${r2(v)}</td>`;
   const price = v => (v === null || v === undefined ? '—' : v.toFixed(2).replace('.', ','));
   const num = v => String(v).replace('.', ',');
-  const VERDICT = { holds: ['info', 'drží'], weak: ['warn', 'slabé'], fails: ['na', 'náhoda'], loss: ['na', 'ztrátové'], few: ['na', 'málo obchodů'] };
+  const VERDICT = { holds: ['info', 'drží'], weak: ['warn', 'slabé'], fails: ['na', 'náhoda'], loss: ['na', 'nedrží'], few: ['na', 'málo obchodů'] };
 
   // ------------------------------------------------------------- konfigurace
 
@@ -80,16 +80,28 @@
   function dataCard(views) {
     const p = retestParams(views), i = st.info;
     const prog = st.progress ? ` (${st.progress.phase === 'read' ? 'čtu dny' : 'hledám M2'} ${st.progress.done} / ${st.progress.total})` : '';
-    const line = st.loading ? `Načítám data${prog}…` : i ? `${esc(i.coverage.root)} · ${i.coverage.days} dnů ${esc(czDate(i.coverage.from))} – ${esc(czDate(i.coverage.to))} · ${i.occurrences} návratů k M2 · výběr do ${esc(czDate(i.split.isTo))}, ověření od ${esc(czDate(i.split.oosFrom))}` : 'Data zatím nejsou načtená.';
+    const line = st.loading ? `Načítám data${prog}…` : i ? `${esc(i.coverage.root)} · ${i.coverage.days} dnů ${esc(czDate(i.coverage.from))} – ${esc(czDate(i.coverage.to))} · ${i.occurrences} návratů k M2 ` : 'Data zatím nejsou načtená.';
     const btn = st.loading ? '<button class="btn" type="button" data-st-act="stop">Zastavit</button>' : `<button class="btn" type="button" data-st-act="load">${i ? 'Načíst data znovu' : 'Načíst data'}</button>`;
     return `<div class="card"><div class="hero-head"><span class="hero-title">Data</span><span class="muted">${esc(p.root)}</span><span style="margin-left:auto">${btn}</span></div>
       <p>${line}</p>${st.error ? `<div class="error">${esc(st.error)}</div>` : ''}
-      <p class="hint">Instrument, okno, zóny a detekci M2 bere tester z nastavení obrazovky <a href="#" class="goto" data-goto="retest">M2 retest</a>. Prvních ${p.splitPct} % dnů je výběr, zbytek ověření.</p></div>`;
+      <p class="hint">Instrument, okno, zóny a detekci M2 bere tester z nastavení obrazovky <a href="#" class="goto" data-goto="retest">M2 retest</a>. </p>${i && !st.loading ? `<p class="hint">Historie je rozdělená podle data na dvě části: <b>starší dny</b> ${esc(periodOf('is'))} (${i.split.isDays} dnů) a <b>novější dny</b> ${esc(periodOf('oos'))} (${i.split.oosDays} dnů). Dobré nastavení má vydělávat v obou.</p>` : ''}</div>`;
   }
 
   // ------------------------------------------------------------- výsledek
 
-  const statLine = s => `${s.n} obchodů · ${r2(s.mean)} · win ${pct(s.win)} · PF ${n1(s.pf)} · max DD ${n1(s.maxDD)} R`;
+  function periodOf(part) {
+    const c = st.info && st.info.coverage, s = st.info && st.info.split;
+    if (!c) return '';
+    const [a, b] = part === 'is' ? [c.from, s.isTo] : part === 'oos' ? [s.oosFrom, c.to] : [c.from, c.to];
+    return a && b ? `${czDate(a)} – ${czDate(b)}` : '';
+  }
+  const PER_TRADE = 'Průměr na obchod', PER_TRADE_TIP = 'Kolik R v průměru přinesl jeden obchod po poplatcích. 1 R = riziko obchodu, tedy ztráta na SL.';
+  // Jeden řádek = jedno období; průměr na obchod i součet jsou vedle sebe, ať je jasné, co je co.
+  function periodTable(s) {
+    const line = (label, part, x) => `<tr${part === 'all' ? ' class="hl"' : ''}><td><b>${label}</b> <span class="muted">${esc(periodOf(part))}</span></td><td class="num">${x.n}</td>${rCell(x.mean)}<td class="num ${cls(x.sum)}">${x.n ? r2(x.sum) : '—'}</td><td class="num">${pct(x.win)}</td><td class="num">${n1(x.pf)}</td><td class="num">${x.n ? `${n1(x.maxDD)} R` : '—'}</td></tr>`;
+    return `<div class="table-scroll"><table class="items st-periods"><thead><tr><th>Období</th><th class="num">Obchodů</th><th class="num" title="${PER_TRADE_TIP}">${PER_TRADE}</th><th class="num" title="Všechny obchody období sečtené.">Součet všech obchodů</th><th class="num" title="Kolik obchodů skončilo v plusu.">Ziskových</th><th class="num" title="Profit factor: součet zisků dělený součtem ztrát. Nad 1 vydělává.">PF</th><th class="num" title="Největší pokles součtu R z vrcholu.">Největší propad</th></tr></thead><tbody>
+      ${line('Celá historie', 'all', s.all)}${line('Starší dny', 'is', s.is)}${line('Novější dny', 'oos', s.oos)}</tbody></table></div>`;
+  }
 
   function equitySvg(res) {
     const eq = res.equity;
@@ -97,9 +109,9 @@
     const pts = [0, ...eq], min = Math.min(0, ...pts), max = Math.max(0, ...pts), span = max - min || 1;
     const W = 720, H = 150, pad = 8, x = i => (pad + i / Math.max(1, pts.length - 1) * (W - 2 * pad)).toFixed(1), y = v => (pad + (1 - (v - min) / span) * (H - 2 * pad)).toFixed(1);
     const cut = res.trades.findIndex(t => t.oos);
-    const split = cut > 0 ? `<line x1="${x(cut)}" x2="${x(cut)}" y1="0" y2="${H}" class="st-split"><title>Začátek ověření</title></line>` : '';
-    return `<svg class="chart wide" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Equity v R"><line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" class="ch-zero"/>${split}<polyline points="${pts.map((v, i) => `${x(i)},${y(v)}`).join(' ')}" class="ch-line"/></svg>
-      <div class="ch-axis"><span>první obchod</span><span>equity v R${cut > 0 ? ' · svislá čára = začátek ověření' : ''}</span><span>${r2(eq[eq.length - 1])}</span></div>`;
+    const split = cut > 0 ? `<line x1="${x(cut)}" x2="${x(cut)}" y1="0" y2="${H}" class="st-split"><title>Začátek novějších dnů</title></line>` : '';
+    return `<svg class="chart wide" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Součet R obchod po obchodu"><line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" class="ch-zero"/>${split}<polyline points="${pts.map((v, i) => `${x(i)},${y(v)}`).join(' ')}" class="ch-line"/></svg>
+      <div class="ch-axis"><span>první obchod</span><span>součet R obchod po obchodu${cut > 0 ? ' · svislá čára = začátek novějších dnů' : ''}</span><span>celkem ${r2(eq[eq.length - 1])}</span></div>`;
   }
 
   function resultCard(res) {
@@ -109,9 +121,10 @@
     const filtered = res.cfg.filters.some(x => x.on);
     return `<div class="card"><div class="hero-head"><span class="hero-title">Výsledek</span><span class="pill ${v[0]}">${v[1]}</span></div>
       <p class="st-verdict"><b>${esc(res.verdict.text)}</b></p>
-      <div class="metrics">${UI.metric('Obchodů', String(s.all.n), `${s.all.days} dnů`)}${UI.metric('Průměr', r2(s.all.mean), 'na obchod', cls(s.all.mean))}${UI.metric('Win', pct(s.all.win))}${UI.metric('PF', n1(s.all.pf))}${UI.metric('Max DD', `${n1(s.all.maxDD)} R`)}${UI.metric('Výběr', r2(s.is.mean), `${s.is.n} obchodů`, cls(s.is.mean))}${UI.metric('Ověření', r2(s.oos.mean), `${s.oos.n} obchodů`, cls(s.oos.mean))}</div>
-      ${filtered ? `<p class="hint">Bez filtrů: ${statLine(b.all)} (výběr ${r2(b.is.mean)}, ověření ${r2(b.oos.mean)}).</p>` : ''}
-      ${res.verdict.low !== undefined ? `<p class="hint">Při náhodném výběru celých dnů${res.grid.length > 1 ? ' ověření' : ''} vychází průměr v 95 % případů aspoň ${r2(res.verdict.low)}.${res.grid.length > 1 ? ` Vybráno z ${res.grid.length} kombinací, proto se jistota bere jen z ověření.` : ''}</p>` : ''}
+      ${periodTable(s)}
+      <p class="hint">1 R = riziko jednoho obchodu, tedy ztráta na SL. Poplatky jsou odečtené.</p>
+      ${filtered ? `<p class="hint">Bez filtrů, průměr na obchod: ${r2(b.all.mean)} z ${b.all.n} obchodů (starší dny ${r2(b.is.mean)}, novější dny ${r2(b.oos.mean)}).</p>` : ''}
+      ${res.verdict.low !== undefined ? `<p class="hint">Zkouška náhody: když se ${res.grid.length > 1 ? 'novější dny' : 'dny'} náhodně namíchají, průměr na obchod vyjde v 95 % případů aspoň ${r2(res.verdict.low)}. Nad nulou = výsledek nestojí na pár dnech.${res.grid.length > 1 ? ` Nastavení je vybrané z ${res.grid.length} kombinací podle starších dnů, proto se zkouší jen na novějších.` : ''}</p>` : ''}
       ${equitySvg(res)}</div>`;
   }
 
@@ -121,11 +134,11 @@
     const rows = res.steps.map(x => {
       const w = x.without.all, removed = w.n - f.n;
       const diff = w.mean === null || f.mean === null ? null : f.mean - w.mean;
-      return `<tr><td>${esc(x.text)}</td><td class="num">${x.alone.all.n}</td>${rCell(x.alone.all.mean)}<td class="num">${w.n}</td>${rCell(w.mean)}<td class="num">−${removed}</td>${rCell(diff)}<td class="num ${cls(x.alone.is.mean)}">${r2(x.alone.is.mean)}</td><td class="num ${cls(x.alone.oos.mean)}">${r2(x.alone.oos.mean)}</td></tr>`;
+      return `<tr><td>${esc(x.text)}</td><td class="num">${x.alone.all.n}</td>${rCell(x.alone.all.mean)}${rCell(x.alone.is.mean)}${rCell(x.alone.oos.mean)}<td class="num">${removed}</td>${rCell(w.mean)}${rCell(f.mean)}${rCell(diff)}</tr>`;
     }).join('');
     return `<div class="card"><div class="hero-head"><span class="hero-title">Co udělal každý filtr</span></div>
-      <div class="table-scroll"><table class="items"><thead><tr><th>Filtr</th><th class="num">Jen on: N</th><th class="num">Jen on</th><th class="num">Ostatní bez něj: N</th><th class="num">Ostatní bez něj</th><th class="num">Ubral obchodů</th><th class="num">Změna průměru</th><th class="num">Jen on: výběr</th><th class="num">Jen on: ověření</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="hint">„Ostatní bez něj“ = všechny zapnuté filtry kromě tohoto. Změna průměru = výsledek se všemi filtry − bez tohoto filtru. Filtr, který pomáhá jen ve výběru a v ověření ne, je nejspíš náhoda.</p></div>`;
+      <div class="table-scroll"><table class="items"><thead><tr><th>Filtr</th><th class="num">Jen tento filtr: obchodů</th><th class="num">Jen tento filtr</th><th class="num">Jen tento: starší dny</th><th class="num">Jen tento: novější dny</th><th class="num">Ubral obchodů</th><th class="num">Bez něj</th><th class="num">S ním</th><th class="num">Změna</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="hint">Všechna R jsou průměr na jeden obchod. „Bez něj“ = ostatní zapnuté filtry bez tohoto, „S ním“ = všechny zapnuté filtry. Filtr, který pomáhá jen ve starších, nebo jen v novějších dnech, je nejspíš náhoda.</p></div>`;
   }
 
   function gridCard(res) {
@@ -133,15 +146,15 @@
     const head = res.dims.map(d => `<th class="num">${esc(d.label)}</th>`).join('');
     const rows = res.grid.map(g => `<tr class="${g.i === res.pick ? 'hl' : ''}">${g.values.map(v => `<td class="num">${num(v)}</td>`).join('')}<td class="num">${g.stats.all.n}</td>${rCell(g.stats.all.mean)}<td class="num ${cls(g.stats.is.mean)}">${r2(g.stats.is.mean)}</td><td class="num ${cls(g.stats.oos.mean)}">${r2(g.stats.oos.mean)}</td></tr>`).join('');
     return `<details class="card st-gridcard" open><summary class="hero-title">Rozsahy: ${res.grid.length} kombinací</summary>
-      <div class="table-scroll rt-list"><table class="items"><thead><tr>${head}<th class="num">N</th><th class="num">Průměr</th><th class="num">Výběr</th><th class="num">Ověření</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="hint">${res.pickFallback ? `Žádná kombinace nemá ve výběru ${ST.MIN_TRADES} obchodů, nahoře je jen první z nich.</p><p class="hint">` : ''}Zvýrazněná kombinace má nejlepší průměr ve VÝBĚRU (aspoň ${ST.MIN_TRADES} obchodů) – podle ní je výsledek nahoře. Ověření se do volby nedívá, takže ukazuje, jestli to drží i na dnech, které volba neviděla. Spolehlivější je oblast sousedních hodnot se stejným znaménkem než jedna nejlepší.</p></details>`;
+      <div class="table-scroll rt-list"><table class="items"><thead><tr>${head}<th class="num">Obchodů</th><th class="num" title="${PER_TRADE_TIP}">${PER_TRADE}</th><th class="num">Starší dny</th><th class="num">Novější dny</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="hint">${res.pickFallback ? `Žádná kombinace nemá ve starších dnech ${ST.MIN_TRADES} obchodů, nahoře je jen první z nich.</p><p class="hint">` : ''}Všechna R jsou průměr na jeden obchod. Zvýrazněná kombinace vyšla nejlíp ve starších dnech (aspoň ${ST.MIN_TRADES} obchodů) a výsledek nahoře patří jí. Novější dny do volby nevstupují, takže ukazují, jestli by fungovala i dál. Spolehlivější je oblast sousedních hodnot se stejným znaménkem než jedna nejlepší.</p></details>`;
   }
 
   function tradesCard(res, views) {
     if (!res || !res.ok || !res.trades.length) return '';
-    const rows = res.trades.map(t => `<tr class="rt-occ${st.chart && st.chart.idx === t.idx ? ' hl' : ''}" data-st-occ="${t.idx}" title="Klik = graf"><td class="mono">${esc(czDate(t.day))}</td><td><span class="pill side ${t.side}">${t.side}</span></td><td class="mono">${esc(t.at || '—')}</td><td class="num mono">${price(t.price)}</td>${rCell(t.r)}<td class="muted">${t.oos ? 'ověření' : 'výběr'}</td></tr>`).join('');
+    const rows = res.trades.map(t => `<tr class="rt-occ${st.chart && st.chart.idx === t.idx ? ' hl' : ''}" data-st-occ="${t.idx}" title="Klik = graf"><td class="mono">${esc(czDate(t.day))}</td><td><span class="pill side ${t.side}">${t.side}</span></td><td class="mono">${esc(t.at || '—')}</td><td class="num mono">${price(t.price)}</td>${rCell(t.r)}<td class="muted">${t.oos ? 'novější dny' : 'starší dny'}</td></tr>`).join('');
     return `<details class="card" open><summary class="hero-title">Obchody (${res.trades.length})</summary>${chartPanel(res, views)}
-      <div class="table-scroll rt-list"><table class="items"><thead><tr><th>Den</th><th>Směr</th><th>Vstup</th><th class="num">Cena</th><th class="num">R</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
+      <div class="table-scroll rt-list"><table class="items"><thead><tr><th>Den</th><th>Směr</th><th>Vstup</th><th class="num">Cena</th><th class="num">Výsledek obchodu</th><th>Období</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
   }
 
   function chartPanel(res, views) {

@@ -317,7 +317,7 @@ customDataDir deníku; Lab 0.5.203):
 - 0.5.213 (21. 12.): SL a cíl jako parametry testeru (hodnota / rozsah), filtr Velikost SL, rozpad výsledku podle zvolené vlastnosti. 342 testů. Vydáno 21. 12. jako v0.5.213-test; čeká na ověření.
   Adam: „Tady nic nechci ručně počítat. Chtěl bych vždy takovouto možnost zanést globálně do testeru.“ → nové nápady = parametr / filtr / rozpad, ne jednorázový výpočet.
 - 0.5.214 (21. 12.): zóny a hladiny v grafu (karta dne i graf obchodu), SL vždy za hladinou + filtr SL za hladinou, LVN, starší zóny přímo ze ZIPu, oprava zastaralých Local zón, tabulka Co je k dispozici (pokrytí dat). 348 testů. Vydáno 21. 12. jako v0.5.214-test; čeká na ověření.
-- 0.5.215 (21. 12.): vydané zóny jen pro svůj den (LX.publishedForDay, MAX_BACK 0), VWAP ±1–3σ jako hladiny. 350 testů.
+- 0.5.215 (21. 12.): vydané zóny jen pro svůj den (LX.publishedForDay, MAX_BACK 0), VWAP ±1–3σ jako hladiny. 349 testů.
   Adam: „Zóny, které jsou vydané pro nějaký den, platí jen pro ten daný den.“ Profilové hladiny minulých dnů (pVPOC…) se toho netýkají.
 
 ## Srozumitelnost (docs/ZADANI_LAB_SROZUMITELNOST.md, 0.5.204, 6. 12.)

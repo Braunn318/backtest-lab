@@ -101,4 +101,10 @@ test('vydané zóny platí celý svůj den: soubor dne, jinak poslední verze de
   assert.deepEqual(P(b)[2], ['2026-12-10T17:31:00Z', [12, 13, 21]]);
   assert.deepEqual(b.published, { LUDVIK: 'xml', NS_LTL: 'journal' });
   assert.equal(LX.publishedForDay({ versions: [] }, null, day), null);
+  assert.equal(a.versions[0].fill, true, 'umělá verze od začátku seance je označená');
+  const prev = { versions: [{ from: '2026-12-09T15:00:00Z', levels: [l('System/LUDVIK_NT8.xml', 11), l('System/NS_LTL50_NT8.xml', 99)] }] };
+  const c = LX.publishedForDay(journal, null, day, [prev, { versions: [{ from: '2026-12-09T20:00:00Z', levels: [] }] }]);
+  assert.deepEqual(c.published, { LUDVIK: 'same', NS_LTL: 'journal' }, 'stejné zóny jako poslední předchozí den s nimi se označí');
+  assert.deepEqual(P(c)[0], [day, [11, 12]], 'a dál platí');
+  assert.deepEqual(LX.publishedForDay(journal, xml, day, [prev]).published.LUDVIK, 'xml', 'soubor dne má přednost');
 });

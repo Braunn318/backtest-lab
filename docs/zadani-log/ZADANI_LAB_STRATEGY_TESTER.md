@@ -150,3 +150,8 @@ budeme přidávat postupně.“
   filtr SL za LTL −0,062 → −0,044 R na obchod.
 - Mimo zadání, rozhodl Claude (Adamovi položena otázka): VWAP od začátku obchodního dne (0:00 Berlín), odchylky = objemově vážená σ
   typické ceny, ±1, 2, 3. Ověřeno proti surovým svíčkám na 255 obchodech, 0 neshod.
+- Nezávislá kontrola: LUDVIK / LTL v testeru = vydané zóny dne ve všech 24 639 řádcích, graf 252 obchodů, VWAP 10 778 řádků, stop 295 500
+  porovnání, vše bez neshody; ostatní LTA a M2 retest se zdrojem profil beze změny. LUDVIK 359 dnů (dřív 364), NS / LTL 174 (dřív 186).
+  Opraveno: čas „ostatní LTA“ u umělé verze od začátku seance. Nález: v 5 dnech jen s deníkem (18., 20., 24., 26., 27. 11.) je LUDVIK
+  stejný jako předchozí den. V XML archivu je to u ~15 % dnů běžné nezměněné vydání, takže se den nevyřazuje, jen označí v grafu a v
+  tabulce Co je k dispozici. Pomůže XML archiv po 13. 11. 2026.

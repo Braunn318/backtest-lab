@@ -111,7 +111,7 @@ function retestPlan(params) {
     const lta = MK.ltaFor(fs, dir, files);
     // Den bez archivu deníku bere starší XML ze složky a ZIPu (views.ltaArchiveDir / ltaArchiveZip), když je uživatel zvolil.
     const { ltaArchiveDir: xmlDir, ltaArchiveZip: xmlZip } = readViews(), archive = xmlDir || xmlZip ? LX.listArchive(fs, xmlDir, xmlZip) : [];
-    files = files.map((f, i) => ({ ...f, lta: lta[i], ltaXml: archive.length ? LX.filesFor(archive, f.day) : null }));
+    files = files.map((f, i) => ({ ...f, lta: lta[i], ltaPrev: lta.slice(Math.max(0, i - 3), i).filter(Boolean), ltaXml: archive.length ? LX.filesFor(archive, f.day) : null }));
     ltaKey = '|lta' + MK.signature(lta.filter(Boolean)) + (archive.length ? '|xml' + xmlDir + '|' + xmlZip + MK.signature(archive.map(x => ({ ...x, day: x.base + x.day }))) : '');
   }
   return { params: p, dir, files, key: RP.keyOf(p) + '|' + dir + '|' + MK.signature(files) + ltaKey, roots: roots.map(r => ({ root: r.root, days: r.days.length, from: r.days[0].day, to: r.days[r.days.length - 1].day })) };
@@ -226,7 +226,7 @@ function testerDay(key, day, at) {
     return {
       ok: true, day, tick: d.tick, contract: d.contract, at: d.end[n], bars: file.bars.map(b => [Date.parse(b.t), b.o, b.h, b.l, b.c]),
       levels: RD.levelsAt(d, n, p).map(z => ({ ...z, lo: z.lo * d.tick, hi: z.hi * d.tick })),
-      ltaFrom: !v ? null : { journal: held.files[i].lta ? v.from : null, files: file.lta.from || [], published: file.lta.published || null }
+      ltaFrom: !v ? null : { journal: held.files[i].lta && !(file.lta.versions.filter(x => Date.parse(x.from) <= d.end[n]).pop() || {}).fill ? v.from : null, files: file.lta.from || [], published: file.lta.published || null }
     };
   } catch (error) { return { ok: false, error: `Den se nepodařilo načíst (${error.message}).` }; }
 }

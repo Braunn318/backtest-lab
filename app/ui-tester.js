@@ -123,7 +123,7 @@
     const lta = ST.KINDS.filter(k => k.startsWith('lta:') && i.ltaDays[k]).map(k => row(ST.KIND_LABEL[k], i.ltaDays[k])).join('');
     const none = ST.KINDS.filter(k => k.startsWith('lta:') && k !== 'lta:jiné' && !i.ltaDays[k]).map(k => ST.KIND_LABEL[k]);
     return `<h3>Co je k dispozici</h3><div class="table-scroll"><table class="items"><thead><tr><th>Data</th><th>Období</th><th class="num">Dnů</th><th>Uvnitř období chybí</th></tr></thead><tbody>${row('Svíčky, objem, delta', i.coverage.bars)}${row('HVN, LVN, VPOC, VA (počítá Lab z objemu)', { ...i.coverage.bars, gaps: [] })}${lta}</tbody></table></div>
-      <p class="hint">U svíček chybí i svátky${i.coverage.excluded.length ? ` a ${i.coverage.excluded.length} dnů, které tester vynechal, protože v nich chybí svíčky nebo delta (<span title="${esc(i.coverage.excluded.map(x => `${czDate(x.day)}: ${x.reason}`).join('\n'))}" style="text-decoration:underline dotted;cursor:help">seznam po najetí myší</span>)` : ''}. Zóny se počítají jen ve dnech, pro které jsou svíčky.${none.length ? ` Úplně chybí: ${esc(none.join(', '))}.` : ''} Den bez zóny filtrem ani SL za touhle zónou neprojde, porovnávej proto jen stejné období.</p>`;
+      <p class="hint">U svíček chybí i svátky${i.coverage.excluded.length ? ` a ${i.coverage.excluded.length} dnů, které tester vynechal, protože v nich chybí svíčky nebo delta (<span title="${esc(i.coverage.excluded.map(x => `${czDate(x.day)}: ${x.reason}`).join('\n'))}" style="text-decoration:underline dotted;cursor:help">seznam po najetí myší</span>)` : ''}. Zóny se počítají jen ve dnech, pro které jsou svíčky.${none.length ? ` Úplně chybí: ${esc(none.join(', '))}.` : ''} Den bez zóny filtrem ani SL za touhle zónou neprojde, porovnávej proto jen stejné období.</p>${Object.keys(i.coverage.same || {}).length ? `<p class="hint">Bez XML souboru dne jsou v deníku stejné zóny jako předchozí den (nezměněné vydání, nebo si NT8 nový soubor nestáhl): ${Object.entries(i.coverage.same).map(([k, v]) => `${k === 'NS_LTL' ? 'NS / LTL' : k} ${v.map(czDate).join(', ')}`).map(esc).join('; ')}. Pomůže XML archiv za tyto dny.</p>` : ''}`;
   }
 
   // ------------------------------------------------------------- zóny v grafu
@@ -142,6 +142,7 @@
     const parts = [];
     if (f.files.length) parts.push(`ze souboru ${f.files.join(', ')}`);
     if (Object.values(pub).includes('journal')) parts.push(`${Object.keys(pub).filter(k => pub[k] === 'journal').map(k => (k === 'NS_LTL' ? 'NS / LTL' : k)).join(' a ')} z poslední verze dne v deníku`);
+    if (Object.values(pub).includes('same')) parts.push(`pozor, ${Object.keys(pub).filter(k => pub[k] === 'same').map(k => (k === 'NS_LTL' ? 'NS / LTL' : k)).join(' a ')} jsou stejné jako předchozí den (nezměněné vydání, nebo si NT8 nový soubor nestáhl, bez XML archivu to nejde poznat)`);
     if (f.journal) parts.push(`ostatní LTA z verze deníku uložené ${when(f.journal)}`);
     return `LTA: ${esc(parts.join(', '))}. Vydané zóny (LUDVIK, NS / LTL) platí celý svůj den, jiný den se nikdy nebere.`;
   }

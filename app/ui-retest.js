@@ -352,7 +352,7 @@
     return `<div class="rt-group"><span class="side-label">Starší LTA zóny</span>
       <p class="hint">Deník ukládá úrovně až od 1. 11. 2026. Starší dny se berou ze složky nebo ze ZIPu, můžeš mít vybrané obojí.</p>
       ${line('ltaArchiveDir', 'dir', 'Složka s XML', 'složku')}${line('ltaArchiveZip', 'zip', 'ZIP (třeba export z Discordu)', 'ZIP')}
-      <p class="hint">Soubor platí pro celý svůj den. Když chybí, vezme se nejvýš 2 pracovní dny starý.</p></div>`;
+      <p class="hint">Soubor platí celý svůj den a jen pro něj. Den bez souboru zóny té rodiny nemá. Má-li den soubor i záznam v deníku, platí soubor.</p></div>`;
   }
 
   // ------------------------------------------------------------- ovládání

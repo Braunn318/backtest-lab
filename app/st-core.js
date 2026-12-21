@@ -42,7 +42,7 @@
     { key: 'tr', label: 'Cíl (násobek R)', type: 'num', def: 2, min: 0.1, max: 50, range: { from: 1, to: 3, step: 0.5 } }
   ];
   // Hladiny zapnuté v grafu (cfg.show); na výpočet nemají vliv.
-  const SHOW_DEF = [...KINDS.filter(k => k.startsWith('lta:')), 'HVN', 'LVN'];
+  const SHOW_DEF = [...KINDS.filter(k => k.startsWith('lta:')), 'HVN', 'LVN', 'VWAP'];
   const exitActive = (cfg, key) => (key === 'slLevels' ? cfg.stop === 'level' : key === 'slFix' ? cfg.stop === 'fix' : key === 'slOff' ? cfg.stop !== 'fix' : key === 'tr' ? cfg.target === 'r' : true);
   // Podle čeho jde výsledek rozpadnout (rows v breakdown).
   const RISK_BANDS = [[0, 2], [2, 3], [3, 4], [4, 6], [6, 1000]];

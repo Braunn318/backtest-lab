@@ -8,7 +8,8 @@ const S = require('../app/retest-sim.js');
 const E = require('../app/retest-eval.js');
 const { marketDay, mirrorFile, px, FIRST: F } = require('./helpers/market-day.js');
 
-const P = over => PR.clean({ feeUsd: 0, ...over });
+// Ruční dny níže jsou spočítané podle původních pravidel M2; pravidla M2_Zones mají vlastní testy na konci.
+const P = over => PR.clean({ feeUsd: 0, m2Mode: 'last', ...over });
 const prep = (file, p) => { const d = D.prepareDay(file, p); assert.equal(d.ok, true, d.reason); return d; };
 const longs = (file, p) => { const d = prep(file, p); return { d, ...D.detectSide(d, p) }; };
 
@@ -347,7 +348,7 @@ test('obrazovka: vykreslí se bez dat i s výsledkem, bez zakázaných slov, št
   }
   assert.match(scr.render({ views: { retest: { verified: res.detectorKey } } }), /detektor ověřen/);
   assert.equal(scr.answerList(res).length, 4);
-  assert.match(scr.sidebar({}), /data-rt-param="K"/);
+  assert.match(scr.sidebar({}), /data-rt-param="m2Mode"/);
   // Výsledek bez jediného výskytu se také vykreslí.
   scr._state.result = E.run([marketDay([[0, 1, 0, 1, 5, 0]])], { perms: 20 });
   assert.equal(FORBIDDEN.test(scr.render({ views: {} })), false);
@@ -610,4 +611,35 @@ test('Strategy tester: M2 bez zóny se najde (needZone false), hladiny u M2 i uv
   // Short.
   const m = D.mirror(prep({ ...mirrorFile(marketDay([M2, CONFIRM, TEST])), lta: { versions: [{ from: t0, levels: levels.map(l => ({ ...l, price: 2 * px(0) - l.price })) }] } }, free));
   assert.deepEqual(lta(D.detectSide(m, free).occurrences[0]), [['široká', 0], ['pod', 5]]);
+});
+
+// Svíčky [h, l, c] → den jen pro findM2.
+const barsOf = list => ({ from: 0, to: list.length - 1, h: Int32Array.from(list, x => x[0]), l: Int32Array.from(list, x => x[1]), c: Int32Array.from(list, x => x[2]) });
+const find = (list, m2Mode = 'best', from = 0) => D.findM2({ ...barsOf(list), from }, { m2Mode }).map(x => [x.m2, x.confirm]);
+
+test('M2_Zones: ES 10. 12. 2026 dává stejné boxy jako Adamův graf (HH/LL/OB/GAP, short 18:17 až 18:27)', () => {
+  // Skutečné svíčky 18:00–18:33 v ticích od 7100 (h, l, c); short = zrcadlo.
+  const t = x => Math.round((x - 7100) * 4);
+  const raw = [[7117, 7113.75, 7114], [7115.25, 7110.5, 7111.5], [7116, 7110, 7113], [7116, 7111.5, 7114.5], [7117, 7113.25, 7113.75], [7116, 7113.5, 7113.75], [7114.25, 7110, 7113], [7113.5, 7109.75, 7111], [7112.25, 7109.25, 7111.25], [7113, 7107.25, 7107.25]];
+  const before = [[7117.25, 7113.25, 7116.25], [7117.75, 7112.5, 7117.5], [7118.25, 7115.5, 7116.5]];
+  const list = [...before, ...raw].map(([h, l, c]) => [-t(l), -t(h), -t(c)]);
+  assert.deepEqual(find(list), [[1, 11]], 'M2 18:17, potvrzení 18:27 po 10 svíčkách');
+  assert.deepEqual(find(list, 'all')[0], [1, 11]);
+});
+
+test('M2_Zones: 50 % rozpětí, čekání bez limitu, zrušení, gap, outside, nejnižší high', () => {
+  assert.deepEqual(find([[10, 0, 4], [20, 11, 18]]), [[0, 1]], 'zavření pod polovinou, barva nerozhoduje');
+  assert.deepEqual(find([[10, 0, 5], [20, 11, 18]]), [], 'přesně 50 % není M2');
+  assert.deepEqual(find([[10, 0, 4], [12, -5, -1], [20, 13, 18]]), [[1, 2]], 'zavření pod low M2 ji zruší');
+  const slow = [[10, 0, 4], ...Array.from({ length: 12 }, () => [10, 4, 8]), [20, 11, 18]];
+  assert.deepEqual(find(slow), [[0, 13]]);
+  // Dva kandidáti: vyhrává nižší high, v režimu „všichni“ novější.
+  const two = [[10, 0, 4], [12, 3, 5], [12, 5, 11], [12, 5, 11], [20, 13, 18]];
+  assert.deepEqual([find(two), find(two, 'all')], [[[0, 4]], [[1, 4]]]);
+  // 123Gap (kandidát o 2 zpět) má přednost před nižším high.
+  assert.deepEqual(find([[10, 0, 4], [12, 3, 5], [12, 5, 11], [20, 13, 18]]), [[1, 3]]);
+  // Čeká outside svíčka: jiný kandidát se nepotvrdí, čeká se na ni.
+  const ob = [[10, 2, 9], [14, 1, 5], [9, 3, 4], [13, 9, 12], [13, 9, 12], [13, 10, 12], [20, 15, 18]];
+  assert.deepEqual(find(ob), [[1, 6]]);
+  assert.deepEqual(find([[10, 0, 4], [20, 11, 18]], 'best', 1), [], 'M2 před oknem se nebere');
 });

@@ -335,6 +335,7 @@
     const field = f => {
       if (f.key === 'winFrom' || f.key === 'winTo') { if (p.window !== 'fixed') return ''; }
       if (f.key === 'openMinutes' && p.window !== 'open') return '';
+      if (f.key === 'K' && p.m2Mode !== 'last') return '';
       const id = `rt-${f.key}`, attrs = `id="${id}" data-rt-param="${f.key}"`;
       const input = f.type === 'choice' ? `<select ${attrs}>${f.options.map(([k, l]) => `<option value="${k}"${k === p[f.key] ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`
         : f.type === 'num' ? `<input type="number" ${attrs} min="${f.min}" max="${f.max}" step="${f.int ? 1 : 'any'}" value="${p[f.key]}">`

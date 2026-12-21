@@ -97,6 +97,10 @@ budeme přidávat postupně.“
 - Ceny LTA: ID HIGH = high předchozího dne přesně (±1 bod) ve 25 z 32 dnů. Zbylé dny mají v archivu starší ID hodnoty
   (3.–5. 11., 11. 11., 24.–27. 11.: úrovně se v NT8 neobnovily) nebo jiný začátek dne. Ceny a kontrakt sedí, problém je čerstvost dat.
 - Mimo zadání, rozhodl Claude: výchozí den 8:00–22:00, hodiny od :30, vzdálenost hladiny výchozí 8 ticků, jeden obchod na signální svíčku.
-- Výsledek (ES, 358 dnů, 19. 5. 2025 – 18. 12. 2026, S1, 1:2, R průměr na obchod): bez filtrů 18 439 obchodů −0,26; 15:30–17:00 2 408
-  obchodů −0,20. Žádná hodina nevydělává, nejméně špatná 16:30–17:30 (−0,17). LTA u M2 v 15:30–17:00: 792 obchodů −0,18, LUDVIK 617 −0,18.
-  ID (29 obchodů +0,39) a W (27, +0,61) jsou jen od 3. 11., příliš málo na závěr.
+- Adam 21. 12. k 10. 12. 18:30: „Byla to svíčka v 18:17, to je M2.“ (snímek CW charts s indikátorem M2_Zones) → Lab měl jinou definici:
+  barva svíčky místo 50 % rozpětí a potvrzení do 5 svíček (tahle M2 se potvrdila za 10). Ze tří režimů indikátoru dává přesně boxy
+  ze snímku jen HH/LL/OB/GAP → výchozí. Port × indikátor: 413 dnů, 165 615 M2 (best + all), žádná neshoda. M2 před začátkem okna se dál nebere.
+- Živé M2_OF obchody (112): stejný vstup 45 → 58, bez odpovídající M2 20 → 8 (náhoda: stejný vstup 11 %). Všech pět sporných se našlo.
+- Výsledek (ES, 358 dnů, 19. 5. 2025 – 18. 12. 2026, S1, 1:2, R průměr na obchod): bez filtrů 19 937 obchodů −0,26; 15:30–17:00 2 614
+  obchodů −0,21. Žádná hodina nevydělává, nejméně špatná 18:30–19:30 (−0,16) a 16:30–17:30 (−0,17). LTA u M2 v 15:30–17:00: 873 obchodů
+  −0,17, LUDVIK 685 −0,19. ID (35 obchodů) a W (21) jsou jen od 3. 11., příliš málo na závěr.

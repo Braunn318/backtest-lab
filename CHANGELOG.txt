@@ -1,4 +1,7 @@
 ## 0.5.212 - 2026-12-21
+- Pravidla M2 jsou stejná jako v indikátoru M2_Zones v CW charts (HH/LL/OB/GAP): zavření pod 50 % rozpětí svíčky a potvrzení
+  bez časového limitu. Dřív Lab bral barvu svíčky a potvrzení do 5 svíček. Platí i pro M2 retest, jeho čísla se proto změní.
+  Původní pravidla jdou vrátit: M2 retest → parametry → Pravidla M2.
 - Strategy tester prochází celý den (výchozí 8:00–22:00 berlínského času, změníš v kartě Data), ne jen okno 15:30–17:00.
 - Filtr „Obchodní hodiny“: můžeš jich přidat víc, obchod musí vyhovět aspoň jedněm. Zvlášť pro long a short.
 - Nová tabulka „Funguje setup v jiných hodinách?“: výsledek po hodinách, zvlášť starší a novější dny. Hodinu přidáš jedním klikem jako filtr.
@@ -7,7 +10,7 @@
 - Graf obchodu ukazuje všechny LTA úrovně dne v rozsahu grafu. VA 30M a HVN se kreslí, jen když je vybereš filtrem.
 - Starší LTA zóny (XML) jdou zapnout přímo ve Strategy testeru. Soubor platí pro celý svůj den.
 - Když jedna svíčka otestuje víc M2 najednou, počítá se jeden obchod (dřív několik stejných).
-- Oprava: „Otevření × VA včera“ bere včerejší VA i z půlhodin bez profilu. Může nepatrně změnit čísla M2 retestu.
+- Oprava: „Otevření × VA včera“ bere včerejší VA i z půlhodin bez profilu. Také mění čísla M2 retestu.
 - Čísla testeru se kvůli delšímu dni a M2 bez zóny liší od předchozí verze.
 
 ## 0.5.211 - 2026-12-21

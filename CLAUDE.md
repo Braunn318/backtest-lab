@@ -313,7 +313,7 @@ customDataDir deníku; Lab 0.5.203):
 - 0.5.211 (21. 12.): filtr Market Profile (DIMS s mp: true – dayVa, ib, vaMove; + openVa). 330 testů. Vydáno 21. 12. jako v0.5.211-test (Adam: „ano, vždy vydat release test“ = trvalý souhlas pro test verze); čeká na ověření.
   mp dimenze NIKDY do subsetsOf / weekContrast (víc pokusů by zvedlo hranici náhody). VA dne = celý den i noc, IB = 60 min RTH.
   Včerejší VA pro vaMove = bg.vaPrev z D.dayLevels (s doplněnými půlhodinami); od 0.5.212 ji bere i openVa.
-- 0.5.212 (21. 12.): tester celý den 8–22 h, tabulka po hodinách, filtr Hladiny (level), M2 bez zóny. 336 testů. Test verze.
+- 0.5.212 (21. 12.): tester celý den 8–22 h, tabulka po hodinách, filtr Hladiny (level), M2 bez zóny, pravidla M2 z indikátoru M2_Zones (m2Mode best). 338 testů. Test verze.
 
 ## Srozumitelnost (docs/ZADANI_LAB_SROZUMITELNOST.md, 0.5.204, 6. 12.)
 - „Dopad“ zrušen (nedával smysl: zisková skupina mezi ztrátami, číslo větší než celý výsledek). NEVRACET.
@@ -368,7 +368,9 @@ customDataDir deníku; Lab 0.5.203):
 - Texty (Adam 21. 12.): v UI, CSV i reportech NIKDY „výběr / ověření“, ale „starší dny / novější dny“ s daty; u každého R říct
   „průměr na obchod“, nebo „součet“. V kódu a komentářích is / oos (výběr / ověření) zůstává.
 - Data testeru = ST.dataParams(nastavení M2 retestu, cfg): vlastní hodiny (cfg.hours), zoneSource both, maxZoneGap 40; worker přidá needZone: false
-  (M2 bez zóny, hladiny v row.lv přes D.levelsNear, ZONE_DIMS null) a onlyEntry: 'A'. M2 retest needZone nemá, jeho detekce se nemění.
+  (M2 bez zóny, hladiny v row.lv přes D.levelsNear, ZONE_DIMS null) a onlyEntry: 'A'. M2 retest needZone nemá.
+- p.m2Mode: best (výchozí) = Adamův indikátor M2_Zones 1.2.4, CW charts skript 62, režim HH/LL/OB/GAP; all = všichni čekající; last = staré pravidlo Labu.
+  Změní-li se indikátor, změnit i findM2Zones. K platí jen pro last.
 - Filtr level: den bez úrovně v row.known = neprojde ani „není u M2“. Časové filtry se mezi sebou sčítají (passesAll), ostatní musí platit všechny.
 - Jedna signální svíčka přes víc M2 = jeden obchod (oneTrade, nejnovější M2), až PO filtrech.
 - Konfigurace views.tester (views.js jen hrubá pojistka JSON ≤ 20 kB, tvar čistí ST.clean při čtení).

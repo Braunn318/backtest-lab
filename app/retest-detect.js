@@ -318,9 +318,37 @@
 
   // ------------------------------------------------------------- M2, zóna, testy
 
-  // M2 = poslední negativní svíčka před potvrzením; potvrzení = celá svíčka nad
+  // Pravidla M2 z Adamova indikátoru M2_Zones (CW charts, 1.2.4), režim HH/LL/OB/GAP nebo všichni čekající:
+  // kandidát = svíčka se zavřením pod 50 % rozpětí, čeká bez limitu, dokud nepřijde potvrzení (celá svíčka nad jejím high)
+  // nebo zavření pod jejím low. Vítěz potvrzení: 123Gap (kandidát o 2 svíčky zpět) > čeká-li outside svíčka, jen ona
+  // > nejnižší high (shoda = novější); ostatní čekající se zahodí. Běží od začátku dne, vrací M2 z okna.
+  function findM2Zones(d, p) {
+    const out = [], best = p.m2Mode === 'best';
+    let wait = [];
+    for (let j = 0; j <= d.to; j++) {
+      const ok = wait.filter(x => d.l[j] > d.h[x.i]);
+      if (ok.length) {
+        const newest = ok[ok.length - 1];
+        let win = newest;
+        if (best) {
+          const outside = wait.some(x => x.outside), pool = outside ? ok.filter(x => x.outside) : ok;
+          win = ok.find(x => x.i === j - 2) || pool.reduce((a, x) => (!a || d.h[x.i] <= d.h[a.i] ? x : a), null);
+        }
+        if (win) {
+          if (win.i >= d.from) out.push({ m2: win.i, confirm: j });
+          wait = best ? [] : wait.filter(x => x.i > win.i);
+        }
+      }
+      wait = wait.filter(x => !(d.c[j] < d.l[x.i]));
+      if (2 * d.c[j] < d.h[j] + d.l[j]) wait.push({ i: j, outside: j > 0 && d.h[j] >= d.h[j - 1] && d.l[j] <= d.l[j - 1] && (d.h[j] > d.h[j - 1] || d.l[j] < d.l[j - 1]) });
+    }
+    return out;
+  }
+
+  // Původní pravidlo Labu (m2Mode last): M2 = poslední negativní svíčka před potvrzením; potvrzení = celá svíčka nad
   // jejím high, nejvýš K svíček po ní, a mezi nimi nikdo nezavřel pod M2.
   function findM2(d, p) {
+    if (p.m2Mode !== 'last') return findM2Zones(d, p);
     const out = [];
     let last = -1;
     for (let j = d.from; j <= d.to; j++) {

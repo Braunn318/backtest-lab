@@ -25,7 +25,10 @@
     { key: 'winTo', group: 'window', label: 'Pevné okno do', type: 'time', def: '17:00', re: TIME, detect: true },
     { key: 'openMinutes', group: 'window', label: 'Délka od otevření (min)', type: 'num', def: 90, min: 5, max: 390, int: true, detect: true },
 
-    { key: 'K', group: 'setup', label: 'Potvrzení M2 do (svíček)', type: 'num', def: 5, min: 1, max: 30, int: true, detect: true },
+    { key: 'm2Mode', group: 'setup', label: 'Pravidla M2', type: 'choice', def: 'best', detect: true,
+      options: [['best', 'M2_Zones: HH/LL/OB/GAP'], ['all', 'M2_Zones: všichni čekající'], ['last', 'původní Lab (poslední svíčka podle barvy)']],
+      hint: 'M2_Zones = stejná pravidla jako tvůj indikátor v CW charts: zavření pod 50 % rozpětí svíčky, potvrzení bez časového limitu.' },
+    { key: 'K', group: 'setup', label: 'Potvrzení M2 do (svíček)', type: 'num', def: 5, min: 1, max: 30, int: true, detect: true, hint: 'Platí jen pro původní pravidla Labu.' },
     { key: 'hvnK', group: 'setup', label: 'HVN: násobek mediánu', type: 'num', def: 2, min: 1, max: 10, detect: true,
       hint: 'Cena patří do HVN, když má vyhlazený objem aspoň tolikrát větší než medián profilu dne.' },
     { key: 'hvnSmooth', group: 'setup', label: 'HVN: vyhlazení (ticků)', type: 'num', def: 5, min: 1, max: 41, int: true, odd: true, detect: true, hint: 'Jen lichý počet (cena uprostřed).' },

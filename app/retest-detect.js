@@ -114,6 +114,24 @@
     return { zones, sm, median };
   }
 
+  // LVN = souvislé oblasti s vyhlazeným objemem ≤ k × medián, které mají nad sebou i pod sebou ceny s objemem aspoň medián
+  // (okraje profilu LVN nejsou).
+  function lvnZones(prof, sm, median, k) {
+    const zones = [];
+    if (!(median > 0) || !(k > 0)) return zones;
+    let first = 0, last = sm.length - 1;
+    while (first <= last && sm[first] < median) first++;
+    while (last >= first && sm[last] < median) last--;
+    for (let i = first; i <= last; i++) {
+      if (sm[i] > k * median) continue;
+      let j = i;
+      while (j + 1 <= last && sm[j + 1] <= k * median) j++;
+      zones.push({ lo: prof.base + i, hi: prof.base + j, strength: null });
+      i = j;
+    }
+    return zones;
+  }
+
   // ------------------------------------------------------------- den
 
   const toTicks = (price, tick) => Math.round(price / tick);
@@ -230,7 +248,7 @@
       if (d.h[k] > high) high = d.h[k];
       if (d.l[k] < low) low = d.l[k];
     }
-    const s = { i, hvn, va30, vpoc30, day: vaOf(d, prof, p.vaPct), vwap: vol > 0 ? pv / vol : null, high, low, strength, touched };
+    const s = { i, hvn, lvn: p.needZone === false ? lvnZones(prof, sm, median, p.lvnK) : [], va30, vpoc30, day: vaOf(d, prof, p.vaPct), vwap: vol > 0 ? pv / vol : null, high, low, strength, touched };
     d.memo.set(i, s);
     return s;
   }
@@ -265,6 +283,7 @@
       zones.push({ type: 'pVPOC', lo: va.vpoc, hi: va.vpoc, strength: strength(va.vpoc, va.vpoc) });
     }
     for (const z of hvn) zones.push({ type: 'pHVN', lo: z.lo, hi: z.hi, strength: z.strength });
+    if (p.needZone === false) for (const z of lvnZones(prof, sm, median, p.lvnK)) zones.push({ type: 'pLVN', lo: z.lo, hi: z.hi, strength: null });
     halves.forEach((b, k) => (b.vpoc || []).forEach(x => {
       const v = toTicks(x, tick);
       for (let i = 0; i < n; i++) if (end[i] - MIN >= ends[k] && l[i] <= v && h[i] >= v) return;
@@ -305,7 +324,11 @@
     for (const v of lta.versions) {
       const from = Date.parse(v.from), seen = new Set(), zones = [];
       if (!Number.isFinite(from)) continue;
+      // NT8 drží úrovně ve dvou složkách. Místní kopie (Local) se sama neobnovuje: když je tentýž soubor i v System, platí jen ten
+      // (Local/LUDVIK měl od 1. 11. 2026 stále stejných 13 starých zón).
+      const system = new Set((v.levels || []).filter(l => l.root === root && /^System\//i.test(l.source || '')).map(l => l.source.slice(7).toUpperCase()));
       for (const l of v.levels || []) {
+        if (/^Local\//i.test(l.source || '') && system.has(l.source.slice(6).toUpperCase())) continue;
         if (l.root !== root || (month && String(l.instrument || '').split(/\s+/)[1] !== month) || LTA_SKIP.test(String(l.name || '').trim()) || LTA_SKIP_SRC.test(String(l.source || '')) || !Number.isFinite(l.price)) continue;
         const has = Number(l.zoneLower) > 0 || Number(l.zoneUpper) > 0, x = l.price / tick;
         const lo = Math.floor(x + 1e-9) - (has ? Number(l.zoneLower) || 0 : p.ltaWidth), hi = Math.ceil(x - 1e-9) + (has ? Number(l.zoneUpper) || 0 : p.ltaWidth);
@@ -408,10 +431,31 @@
     s.va30.forEach(z => add('VA30', z, z.end));
     s.vpoc30.forEach(z => add('VPOC30', z, z.end));
     s.hvn.forEach(z => add('HVN', z, null));
+    s.lvn.forEach(z => add('LVN', z, null));
     for (const z of d.prior || []) add(z.type, z, -Infinity);
     const v = ltaAt(d.lta, d.end[m.confirm]);
     if (v) for (const z of v.zones) add('LTA', z, -Infinity);
     return list.sort((a, b) => a.gap - b.gap || (a.hi - a.lo) - (b.hi - b.lo));
+  }
+  // Druhy hladin testeru; pořadí = číslo druhu v levelsUnder.
+  const LEVEL_KINDS = [...LTA_GROUPS.map(g => 'lta:' + g[0]), 'lta:jiné', 'VPOC30', 'pVPOC30', 'pVPOC', 'VA30', 'pVA', 'HVN', 'pHVN', 'LVN', 'pLVN'];
+  // Všechny hladiny známé na konci svíčky i: { kind, type, name, group, lo, hi, age } v ticích.
+  function levelsAt(d, i, p) {
+    const s = stateAt(d, i, p), out = [];
+    const add = (type, z) => out.push({ kind: type === 'LTA' ? 'lta:' + z.group : type, type, name: z.name || null, group: z.group || null, lo: z.lo, hi: z.hi, age: z.age || 0, end: z.end || null });
+    s.va30.forEach(z => add('VA30', z)); s.vpoc30.forEach(z => add('VPOC30', z)); s.hvn.forEach(z => add('HVN', z)); s.lvn.forEach(z => add('LVN', z));
+    for (const z of d.prior || []) add(z.type, z);
+    const v = ltaAt(d.lta, d.end[i]);
+    if (v) for (const z of v.zones) add('LTA', z);
+    return out;
+  }
+  // Hladiny, za které jde dát SL vstupu na ceně price: dolní hrana pod vstupem, nejvýš UNDER_MAX ticků.
+  // [druh, lo, hi, druh, lo, hi, …] – tisíce řádků, proto jedno pole čísel.
+  const UNDER_MAX = 400;
+  function levelsUnder(d, i, p, price) {
+    const out = [];
+    for (const z of levelsAt(d, i, p)) if (z.lo < price && price - z.lo <= UNDER_MAX) out.push(LEVEL_KINDS.indexOf(z.kind), z.lo, z.hi);
+    return Int32Array.from(out);
   }
   // Verze LTA úrovní platná v čase t (null = žádná).
   function ltaAt(lta, t) { let v = null; for (const x of lta || []) if (x.from <= t) v = x; return v; }
@@ -448,5 +492,5 @@
     return { occurrences: out, stats };
   }
 
-  return { ltaRoot, LTA_GROUPS: LTA_GROUPS.map(g => g[0]).concat('jiné'), ltaZones, prepareDay, dayLevels, priorZones, mirror, stateAt, findM2, zonesFor, levelsNear, ltaAt, detectSide, valueArea, hvnZones, toProfile, medianOf, windowOf, zoned, berlin, MIN };
+  return { ltaRoot, LTA_GROUPS: LTA_GROUPS.map(g => g[0]).concat('jiné'), ltaZones, prepareDay, dayLevels, priorZones, mirror, stateAt, findM2, zonesFor, levelsNear, levelsAt, levelsUnder, LEVEL_KINDS, ltaAt, lvnZones, detectSide, valueArea, hvnZones, toProfile, medianOf, windowOf, zoned, berlin, MIN };
 }));

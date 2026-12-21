@@ -5,10 +5,10 @@
 // nastavení M2 retestu; filtry a rozsahy přepočítá hlavní proces hned (LabStrategyTester.run).
 
 (function () {
-  const UI = window.LabUI, ST = window.LabStrategyTester;
+  const UI = window.LabUI, ST = window.LabStrategyTester, ZC = window.LabZoneChart, RD = window.LabRetestDetect;
   const { esc, czDate } = UI;
 
-  const st = { key: null, info: null, loading: false, progress: null, error: null, result: null, runKey: null, bound: false, chart: null, days: new Map() };
+  const st = { key: null, info: null, loading: false, progress: null, error: null, result: null, runKey: null, bound: false, chart: null, zones: null, zoom: 1 };
 
   // ------------------------------------------------------------- formát
 
@@ -44,6 +44,7 @@
   function field(f, v, path, x) {
     if (f.type === 'num') return numField(f, v, path);
     if (f.type === 'choice') return choiceField(f, v, path);
+    if (f.type === 'multi') return `<div class="st-field wide"${f.hint ? ` title="${esc(f.hint)}"` : ''}><span class="st-label">${esc(f.label)}</span><div class="st-multi">${f.options.map(([k, l]) => `<label><input type="checkbox" data-st="${path.join('|')}|m" data-key="${esc(k)}"${v.includes(k) ? ' checked' : ''}> ${esc(l)}</label>`).join('')}</div></div>`;
     if (f.type === 'bucket') return choiceField(f, v, path, ST.bucketsOf(x.dim).map((b, i) => [i, b]));
     if (f.type === 'time') return `<label class="st-field"><span class="st-label">${esc(f.label)}</span><input type="time" data-st="${path.join('|')}|v" value="${esc(v)}"></label>`;
     return '';
@@ -61,7 +62,7 @@
       <p class="hint">${esc(s.desc)}</p>
       <div class="st-grid">${fields}</div>
       <p class="st-sub"><b>Stop loss a cíl</b></p>
-      <div class="st-grid">${choiceField({ label: 'Stop loss' }, cfg.stop, ['stop'], ST.STOPS)}${exit(['slFix', 'slOff', 'slMin', 'slMax'])}${choiceField({ label: 'Cíl' }, cfg.target, ['target'], ST.TARGETS)}${exit(['tr'])}</div>
+      <div class="st-grid">${choiceField({ label: 'Stop loss' }, cfg.stop, ['stop'], ST.STOPS)}${exit(['slLevels', 'slFix', 'slOff', 'slMin', 'slMax'])}${choiceField({ label: 'Cíl' }, cfg.target, ['target'], ST.TARGETS)}${exit(['tr'])}</div>
       ${clash ? '<p class="hint"><b>SL nejmíň je větší než SL nejvýš, platí SL nejvýš.</b></p>' : ''}
       <p class="hint">U čísel můžeš přepnout na rozsah, tester pak projde všechny hodnoty a porovná je v tabulce Rozsahy.</p></div>`;
   }
@@ -71,7 +72,7 @@
     const res = st.result, parts = [];
     if (x.type === 'level' && st.info && ST.levelOf(x.level)[2] === 'LTA') {
       const d = st.info.ltaDays[x.level];
-      parts.push(d ? `Tahle úroveň je v datech ${d.days} z ${st.info.coverage.days} dnů (${esc(czDate(d.from))} – ${esc(czDate(d.to))}), jiné dny filtr vyřadí.` : `Tahle úroveň v načtených datech není v žádném dni.${views.ltaArchiveDir ? '' : ' Starší zóny přidáš dole v kartě Data.'}`);
+      parts.push(d ? `Tahle úroveň je v datech ${d.days} z ${st.info.coverage.days} dnů (${esc(czDate(d.from))} – ${esc(czDate(d.to))}), jiné dny filtr vyřadí.` : `Tahle úroveň v načtených datech není v žádném dni.${views.ltaArchiveDir || views.ltaArchiveZip ? '' : ' Starší zóny přidáš dole v kartě Data.'}`);
     }
     if (x.type === 'time' && st.info && (x.from < st.info.hours.from || x.to > st.info.hours.to)) parts.push(`Data jsou načtená jen od ${esc(st.info.hours.from)} do ${esc(st.info.hours.to)}. Rozšíříš je v kartě Data.`);
     const s = res && res.ok && res.steps.find(z => z.i === i);
@@ -108,7 +109,53 @@
       <div class="st-grid">${hour('from', 'Projít den od (Berlín)')}${hour('to', 'Projít den do (Berlín)')}</div>
       <p class="hint">V téhle části dne se hledají M2 i vstupy a na jejím konci se otevřený obchod zavře. Kdy opravdu obchoduješ, nastav filtrem Obchodní hodiny. Čas potvrdíš Enterem nebo kliknutím jinam.</p>
       <p class="hint">Instrument a detekci M2 bere tester z obrazovky <a href="#" class="goto" data-goto="retest">M2 retest</a>. M2 tady nepotřebuje zónu, hladiny přidáš filtrem. Když jedna svíčka otestuje víc M2 najednou, počítá se jeden obchod (podle nejnovější M2, u které vstup platí).</p>
-      ${retest.archiveBox ? retest.archiveBox(views, true) : ''}${i && !st.loading ? `<p class="hint">Historie je rozdělená podle data na dvě části: <b>starší dny</b> ${esc(periodOf('is'))} (${i.split.isDays} dnů) a <b>novější dny</b> ${esc(periodOf('oos'))} (${i.split.oosDays} dnů). Dobré nastavení má vydělávat v obou.</p>` : ''}</div>`;
+      ${retest.archiveBox ? retest.archiveBox(views, true) : ''}${i && !st.loading ? `<p class="hint">Historie je rozdělená podle data na dvě části: <b>starší dny</b> ${esc(periodOf('is'))} (${i.split.isDays} dnů) a <b>novější dny</b> ${esc(periodOf('oos'))} (${i.split.oosDays} dnů). Dobré nastavení má vydělávat v obou.</p>${coverageTable(i)}` : ''}</div>`;
+  }
+
+  // Která data a zóny jsou k dispozici za které období.
+  function coverageTable(i) {
+    const gap = ([a, b, n]) => (n === 1 ? czDate(a) : `${czDate(a)} – ${czDate(b)} (${n} dnů)`);
+    const row = (label, c) => {
+      const big = c.gaps.filter(g => g[2] >= 3), small = c.gaps.filter(g => g[2] < 3), n = small.reduce((s, g) => s + g[2], 0);
+      const text = [...big.map(gap), n ? `${big.length ? 'k tomu ' : ''}${n === 1 ? '1 jednotlivý den' : n < 5 ? `${n} jednotlivé dny` : `${n} jednotlivých dnů`}` : ''].filter(Boolean).join(', ');
+      return `<tr><td>${esc(label)}</td><td>${esc(czDate(c.from))} – ${esc(czDate(c.to))}</td><td class="num">${c.days} z ${i.coverage.days}</td><td style="white-space:normal"${c.gaps.length ? ` title="${esc(c.gaps.map(gap).join(', '))}"` : ''}>${esc(text || 'nic')}</td></tr>`;
+    };
+    const lta = ST.KINDS.filter(k => k.startsWith('lta:') && i.ltaDays[k]).map(k => row(ST.KIND_LABEL[k], i.ltaDays[k])).join('');
+    const none = ST.KINDS.filter(k => k.startsWith('lta:') && k !== 'lta:jiné' && !i.ltaDays[k]).map(k => ST.KIND_LABEL[k]);
+    return `<h3>Co je k dispozici</h3><div class="table-scroll"><table class="items"><thead><tr><th>Data</th><th>Období</th><th class="num">Dnů</th><th>Uvnitř období chybí</th></tr></thead><tbody>${row('Svíčky, objem, delta', i.coverage.bars)}${row('HVN, LVN, VPOC, VA (počítá Lab z objemu)', { ...i.coverage.bars, gaps: [] })}${lta}</tbody></table></div>
+      <p class="hint">U svíček chybí i svátky${i.coverage.excluded.length ? ` a ${i.coverage.excluded.length} dnů, které tester vynechal, protože v nich chybí svíčky nebo delta (<span title="${esc(i.coverage.excluded.map(x => `${czDate(x.day)}: ${x.reason}`).join('\n'))}" style="text-decoration:underline dotted;cursor:help">seznam po najetí myší</span>)` : ''}. Zóny se počítají jen ve dnech, pro které jsou svíčky.${none.length ? ` Úplně chybí: ${esc(none.join(', '))}.` : ''} Den bez zóny filtrem ani SL za touhle zónou neprojde, porovnávej proto jen stejné období.</p>`;
+  }
+
+  // ------------------------------------------------------------- zóny v grafu
+
+  // Přepínače druhů hladin, které v daném dni jsou.
+  function legend(levels, show) {
+    const n = {};
+    for (const z of levels) n[z.kind] = (n[z.kind] || 0) + 1;
+    return `<div class="zc-legend">${ST.KINDS.filter(k => n[k]).map(k => `<label class="zc-${ZC.cls(k)}"><input type="checkbox" data-st="show|m" data-key="${esc(k)}"${show.includes(k) ? ' checked' : ''}><i></i>${esc(ST.KIND_LABEL[k])} (${n[k]})</label>`).join('')}</div>`;
+  }
+  const zoomBox = () => `<select data-st="zoom|v" title="Šířka grafu">${[[1, 'graf 1×'], [2, 'graf 2×'], [4, 'graf 4×']].map(([k, l]) => `<option value="${k}"${k === st.zoom ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+  function ltaSource(z) {
+    if (!z.ltaFrom) return 'LTA úrovně pro tenhle den v datech nejsou.';
+    return z.ltaFrom.files ? `LTA ze souboru ${esc(z.ltaFrom.files.join(', '))}.` : `LTA z archivu deníku, verze uložená ${esc(new Date(z.ltaFrom.journal).toLocaleString('cs-CZ', { timeZone: 'Europe/Berlin', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }))}.`;
+  }
+  function levelTable(z, show) {
+    const rows = z.levels.filter(x => show.includes(x.kind)).sort((a, b) => b.hi - a.hi).map(x => `<tr><td class="zc-${ZC.cls(x.kind)}"><span class="zc-legend" style="display:inline;margin:0"><i></i></span>${esc(ST.KIND_LABEL[x.kind])}</td><td>${esc(ZC.nameOf(x))}</td><td class="num mono">${price(x.lo)}</td><td class="num mono">${price(x.hi)}</td><td class="num">${num(Math.round((x.hi - x.lo) * 100) / 100)}</td></tr>`).join('');
+    return `<details><summary>Tabulka hladin s cenami</summary><div class="table-scroll rt-list"><table class="items"><thead><tr><th>Druh</th><th>Název</th><th class="num">Od</th><th class="num">Do</th><th class="num">Šířka (b)</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
+  }
+  // Den v grafu se vším, s čím test počítá.
+  function zonesCard(cfg) {
+    const z = st.zones, days = st.info && st.info.days;
+    if (!days || !days.length) return '';
+    if (!z) return `<div class="card"><div class="hero-head"><span class="hero-title">Zóny a hladiny v grafu</span><span class="muted">zkontroluj, že leží tam, kde je máš v NT8</span><span style="margin-left:auto"><button class="btn" type="button" data-st-act="zones-open">Ukázat</button></span></div></div>`;
+    const i = days.indexOf(z.day), d = z.data;
+    const step = (k, label) => `<button class="btn" type="button" data-st-act="zones-day" data-day="${days[i + k] || ''}"${days[i + k] ? '' : ' disabled'}>${label}</button>`;
+    const from = d ? RD.zoned(z.day, cfg.hours.from, 'Europe/Berlin') : 0, to = d ? RD.zoned(z.day, cfg.hours.to, 'Europe/Berlin') : 0;
+    return `<div class="card"><div class="hero-head"><span class="hero-title">Zóny a hladiny v grafu</span>${step(-1, '‹')}
+        <select data-st="zday|v">${[...days].reverse().map(x => `<option value="${x}"${x === z.day ? ' selected' : ''}>${esc(czDate(x))}</option>`).join('')}</select>${step(1, '›')}
+        <label>stav v <input type="time" data-st="zat|v" value="${esc(z.at)}"></label>${zoomBox()}<span style="margin-left:auto"><a href="#" class="goto" data-st-act="zones-close">zavřít</a></span></div>
+      ${z.error ? `<p class="error">${esc(z.error)}</p>` : !d ? '<p class="muted">Načítám den…</p>' : `${legend(d.levels, cfg.show)}${ZC.svg({ bars: d.bars.filter(b => b[0] > from && b[0] <= to), tick: d.tick, levels: d.levels, show: cfg.show, zoom: st.zoom })}
+      <p class="hint">${ltaSource(d)} Kontrakt ${esc(d.contract)}. HVN, LVN, VPOC a VA jsou spočítané z objemu do ${esc(z.at)}, stejně je v tu chvíli zná test. Čára bez rozsahu (Gamma, LTL…) je nakreslená s tolerancí z nastavení M2 retestu.</p>${levelTable(d, cfg.show)}`}</div>`;
   }
 
   // ------------------------------------------------------------- výsledek
@@ -147,7 +194,7 @@
       <p class="st-verdict"><b>${esc(res.verdict.text)}</b></p>
       ${periodTable(s)}
       <p class="hint">1 R = riziko jednoho obchodu, tedy ztráta na SL. Poplatky jsou odečtené.</p>
-      ${res.skipped ? `<p class="hint">${res.skipped} signálů se nepočítá: SL je menší než ${num(minSl)} b (Nejmenší SL v nastavení M2 retestu), nebo nad vstupem není zvolená cílová hladina.</p>` : ''}
+      ${res.skipped ? `<p class="hint">${res.skipped} signálů se nepočítá: SL je menší než ${num(minSl)} b (Nejmenší SL v nastavení M2 retestu)${res.cfg.stop === 'level' ? ', není za čím SL schovat (nebo by byl větší než „SL nejvýš“)' : ''}, nebo ve směru obchodu není zvolená cílová hladina.</p>` : ''}
       ${filtered ? `<p class="hint">Bez filtrů, průměr na obchod: ${r2(b.all.mean)} z ${b.all.n} obchodů (starší dny ${r2(b.is.mean)}, novější dny ${r2(b.oos.mean)}).</p>` : ''}
       ${res.verdict.low !== undefined ? `<p class="hint">Zkouška náhody: když se ${res.grid.length > 1 ? 'novější dny' : 'dny'} náhodně namíchají, průměr na obchod vyjde v 95 % případů aspoň ${r2(res.verdict.low)}. Nad nulou = výsledek nestojí na pár dnech. Neví ale, kolik filtrů jsi předtím vyzkoušel: čím víc jich zkusíš, tím spíš některý vyjde jen náhodou.${res.grid.length > 1 ? ` Nastavení je vybrané z ${res.grid.length} kombinací podle starších dnů, proto se zkouší jen na novějších.` : ''}</p>` : ''}
       ${equitySvg(res)}</div>`;
@@ -199,23 +246,29 @@
   const HOW = { sl: 'SL', target: 'cíl', be: 'půlka cíl, zbytek BE', time: 'konec dne' };
   function chartPanel(res, views) {
     const c = st.chart, tr = c && res.trades.find(t => t.idx === c.idx);
-    const exit = tr && { sl: tr.sl, target: tr.target, text: `M2 + OF · SL ${num(tr.risk)} b · ${tr.how === 'time' ? 'zavřeno na konci dne' : 'konec: ' + HOW[tr.how]} · výsledek ${r2(tr.r)}` };
+
     if (!c) return '';
     const head = `<div class="rt-chart-head"><b>${c.o ? `${esc(czDate(c.o.day))} · ${c.o.side}` : 'Graf'}</b><a href="#" class="goto" data-st-act="chart-close">zavřít graf</a></div>`;
     if (c.loading) return `<div class="rt-chart">${head}<p class="muted">Načítám svíčky dne…</p></div>`;
     if (c.error) return `<div class="rt-chart">${head}<p class="error">${esc(c.error)}</p></div>`;
-    return `<div class="rt-chart">${head}${window.LabScreens.retest.occChart({ ...c.o, levels: chartLevels(c.o, res), exit }, c.data, { e: 'A' }, retestParams(views))}</div>`;
+    const o = c.o, d = c.data, cfg = cfgOf(views), show = [...new Set([...cfg.show, ...usedKinds(res.cfg)])];
+    // Od M2 do 90 minut po testu (vstup vždy vidět), nebo celý den.
+    const at = t => d.bars.findIndex(b => b[0] >= t), a = Math.max(0, at(o.t.m2) - 30), b = Math.max(at(o.t.test) + 90, at(o.entries.A.t) + 45);
+    const bars = c.full ? d.bars : d.bars.slice(a, b + 1);
+    const trade = tr && { side: o.side, m2Low: o.m2Low, m2High: o.m2High, t: o.t, entryT: o.entries.A.t, entry: tr.price, sl: tr.sl, target: tr.target };
+    return `<div class="rt-chart">${head}<div class="hero-head">${zoomBox()}<label><input type="checkbox" data-st="full|v"${c.full ? ' checked' : ''}> celý den</label></div>${legend(d.levels, show)}${ZC.svg({ bars, tick: d.tick, levels: d.levels, show, main: usedKinds(res.cfg), zoom: st.zoom, trade })}
+      ${tr ? `<p class="hint">SL ${num(tr.risk)} b · ${tr.how === 'time' ? 'zavřeno na konci dne' : 'konec: ' + HOW[tr.how]} · výsledek ${r2(tr.r)}${tr.target === null ? ' · dělený cíl se v grafu nekreslí' : ''}. M2 = obdélník, P = potvrzení, T = test, tečka = vstup. Hladiny jsou ve stavu při signálu. ${ltaSource(d)}</p>` : ''}${levelTable(d, show)}</div>`;
   }
-
-  // Hladiny do grafu: vybrané filtrem plně, ostatní u M2 obrysem. VA 30M a HVN jsou skoro všude, kreslí se jen vybrané.
-  function chartLevels(o, res) {
-    const want = res.cfg.filters.filter(x => x.type === 'level' && x.on && x.has === 'yes' && (x.scope === 'all' || x.scope === o.side)).map(x => ({ ...x, dist: ST.isRange(x.dist) ? x.dist.to : x.dist }));
-    return (o.lv || []).map(z => ({ ...z, main: want.some(x => ST.levelFits(x, z)) })).filter(z => z.main || !['VA30', 'HVN', 'pHVN'].includes(z.type)).sort((a, b) => b.main - a.main);
+  // Druhy hladin, které používá SL nebo filtr – v grafu jsou vždy a výrazně.
+  function usedKinds(cfg) {
+    const out = cfg.stop === 'level' ? [...cfg.ex.slLevels] : [];
+    for (const x of cfg.filters) if (x.on) { if (x.type === 'behind') out.push(...x.levels); if (x.type === 'level') out.push(...ST.KINDS.filter(k => (x.level === 'lta' ? k.startsWith('lta:') : k === x.level))); }
+    return out;
   }
 
   function render(ctx) {
     const views = ctx.views, cfg = cfgOf(views);
-    return dataCard(views) + strategyCard(cfg) + filterCard(cfg, views) + `<p class="hint" id="stRun">${esc(st.running || '')}</p><div id="stOut"${st.running ? ' class="st-stale"' : ''}>` + resultCard(st.result, retestParams(views).minRiskTicks * ((st.info && st.info.tick) || 0.25)) + breakdownCard(st.result, cfg) + stepsCard(st.result) + gridCard(st.result) + tradesCard(st.result, views) + '</div>';
+    return dataCard(views) + zonesCard(cfg) + strategyCard(cfg) + filterCard(cfg, views) + `<p class="hint" id="stRun">${esc(st.running || '')}</p><div id="stOut"${st.running ? ' class="st-stale"' : ''}>` + resultCard(st.result, retestParams(views).minRiskTicks * ((st.info && st.info.tick) || 0.25)) + breakdownCard(st.result, cfg) + stepsCard(st.result) + gridCard(st.result) + tradesCard(st.result, views) + '</div>';
   }
 
   // ------------------------------------------------------------- běh
@@ -229,7 +282,7 @@
     const res = await window.labAPI.testerPrepare(dataParams(api.views)).catch(() => null);
     st.loading = false;
     if (res && res.cancelled) st.paramsSeen = JSON.stringify(dataParams(api.views));   // Zastavit = nenačítat hned znovu
-    if (res && res.ok) { if (res.key !== st.key) { st.chart = null; st.runKey = null; } st.key = res.key; st.info = res.info; }
+    if (res && res.ok) { if (res.key !== st.key) { st.chart = null; st.zones = null; st.runKey = null; } st.key = res.key; st.info = res.info; }
     else { st.error = (res && res.error) || 'Data se nepodařilo načíst.'; st.key = null; st.info = null; st.result = null; st.runKey = null; st.chart = null; setRunning(''); }
     api.render();
     if (st.key) compute(api);
@@ -246,7 +299,7 @@
 
   async function compute(api) {
     if (!st.key) return;
-    const cfg = cfgOf(api.views), runKey = st.key + '|' + JSON.stringify(cfg);
+    const cfg = cfgOf(api.views), runKey = st.key + '|' + JSON.stringify({ ...cfg, show: null });
     if (runKey === st.runKey) return;
     st.runKey = runKey;
     setRunning('Přepočítávám výsledek…');
@@ -263,15 +316,19 @@
     st.chart = { idx, loading: true };
     api.render();
     const o = await window.labAPI.testerOccurrence(st.key, idx);
-    if (!o) { st.chart = { idx, error: 'Výskyt už není v paměti – načti data znovu.' }; api.render(); return; }
-    const root = st.info.coverage.root, key = root + '|' + o.day;
-    if (!st.days.has(key)) {
-      const res = await window.labAPI.retestDay(root, o.day);
-      if (!res || !res.ok) { if (st.chart && st.chart.idx === idx) st.chart = { idx, o, error: (res && res.error) || 'Den se nepodařilo načíst.' }; api.render(); return; }
-      st.days.set(key, res);
-      if (st.days.size > 20) st.days.delete(st.days.keys().next().value);
-    }
-    if (st.chart && st.chart.idx === idx) { st.chart = { idx, o, data: st.days.get(key) }; api.render(); }
+    const res = o && await window.labAPI.testerDay(st.key, o.day, o.sig.t);
+    if (!st.chart || st.chart.idx !== idx) return;
+    st.chart = !o ? { idx, error: 'Výskyt už není v paměti – načti data znovu.' } : !res || !res.ok ? { idx, o, error: (res && res.error) || 'Den se nepodařilo načíst.' } : { idx, o, data: res };
+    api.render();
+  }
+
+  async function showZones(api, day, at) {
+    const mine = st.zones = { day, at, data: null };
+    api.render();
+    const res = await window.labAPI.testerDay(st.key, day, RD.zoned(day, at, 'Europe/Berlin'));
+    if (st.zones !== mine) return;
+    st.zones = { day, at, data: res && res.ok ? res : null, error: res && res.ok ? null : (res && res.error) || 'Den se nepodařilo načíst.' };
+    api.render();
   }
 
   // Data se načtou při prvním otevření a při každé změně nastavení M2 retestu (worker je má v paměti).
@@ -296,6 +353,13 @@
   // data-st = "cesta|část": sp|klíč|v, sp|klíč|from, f|i|klíč|v, stop||v …
   function setAt(cfg, path, part, raw) {
     const [a, b, c] = path;
+    if (part === 'm') {
+      const holder = a === 'f' ? cfg.filters[Number(b)] : a === 'show' ? cfg : cfg[a], key = a === 'f' ? c : a === 'show' ? 'show' : b;
+      if (!holder) return;
+      const next = holder[key].filter(k => k !== raw.key).concat(raw.on ? [raw.key] : []);
+      if (next.length || a === 'show') holder[key] = next;   // poslední hladinu SL a filtru odškrtnout nejde
+      return;
+    }
     const read = (holder, key) => {
       const cur = holder[key];
       if (part === 'v') return raw;
@@ -338,8 +402,11 @@
     const spec = t.dataset && t.dataset.st;
     if (!spec) return false;
     const parts = spec.split('|'), part = parts.pop();
+    if (parts[0] === 'zoom') { st.zoom = Number(t.value); api.render(); return true; }
+    if (parts[0] === 'full') { if (st.chart) st.chart.full = t.checked; api.render(); return true; }
+    if (parts[0] === 'zday' || parts[0] === 'zat') { const z = st.zones; if (z && t.value) showZones(api, parts[0] === 'zday' ? t.value : z.day, parts[0] === 'zat' ? t.value : z.at); return true; }
     const cfg = cfgOf(api.views);
-    setAt(cfg, parts, part, t.type === 'checkbox' ? t.checked : t.value);
+    setAt(cfg, parts, part, part === 'm' ? { key: t.dataset.key, on: t.checked } : t.type === 'checkbox' ? t.checked : t.value);
     if (parts[0] === 'strategy') cfg.sp = {};
     if (parts[0] === 'hours') {
       const ok = ST.clean(cfg).hours;
@@ -352,8 +419,8 @@
   }
 
   function onClick(e, api) {
-    const lta = e.target.closest && e.target.closest('[data-rt="lta-dir"],[data-rt="lta-dir-off"]');
-    if (lta) { const R = window.LabScreens.retest; (lta.dataset.rt === 'lta-dir' ? R.chooseArchive(api) : R.setArchive(api, null, null)); return; }
+    const lta = e.target.closest && e.target.closest('[data-rt="lta-pick"],[data-rt="lta-off"]');
+    if (lta) { const R = window.LabScreens.retest; (lta.dataset.rt === 'lta-pick' ? R.chooseArchive(api, lta.dataset.kind) : R.setArchive(api, lta.dataset.kind, null)); return; }
     const t = e.target.closest && e.target.closest('[data-st-act],[data-st-range],[data-st-occ]');
     if (!t) return;
     if (t.dataset.stOcc !== undefined) { showChart(api, Number(t.dataset.stOcc)); return; }
@@ -372,6 +439,9 @@
     const act = t.dataset.stAct;
     if (act === 'load') load(api, true);
     else if (act === 'stop') window.labAPI.testerStop();
+    else if (act === 'zones-open') { const d = st.info.days; showZones(api, d[d.length - 1], cfgOf(api.views).hours.to); }
+    else if (act === 'zones-day') { if (t.dataset.day) showZones(api, t.dataset.day, st.zones.at); }
+    else if (act === 'zones-close') { st.zones = null; api.render(); }
     else if (act === 'chart-close') { st.chart = null; api.render(); }
     else if (act === 'by-filter') {
       const cfg = cfgOf(api.views), row = st.result && st.result.ok && st.result.breakdown.rows[Number(t.dataset.i)];

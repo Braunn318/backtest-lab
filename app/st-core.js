@@ -29,16 +29,21 @@
     ]
   }];
   // SL a cíl jako parametry; 0 u „nejmíň / nejvýš“ = vypnuto.
-  const STOPS = [['S1', 'pod M2'], ['S3', 'pod testovací svíčkou'], ['fix', 'pevná vzdálenost od vstupu']];
+  const KINDS = D.LEVEL_KINDS, KIND_LABEL = Object.fromEntries(KINDS.map(k => [k, k.startsWith('lta:') ? 'LTA ' + k.slice(4) : { VPOC30: 'VPOC 30M', pVPOC30: 'VPOC 30M minulých dnů', pVPOC: 'VPOC minulých dnů', VA30: 'VA 30M', pVA: 'VA minulých dnů', HVN: 'HVN', pHVN: 'HVN minulých dnů', LVN: 'LVN', pLVN: 'LVN minulých dnů' }[k]]));
+  const KIND_OPTIONS = KINDS.map(k => [k, KIND_LABEL[k]]), KIND_DEF = ['lta:LUDVIK', 'lta:NS / LTL', 'HVN', 'LVN'];
+  const STOPS = [['S1', 'pod M2'], ['level', 'pod M2 a vždy za hladinou'], ['S3', 'pod testovací svíčkou'], ['fix', 'pevná vzdálenost od vstupu']];
   const TARGETS = [['r', 'násobek rizika (R)'], ...S.TARGETS.filter(t => t.kind !== 'r').map(t => [t.key, t.label])];
   const EXIT = [
     { key: 'slFix', label: 'SL: vzdálenost od vstupu (bodů)', type: 'num', def: 3, min: 0.25, max: 100, range: { from: 2, to: 6, step: 1 } },
+    { key: 'slLevels', label: 'Za kterou hladinou', type: 'multi', def: KIND_DEF, options: KIND_OPTIONS, hint: 'Když mezi vstupem a SL pod M2 žádná z vybraných hladin není, SL se posune až za nejbližší nižší (u shortu vyšší). Není-li žádná, nebo by byl SL větší než „SL nejvýš“, obchod se nepočítá.' },
     { key: 'slOff', label: 'SL za hranou o (ticků)', type: 'num', def: 1, min: 0, max: 100, int: true, hint: 'Kolik ticků za M2 (nebo za testovací svíčkou) SL leží.' },
     { key: 'slMin', label: 'SL nejmíň (bodů, 0 = vypnuto)', type: 'num', def: 0, min: 0, max: 100, range: { from: 0, to: 6, step: 1 }, hint: 'Bližší SL se posune až sem. Obchod zůstane, jen má větší SL. Chceš-li obchody s malým SL vynechat, přidej filtr Velikost SL.' },
     { key: 'slMax', label: 'SL nejvýš (bodů, 0 = vypnuto)', type: 'num', def: 0, min: 0, max: 100, range: { from: 3, to: 8, step: 1 }, hint: 'Vzdálenější SL se zkrátí sem, může tedy ležet uvnitř M2.' },
     { key: 'tr', label: 'Cíl (násobek R)', type: 'num', def: 2, min: 0.1, max: 50, range: { from: 1, to: 3, step: 0.5 } }
   ];
-  const exitActive = (cfg, key) => (key === 'slFix' ? cfg.stop === 'fix' : key === 'slOff' ? cfg.stop !== 'fix' : key === 'tr' ? cfg.target === 'r' : true);
+  // Hladiny zapnuté v grafu (cfg.show); na výpočet nemají vliv.
+  const SHOW_DEF = [...KINDS.filter(k => k.startsWith('lta:')), 'HVN', 'LVN'];
+  const exitActive = (cfg, key) => (key === 'slLevels' ? cfg.stop === 'level' : key === 'slFix' ? cfg.stop === 'fix' : key === 'slOff' ? cfg.stop !== 'fix' : key === 'tr' ? cfg.target === 'r' : true);
   // Podle čeho jde výsledek rozpadnout (rows v breakdown).
   const RISK_BANDS = [[0, 2], [2, 3], [3, 4], [4, 6], [6, 1000]];
 
@@ -71,7 +76,7 @@
     ...D.LTA_GROUPS.map(g => ['lta:' + g, 'LTA: ' + (LTA_NOTE[g] || g), 'LTA', g]),
     ['VPOC30', 'VPOC 30M (dnešní)', 'VPOC30'], ['pVPOC30', 'VPOC 30M z minulých dnů (netest)', 'pVPOC30'],
     ['pVPOC', 'VPOC minulých dnů', 'pVPOC'], ['pVA', 'VA minulých dnů', 'pVA'], ['VA30', 'VA 30M (dnešní, skoro vždy)', 'VA30'],
-    ['HVN', 'HVN (dnešní)', 'HVN'], ['pHVN', 'HVN minulých dnů', 'pHVN']
+    ['HVN', 'HVN (dnešní)', 'HVN'], ['pHVN', 'HVN minulých dnů', 'pHVN'], ['LVN', 'LVN (dnešní)', 'LVN'], ['pLVN', 'LVN minulých dnů', 'pLVN']
   ];
   const levelOf = key => LEVELS.find(l => l[0] === key) || LEVELS[0];
   const isLevel = (key, z) => { const l = levelOf(key); return z.type === l[2] && (!l[3] || z.group === l[3]); };
@@ -96,6 +101,11 @@
       { key: 'from', label: 'SL víc než (bodů)', type: 'num', def: 0, min: 0, max: 1000, range: { from: 0, to: 4, step: 1 } },
       { key: 'to', label: 'SL nejvýš (bodů)', type: 'num', def: 1000, min: 0.25, max: 1000, range: { from: 3, to: 8, step: 1 }, hint: 'Obchody s jiným SL se vynechají. 1000 = bez omezení.' }
     ] },
+    { type: 'behind', label: 'SL za hladinou', fields: [
+      { key: 'levels', label: 'Stačí kterákoli z', type: 'multi', def: KIND_DEF, options: KIND_OPTIONS, hint: 'Projde obchod, kde mezi vstupem a SL leží vzdálenější hrana aspoň jedné z vybraných hladin.' },
+      { key: 'min', label: 'SL za hladinou aspoň (ticků)', type: 'num', def: 1, min: 1, max: 100, int: true, range: { from: 1, to: 9, step: 2 } },
+      { key: 'max', label: 'a nejvýš (ticků, 0 = jakkoli)', type: 'num', def: 0, min: 0, max: 400, int: true, range: { from: 4, to: 20, step: 4 } }
+    ] },
     { type: 'level', label: 'Hladiny u M2', fields: [
       { key: 'level', label: 'Hladina', type: 'choice', def: 'lta', options: LEVELS.map(l => [l[0], l[1]]) },
       { key: 'has', label: 'Podmínka', type: 'choice', def: 'yes', options: [['yes', 'je u M2'], ['no', 'není u M2']] },
@@ -112,7 +122,7 @@
     ] }
   ];
   const filterOf = type => FILTERS.find(f => f.type === type);
-  const BY = [['time', 'hodiny'], ['risk', 'velikosti SL'], ['side', 'směru'], ['level', 'hladiny u M2 (do 8 ticků)'], ...[...CTX_DIMS, ...MP_DIMS].filter((d, i, a) => a.findIndex(x => x.key === d.key) === i).map(d => [d.key, d.label])];
+  const BY = [['time', 'hodiny'], ['risk', 'velikosti SL'], ['side', 'směru'], ['level', 'hladiny u M2 (do 8 ticků)'], ['behind', 'hladiny, za kterou je SL'], ...[...CTX_DIMS, ...MP_DIMS].filter((d, i, a) => a.findIndex(x => x.key === d.key) === i).map(d => [d.key, d.label])];
   const bucketsOf = dim => { const d = E.DIMS.find(x => x.key === dim); return d && d.buckets ? d.buckets : []; };
 
   // ------------------------------------------------------------- čištění konfigurace
@@ -134,6 +144,7 @@
   function cleanField(f, v) {
     if (f.type === 'num') return cleanNum(f, v === undefined || v === null || v === '' ? f.def : v);
     if (f.type === 'choice') return f.options.some(o => o[0] === v) ? v : f.def;
+    if (f.type === 'multi') { const a = Array.isArray(v) ? f.options.map(o => o[0]).filter(k => v.includes(k)) : []; return a.length ? a : [...f.def]; }
     if (f.type === 'time') return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || '')) ? v : f.def;
     if (f.type === 'bucket') { const n = Number(v); return Number.isInteger(n) && n >= 0 ? n : f.def; }
     return f.def;
@@ -179,6 +190,7 @@
       strategy: st.id, sp, hours: cleanHours(c.hours),
       stop: STOPS.some(s => s[0] === c.stop) ? c.stop : 'S1',
       target: TARGETS.some(t => t[0] === c.target) ? c.target : 'r',
+      show: Array.isArray(c.show) ? KINDS.filter(k => c.show.includes(k)) : [...SHOW_DEF],
       ex, by: BY.some(b => b[0] === c.by) ? c.by : 'time',
       filters: (Array.isArray(c.filters) ? c.filters : []).slice(0, 20).map(cleanFilter).filter(Boolean)
     };
@@ -271,6 +283,7 @@
       }
       return true;
     }
+    if (x.type === 'behind') return isBehind(row, Math.round(trade.risk / tick), x);
     if (x.type === 'risk') return trade.risk > x.from + 1e-9 && trade.risk <= x.to + 1e-9;
     if (isDim(x)) return row.ctx[x.dim] === x.bucket;
     if (x.type === 'level') {
@@ -280,6 +293,25 @@
     }
     if (x.type === 'time') { const m = signalMinute(row), a = minutesOf(x.from), b = minutesOf(x.to); return a > b ? m >= a || m < b : m >= a && m < b; }
     return true;
+  }
+  // Leží mezi vstupem a SL dolní hrana některé vybrané hladiny (row.x.under, short zrcadlově)? risk v ticích.
+  function isBehind(row, risk, x) {
+    const u = row.x.under, sl = row.x.price - risk;
+    for (let i = 0; i < u.length; i += 3) { const gap = u[i + 1] - sl; if (gap >= x.min && (!x.max || gap <= x.max) && x.levels.includes(KINDS[u[i]])) return true; }
+    return false;
+  }
+  // Pokrytí: které dny z `all` data mají → { days, from, to, gaps: [[od, do, počet]] } (díry jen uvnitř období).
+  function periodsOf(all, have) {
+    const set = new Set(have), idx = all.map((d, i) => (set.has(d) ? i : -1)).filter(i => i >= 0), gaps = [];
+    if (!idx.length) return { days: 0, from: null, to: null, gaps };
+    idx.forEach((i, k) => { if (k && i - idx[k - 1] > 1) gaps.push([all[idx[k - 1] + 1], all[i - 1], i - idx[k - 1] - 1]); });
+    return { days: idx.length, from: all[idx[0]], to: all[idx[idx.length - 1]], gaps };
+  }
+  // Pracovní dny od–do včetně (pro díry ve svíčkách; svátky se tu neznají).
+  function weekdays(from, to) {
+    const out = [];
+    for (const d = new Date(from + 'T12:00:00Z'); from && to && d.toISOString().slice(0, 10) <= to; d.setUTCDate(d.getUTCDate() + 1)) if (d.getUTCDay() % 6) out.push(d.toISOString().slice(0, 10));
+    return out;
   }
   // Začátek signální svíčky v minutách dne (Berlín).
   const signalMinute = row => (minutesOf(row.entries.A.signalAt || '00:00') + 1439) % 1440;
@@ -313,7 +345,16 @@
       const en = row.x, ex = cfg.ex, d = dayOf(row), pts = v => Math.round(v / d.tick);
       let risk = cfg.stop === 'fix' ? pts(ex.slFix) : en.price - ((cfg.stop === 'S3' ? en.testLow : en.m2) - ex.slOff);
       if (ex.slMin > 0) risk = Math.max(risk, pts(ex.slMin));
-      if (ex.slMax > 0) risk = Math.min(risk, pts(ex.slMax));
+      if (cfg.stop === 'level') {
+        const off = Math.max(1, ex.slOff), at = { levels: ex.slLevels, min: off, max: 0 };
+        if (!isBehind(row, risk, at)) {
+          let lo = null;
+          for (let i = 0; i < en.under.length; i += 3) if (ex.slLevels.includes(KINDS[en.under[i]]) && (lo === null || en.under[i + 1] > lo)) lo = en.under[i + 1];
+          if (lo === null) return null;
+          risk = en.price - lo + off;
+        }
+        if (ex.slMax > 0 && risk > pts(ex.slMax)) return null;
+      } else if (ex.slMax > 0) risk = Math.min(risk, pts(ex.slMax));
       if (risk < p.minRiskTicks) return null;
       const sl = en.price - risk, oneR = en.price + risk, key = cfg.target;
       let res = null, target = null;
@@ -370,12 +411,12 @@
     // base zůstává se všemi M2 (filtr může vybrat jen jednu z nich), sloučení až po filtrech.
     const apply = (list, filters) => oneTrade(list.filter(t => passesAll(filters, t.row, ema, opts.tick, t)));
     if (finalOnly) {
-      const risk = cfg.filters.filter(x => x.type === 'risk'), other = cfg.filters.filter(x => x.type !== 'risk');
+      const onTrade = x => x.type === 'risk' || x.type === 'behind', risk = cfg.filters.filter(onTrade), other = cfg.filters.filter(x => !onTrade(x));
       return { stats: statsOf(apply(tradesOf(signals.filter(row => passesAll(other, row, ema, opts.tick))), risk)) };
     }
     const base = tradesOf(signals);
     const final = apply(base, cfg.filters);
-    return { base, final, skipped: signals.length - base.length, stats: statsOf(final), baseStats: statsOf(oneTrade(base)), statsOf, apply };
+    return { base, final, tick: opts.tick, skipped: signals.length - base.length, stats: statsOf(final), baseStats: statsOf(oneTrade(base)), statsOf, apply };
   }
 
   // tried > 1 = kombinace je vybraná podle výběru, jeho čísla jsou tedy nadsazená:
@@ -393,7 +434,7 @@
     return { key: 'loss', low, text: s.oos.n && s.oos.mean > 0 ? 'Ve starších dnech prodělává, v novějších vydělává – spolehnout se na to zatím nedá.' : s.oos.n ? 'Nevydělává ve starších ani v novějších dnech.' : 'Ve starších dnech nevydělává, v novějších není žádný obchod.' };
   }
 
-  const sameKind = (x, by) => (by === 'time' || by === 'risk' || by === 'level' ? x.type === by : isDim(x) && x.dim === by);
+  const sameKind = (x, by) => (['time', 'risk', 'level', 'behind'].includes(by) ? x.type === by : isDim(x) && x.dim === by);
   // Řádek rozpadu jako filtr: nahradí filtry na tutéž vlastnost, jen obchodní hodiny se sčítají.
   const addRowFilter = (filters, by, f) => [...filters.filter(x => by === 'time' || !sameKind(x, by)), { ...f }];
   // Rozpad výsledku podle jedné vlastnosti (cfg.by). Filtry na tutéž vlastnost se přitom vynechají, ať jsou vidět i ostatní
@@ -407,6 +448,12 @@
     if (by === 'level') {
       // Jeden obchod může mít u M2 víc hladin, řádky se proto překrývají.
       for (const [key, label] of LEVELS) viaFilter(label, { type: 'level', level: key });
+      return { by, rows };
+    }
+    if (by === 'behind') {
+      for (const [key, label] of KIND_OPTIONS) viaFilter(label, { type: 'behind', levels: [key] });
+      const none = cleanFilter({ type: 'behind', levels: KINDS });
+      add('za žádnou hladinou', ev.apply(ev.base, without).filter(t => !passes(none, t.row, null, ev.tick, t)), null);
       return { by, rows };
     }
     const list = ev.apply(ev.base, without);
@@ -438,6 +485,7 @@
     if (x.type === 'time') return `Obchodní hodiny ${x.from}–${x.to}${sc}`;
     if (x.type === 'risk' && x.from === 0 && x.to === 1000) return `Velikost SL: bez omezení${sc}`;
     if (x.type === 'risk') return `SL ${isRange(x.from) || x.from > 0 ? `nad ${ST_num(x.from)} ` : ''}${isRange(x.to) || x.to < 1000 ? `do ${ST_num(x.to)} ` : ''}bodů${sc}`;
+    if (x.type === 'behind') return `SL za hladinou: ${x.levels.map(k => KIND_LABEL[k]).join(' / ')}${ST_num(x.min) !== '1' ? `, aspoň ${ST_num(x.min)} ticků` : ''}${isRange(x.max) || x.max > 0 ? `, nejvýš ${ST_num(x.max)} ticků` : ''}${sc}`;
     if (x.type === 'level') return `${levelOf(x.level)[1]} ${x.has === 'yes' ? 'je' : 'není'} u M2 ${x.dist ? `(do ${ST_num(x.dist)} ticků)` : '(dotyk)'}${x.state === 'any' ? '' : x.state === 'fresh' ? ', netestovaná' : ', už testovaná'}${sc}`;
     return x.type;
   };
@@ -454,7 +502,7 @@
     const cfg = clean(cfgIn), opts = { ...optsIn, trades: tradeStore(optsIn.simulate) }, cache = optsIn.cache || {};
     const cb = combos(cfg);
     if (cb.error) return { ok: false, error: cb.error };
-    const gridKey = JSON.stringify({ ...cfg, by: null });
+    const gridKey = JSON.stringify({ ...cfg, by: null, show: null });
     let grid = cache.key === gridKey ? cache.grid : null;
     if (!grid) {
       grid = [];
@@ -489,5 +537,5 @@
     };
   }
 
-  return { STOPS, TARGETS, EXIT, BY, exitActive, simulator, LEVELS, LEVEL_MAX, HOURS, levelOf, isLevel, levelFits, hasLevel, dataParams, passesAll, STRATEGIES, FILTERS, SCOPES, CTX_DIMS, MP_DIMS, MAX_COMBOS, MIN_TRADES, strategyOf, filterOf, bucketsOf, clean, combos, fieldActive, valuesOf, isRange, signalOk, emaSeries, closedAt, emaStore, MAX_EMA, passes, evaluate, verdictOf, filterText, run, runSteps, addRowFilter };
+  return { periodsOf, weekdays, KINDS, KIND_LABEL, STOPS, TARGETS, EXIT, BY, exitActive, simulator, LEVELS, LEVEL_MAX, HOURS, levelOf, isLevel, levelFits, hasLevel, dataParams, passesAll, STRATEGIES, FILTERS, SCOPES, CTX_DIMS, MP_DIMS, MAX_COMBOS, MIN_TRADES, strategyOf, filterOf, bucketsOf, clean, combos, fieldActive, valuesOf, isRange, signalOk, emaSeries, closedAt, emaStore, MAX_EMA, passes, evaluate, verdictOf, filterText, run, runSteps, addRowFilter };
 }));

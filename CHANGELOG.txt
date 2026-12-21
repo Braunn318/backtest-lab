@@ -1,3 +1,15 @@
+## 0.5.214 - 2026-12-21
+- Strategy tester: nová karta „Zóny a hladiny v grafu“. Vybereš den a čas a vidíš všechny zóny (LUDVIK, NS / LTL, Gamma, ID, W, M…, HVN,
+  LVN, VPOC, VA) na jejich cenách, tabulku cen a soubor, ze kterého jsou. Stejné zóny jsou i v grafu každého obchodu.
+- Stop loss „pod M2 a vždy za hladinou“: vybereš, za které hladiny se SL smí schovat. Když žádná mezi vstupem a SL není, SL se posune za
+  nejbližší další; když není žádná, obchod se nepočítá.
+- Filtr „SL za hladinou“ a rozpad výsledku podle hladiny, za kterou SL leží.
+- Nová hladina LVN (dnešní i z minulých dnů). Práh jde změnit v parametrech M2 retestu.
+- Tabulka „Co je k dispozici“ v kartě Data: období a chybějící dny pro svíčky i každý druh zón.
+- Starší LTA zóny jdou číst přímo ze ZIPu (export z Discordu), nic se nerozbaluje. Doplňuje se se složkou XML.
+- Oprava: od 1. 11. 2026 se vedle aktuálních zón LUDVIK braly i staré z místní kopie NT8. Mění i čísla M2 retestu se zdrojem LTA.
+- Testy: 348.
+
 ## 0.5.213 - 2026-12-21
 - Strategy tester: stop loss a cíl jsou teď parametry. SL pod M2, pod testovací svíčkou nebo v pevné vzdálenosti, o kolik ticků za hranou,
   nejmíň a nejvýš bodů. Cíl jako libovolný násobek R nebo hladina.

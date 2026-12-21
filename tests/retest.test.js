@@ -658,3 +658,23 @@ test('Strategy tester: zkrácená seance se měří do svého konce, useknutý s
   assert.equal(D.prepareDay({ ...cut, sessionEnd: new Date(D.zoned('2026-11-10', '23:00', 'Europe/Berlin')).toISOString() }, free).ok, false);
   assert.equal(D.prepareDay({ ...cut, sessionEnd: new Date(end).toISOString() }, P()).ok, false, 'M2 retest beze změny');
 });
+
+test('LVN: slabé místo mezi silnými cenami, okraje profilu ne', () => {
+  const vol = [1, 1, 10, 10, 10, 3, 2, 3, 10, 10, 10, 1], prof = { base: 100, vol };
+  assert.deepEqual(D.lvnZones(prof, vol, 10, 0.3).map(z => [z.lo, z.hi]), [[105, 107]]);
+  assert.deepEqual(D.lvnZones(prof, vol, 10, 0.2).map(z => [z.lo, z.hi]), [[106, 106]]);
+  assert.deepEqual(D.lvnZones(prof, [1, 1, 1, 10], 10, 0.5), []);
+});
+
+test('graf zón: hladiny na svých cenách, jen zapnuté druhy, obchod', () => {
+  const Z = require('../app/zone-chart.js'), t0 = Date.UTC(2026, 10, 10, 14, 30), bars = [0, 1, 2, 3].map(i => [t0 + i * 60000, 100, 110, 90, 105]);
+  const levels = [{ kind: 'lta:LUDVIK', type: 'LTA', group: 'LUDVIK', name: 'LUDVIK', lo: 95, hi: 97, age: 0 }, { kind: 'HVN', type: 'HVN', lo: 101, hi: 103, age: 0 }, { kind: 'lta:LUDVIK', type: 'LTA', group: 'LUDVIK', name: 'LUDVIK', lo: 500, hi: 501, age: 0 }];
+  const s = Z.svg({ bars, tick: 0.25, levels, show: ['lta:LUDVIK'], trade: { side: 'long', m2Low: 95, m2High: 99, t: { m2: t0, confirm: t0 + 60000, test: t0 + 120000, end: t0 + 180000 }, entryT: t0 + 120000, entry: 100, sl: 94, target: 112 } });
+  assert.match(s, /LUDVIK 95,00 – 97,00/);
+  assert.doesNotMatch(s, /HVN/);
+  assert.match(s, /Dalších 1 zapnutých hladin/);
+  // Poloha obdélníku odpovídá cenám: stejné měřítko jako čára SL a cíle.
+  const y = c => Number(new RegExp(`y1="([\\d.]+)" y2="[\\d.]+" class="zc-line ${c}"`).exec(s)[1]), per = (y('sl') - y('tg')) / 18, rect = /<rect x="[\d.]+" y="([\d.]+)" width="[\d.]+" height="([\d.]+)" class="zc-zone/.exec(s);
+  assert.ok(Math.abs(Number(rect[1]) - (y('tg') + (112 - 97.125) * per)) < 0.3);
+  assert.ok(Math.abs(Number(rect[2]) - 2.25 * per) < 0.3);
+});

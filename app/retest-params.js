@@ -32,6 +32,8 @@
     { key: 'hvnK', group: 'setup', label: 'HVN: násobek mediánu', type: 'num', def: 2, min: 1, max: 10, detect: true,
       hint: 'Cena patří do HVN, když má vyhlazený objem aspoň tolikrát větší než medián profilu dne.' },
     { key: 'hvnSmooth', group: 'setup', label: 'HVN: vyhlazení (ticků)', type: 'num', def: 5, min: 1, max: 41, int: true, odd: true, detect: true, hint: 'Jen lichý počet (cena uprostřed).' },
+    { key: 'lvnK', group: 'setup', label: 'LVN: podíl mediánu', type: 'num', def: 0.5, min: 0.05, max: 1,
+      hint: 'Jen Strategy tester. Cena patří do LVN, když má vyhlazený objem nejvýš tuhle část mediánu profilu dne a nad i pod ní se obchodovalo víc.' },
     { key: 'prevDays', group: 'setup', label: 'Zóny z minulých dnů (dnů zpět)', type: 'num', def: 3, min: 0, max: 10, int: true, detect: true,
       hint: 'VA, VPOC a HVN celých předchozích dnů a VPOC jejich 30min svíček, které do začátku dne nikdo netestoval. 0 = jen zóny dne.' },
     { key: 'maxZoneGap', group: 'setup', label: 'Zóna nejdál (ticků pod M2)', type: 'num', def: 8, min: 0, max: 100000, int: true, detect: true,

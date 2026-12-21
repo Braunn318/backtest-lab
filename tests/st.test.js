@@ -23,7 +23,7 @@ test('clean: výchozí M2 + OF, S1, 1:2, neznámé filtry pryč, rozsah se srovn
   assert.equal(c.strategy, 'm2of');
   assert.equal(c.stop, 'S1');
   assert.equal(c.target, 'r');
-  assert.deepEqual(c.ex, { slFix: 3, slOff: 1, slMin: 0, slMax: 0, tr: 2 });
+  assert.deepEqual(c.ex, { slFix: 3, slOff: 1, slMin: 0, slMax: 0, tr: 2, slLevels: ['lta:LUDVIK', 'lta:NS / LTL', 'HVN', 'LVN'] });
   const old = ST.clean({ stop: 'S2', target: 'r1.5' });
   assert.deepEqual([old.stop, old.target, old.ex.slMax, old.ex.tr], ['S1', 'r', 4, 1.5], 'uložené z 0.5.212');
   assert.deepEqual(c.sp, { closePoc: 1, delta: 'any', deltaMin: 0, volK: 0, testMax: 10 });
@@ -266,7 +266,8 @@ const simDay = (sign = 1) => {
   return { o: col(0), h: col(1), l: col(2), c: col(3), to: 4, tick: 0.25 };
 };
 const simP = PR.clean({ feeUsd: 0, slipTicks: 0, slSlipTicks: 0, minRiskTicks: 2 });
-const simRow = side => ({ day: 'd', side, x: { kind: 'market', fill: 1, price: 100, m2: 94, testLow: 97, lv: { vwap: 103, dhigh: null, hvn: 120 } } });
+const simRow = side => ({ day: 'd', side, x: { kind: 'market', fill: 1, price: 100, m2: 94, testLow: 97, under: Int32Array.of(K('HVN'), 88, 90, K('LVN'), 97, 98, K('pVA'), 80, 200), lv: { vwap: 103, dhigh: null, hvn: 120 } } });
+const K = k => ST.KINDS.indexOf(k);
 const simOf = (cfg, side = 'long') => ST.simulator({ d: simDay(side === 'long' ? 1 : -1) }, simP)(simRow(side), ST.clean(cfg));
 
 test('simulátor: SL pod M2 / testem / pevný, nejmíň a nejvýš, cíl R i hladina, short zrcadlově', () => {
@@ -287,6 +288,7 @@ test('rozsah SL a cíle, filtr velikosti SL, rozpad podle SL a kontextu', () => 
   const sim = (x, cfg) => ({ r: cfg.ex.tr === 2 ? x.result : -1, risk: x.risk });
   const rows = [];
   for (let d = 0; d < 60; d++) rows.push({ ...row(rows.length, { di: d, r: 1, ctx: { vwap: 0 } }), risk: 2 }, { ...row(rows.length + 1, { di: d, side: 'short', r: -1, ctx: { vwap: 1 } }), risk: 5 });
+  rows.forEach(r => { r.x = { price: 100, under: Int32Array.of(r.risk === 2 ? K('HVN') : K('LVN'), 96, 97) }; });   // risk 2 b = SL 92, 5 b = SL 80
   const o = { ...opts(60, 36), simulate: sim };
   const x = ST.run(rows, noEma, { by: 'risk', ex: { tr: { from: 1, to: 2, step: 1 } }, filters: [{ type: 'risk', from: 0, to: 3 }] }, o);
   assert.deepEqual(x.grid.map(g => [g.values[0], g.stats.all.n, g.stats.all.mean]), [[1, 60, -1], [2, 60, 1]]);
@@ -296,7 +298,7 @@ test('rozsah SL a cíle, filtr velikosti SL, rozpad podle SL a kontextu', () => 
   const c = ST.run(rows, noEma, { by: 'vwap', filters: [{ type: 'ctx', dim: 'vwap', bucket: 0 }] }, o).breakdown.rows;
   assert.deepEqual(c.map(b => [b.label, b.stats.all.mean, b.used]), [['ve směru', 1, 60], ['proti směru', -1, 0]]);
   // Řádek rozpadu a filtr z něj dávají totéž, i když jedna svíčka testuje dvě M2 s jiným SL.
-  const two = [0, 1].map(i => ({ ...row(i, { di: 0, t: T0, r: 1 }), day: 'd', t: { m2: i }, risk: i ? 5 : 2 }));
+  const two = [0, 1].map(i => ({ ...row(i, { di: 0, t: T0, r: 1 }), day: 'd', t: { m2: i }, risk: i ? 5 : 2, x: rows[0].x }));
   const cfg = { by: 'risk', filters: [{ type: 'risk', from: 0, to: 2 }, { type: 'time' }] }, b = ST.run(two, noEma, cfg, o).breakdown.rows;
   assert.deepEqual(b.map(z => z.stats.all.n), [1, 1]);
   for (const z of b) { const f = ST.addRowFilter(cfg.filters, 'risk', z.filter); assert.equal(f.length, 2); assert.equal(ST.run(two, noEma, { filters: f }, o).stats.all.n, z.stats.all.n); }
@@ -306,4 +308,31 @@ test('rozsah SL a cíle, filtr velikosti SL, rozpad podle SL a kontextu', () => 
   assert.equal(ST.clean({ by: 'xx' }).by, 'time');
   assert.equal(ST.combos(ST.clean({ stop: 'S1', ex: { slFix: { from: 1, to: 5, step: 1 } } })).total, 1, 'skrytý parametr kombinace nenásobí');
   for (const [k] of ST.BY) assert.ok(ST.run(rows, noEma, { by: k }, o).ok, k);
+});
+
+test('pokrytí dat: období a díry uvnitř, pracovní dny', () => {
+  const all = ST.weekdays('2026-11-05', '2026-11-12');
+  assert.deepEqual(all, ['2026-11-05', '2026-11-06', '2026-11-09', '2026-11-10', '2026-11-11', '2026-11-12']);
+  assert.deepEqual(ST.periodsOf(all, ['2026-11-06', '2026-11-11']), { days: 2, from: '2026-11-06', to: '2026-11-11', gaps: [['2026-11-09', '2026-11-10', 2]] });
+  assert.deepEqual(ST.periodsOf(all, []), { days: 0, from: null, to: null, gaps: [] });
+  assert.deepEqual(ST.weekdays(null, null), []);
+});
+
+test('SL vždy za hladinou a filtr SL za hladinou', () => {
+  // Vstup 100, M2 94 → SL pod M2 = 93. LVN 97–98 je mezi, HVN 88–90 až pod ním.
+  const risk = (levels, ex = {}) => { const r = simOf({ stop: 'level', ex: { slLevels: levels, ...ex } }); return r && r.risk * 4; };
+  assert.equal(risk(['LVN']), 7, 'hladina už mezi vstupem a SL je, SL zůstane pod M2');
+  assert.equal(risk(['HVN']), 13, 'posune se tick pod HVN 88');
+  assert.equal(risk(['HVN'], { slOff: 4 }), 16);
+  assert.equal(risk(['HVN'], { slMax: 3 }), null, 'větší než SL nejvýš = nepočítá se');
+  assert.equal(risk(['pHVN']), null, 'žádná taková hladina');
+  assert.equal(risk(['HVN', 'pVA']), 13, 'nejbližší z vybraných');
+  const f = over => ST.clean({ filters: [{ type: 'behind', ...over }] }).filters[0], row = { side: 'long', ...simRow('long') };
+  const pass = (over, ticks) => ST.passes(f(over), row, null, 0.25, { risk: ticks / 4 });
+  assert.equal(pass({ levels: ['LVN'] }, 3), false, 'SL přesně na hraně není za hladinou');
+  assert.equal(pass({ levels: ['LVN'] }, 4), true);
+  assert.equal(pass({ levels: ['LVN'], min: 3 }, 5), false);
+  assert.equal(pass({ levels: ['LVN'], max: 4 }, 8), false);
+  assert.equal(pass({ levels: ['HVN'] }, 8), false);
+  assert.deepEqual(f({ levels: ['x'] }).levels, ['lta:LUDVIK', 'lta:NS / LTL', 'HVN', 'LVN']);
 });

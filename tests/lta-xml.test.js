@@ -48,3 +48,38 @@ test('archiv: soubor jen s jiným kontraktem se přeskočí, NS_LTL a NS_LTL50 j
   assert.deepEqual(LX.readLevels(fs, files, 'ES', 'ES 06-26', 'x').versions[0].levels.map(l => l.price).sort(), [6100, 7000]);
   assert.equal(LX.readLevels(fs, files, 'ES', 'ES 12-26', 'x'), null);
 });
+
+// Minimální ZIP (metoda 0 nebo 8) pro testy.
+function zipOf(files) {
+  const zlib = require('zlib'), local = [], central = [];
+  let at = 0;
+  for (const [name, text, method] of files) {
+    const n = Buffer.from(name), raw = Buffer.from(text), data = method === 8 ? zlib.deflateRawSync(raw) : raw, h = Buffer.alloc(30), c = Buffer.alloc(46);
+    h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(method, 8); h.writeUInt32LE(data.length, 18); h.writeUInt32LE(raw.length, 22); h.writeUInt16LE(n.length, 26); h.writeUInt16LE(3, 28);
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(method, 10); c.writeUInt32LE(data.length, 20); c.writeUInt32LE(raw.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(at, 42);
+    local.push(h, n, Buffer.from('xyz'), data); central.push(c, n);
+    at += 33 + n.length + data.length;
+  }
+  const dir = Buffer.concat(central), e = Buffer.alloc(22);
+  e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(files.length, 10); e.writeUInt32LE(dir.length, 12); e.writeUInt32LE(at, 16);
+  return Buffer.concat([...local, dir, e]);
+}
+
+test('ZIP z Discordu: otisk v názvu, podsložka, doplní složku, prázdný soubor složky nahradí', () => {
+  const zip = zipOf([['export/a_Files/Ludvik_NT8_14.9.2026-9976c5feaa4f438e.xml', xml(level('ES 09-26', 7000, '14 LUDVIK', 2, 2)), 8], ['export/Ludvik_NT8_15.9.2026-ab.xml', xml(level('ES 09-26', 7050, '15 LUDVIK')), 0], ['export/obr.png', 'x', 0], ['LUDVIK_NT8-effa.xml', 'x', 0]]);
+  const dir = { 'Ludvik_NT8_15.9.2026.xml': '', 'NS_LTL50_NT8_14.9.2026.xml': xml(level('ES 09-26', 7100, '14 NS100')) };
+  const fs = { readdirSync: () => Object.keys(dir), statSync: f => ({ size: f === 'z.zip' ? zip.length : dir[path.basename(f)].length, mtimeMs: 1 }), readFileSync: f => (f === 'z.zip' ? zip : dir[path.basename(f)]) };
+  const a = LX.listArchive(fs, 'd', 'z.zip');
+  assert.deepEqual(a.map(x => [x.family, x.day, !!x.zip]), [['LUDVIK', '2026-09-14', true], ['NS_LTL', '2026-09-14', false], ['LUDVIK', '2026-09-15', true]]);
+  const lta = LX.readLevels(fs, LX.filesFor(a, '2026-09-15'), 'ES', 'ES 09-26', 'x');
+  assert.deepEqual(lta.versions[0].levels.map(l => l.price).sort(), [7050, 7100]);
+  assert.deepEqual(lta.from, ['Ludvik_NT8_15.9.2026-ab.xml', 'NS_LTL50_NT8_14.9.2026.xml']);
+  assert.deepEqual(LX.listArchive({ statSync: () => ({ size: 3, mtimeMs: 2 }), readFileSync: () => Buffer.from('abc') }, null, 'spatny.zip'), []);
+});
+
+test('místní kopie úrovní NT8 (Local) se nebere, když je tentýž soubor i v System', () => {
+  const l = (source, price) => ({ source, instrument: 'ES 12-26', root: 'ES', name: 'LUDVIK', price });
+  const z = (...levels) => D.ltaZones({ root: 'ES', instrumentFull: 'ES 12-26', lta: { versions: [{ from: '2026-11-12T08:00:00Z', levels }] } }, 0.25, { ltaWidth: 0 })[0].zones.map(x => x.price);
+  assert.deepEqual(z(l('System/LUDVIK_NT8.xml', 7000), l('Local/LUDVIK_NT8.xml', 6000)), [7000]);
+  assert.deepEqual(z(l('System/WVA_NT8.xml', 7000), l('Local/LUDVIK_NT8.xml', 6000)), [7000, 6000], 'jen místní = platí');
+});

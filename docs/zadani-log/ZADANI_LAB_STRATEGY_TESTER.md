@@ -120,3 +120,18 @@ budeme přidávat postupně.“
 - Nezávislá kontrola: vlastní simulace ze surových svíček 4 743 300 porovnání bez neshody, žádný pohled do budoucna, M2 retest beze změny.
   Opraveno: Načíst data znovu mazalo výsledek, „Přepočítávám“ po Zastavit, řádek rozpadu ≠ filtr z něj, řádek „neznámé“, vysvětlení
   nepočítaných signálů, zešednutí starého výsledku, strop S2 z nastavení M2 retestu.
+
+## Dávka 0.5.214 (21. 12. 2026) – zóny v grafu, SL za hladinou, ZIP
+- Adam 21. 12.: „Nejsem si jist, jestli jsou hladiny a zóny správně načteny. Chtěl bych je vidět znázorněné v grafu. Dále bych chtěl vidět
+  možnost, že SL musí být vždy za nějakou hladinou, jedno jestli LTL, LUDVIK nebo HVN, LVN apod. Toto taky přidat do filtru, ověřit ovšem
+  funkčnost a že jsou zóny správně načteny. Stačí, když jsou ty zóny v zip souboru?“
+- Hotovo: karta Zóny a hladiny v grafu (den, čas, tabulka cen, zdrojový soubor), stejné zóny v grafu obchodu, Stop loss „pod M2 a vždy za
+  hladinou“, filtr SL za hladinou, rozpad podle hladiny za SL, LVN, čtení ZIPu bez rozbalení.
+- Adam 21. 12. (projektový chat): „Zatím v tom mám trošku guláš. Které zóny za které období tedy máme k dispozici? Bez toho těžko budu něco
+  backtestovat.“ → karta Data má tabulku Co je k dispozici (období, dnů, díry). LTL chybí před 7. 1. 2026 a 1.–30. 10. 2026.
+- Chyba, kterou Adam tušil: archiv deníku má od 1. 11. LUDVIK dvakrát. Local/LUDVIK_NT8.xml = 13 zón beze změny od 1. 11. do 21. 12.,
+  brát se nemají. Platí System. Změní i výsledky M2 retestu se zdrojem LTA od 1. 11.
+- Ověření zón: 329 dnů do 31. 10. 2026, 6 723 zón LUDVIK pro ES proti XML ze ZIPu, 0 neshod. ZIP × složka: 193 společných dnů shodných.
+- Mimo zadání, rozhodl Claude: definice LVN (vyhlazený objem nejvýš 0,5 × medián, uvnitř profilu), SL se posouvá za nejbližší vybranou hladinu,
+  obchod bez hladiny (do 400 ticků) nebo s SL nad „SL nejvýš“ se nepočítá, výchozí hladiny LUDVIK, NS / LTL, HVN, LVN.
+- Výsledek (ES, 371 dnů, bez filtrů, 1:2, průměr na obchod): SL pod M2 −0,26 R, vždy za hladinou −0,14 R; pořád ztrátové v obou obdobích.

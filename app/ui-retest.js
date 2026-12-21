@@ -120,9 +120,7 @@
   function occChart(o, data, strat, p) {
     const tick = data.tick || (st.result && st.result.coverage.tick) || 0.25, long = o.side === 'long';
     const all = data.bars, i0 = Math.max(0, all.findIndex(b => b[0] >= o.t.m2) - 30), i1e = all.findIndex(b => b[0] >= o.t.end);
-    // Strategy tester (o.levels): M2 platí i celý den, graf končí 90 minut po testu a dlouhý se posouvá do strany.
-    const ea = o.entries.A, i1t = o.levels ? Math.max(all.findIndex(b => b[0] >= o.t.test) + 75, ea && ea.filled ? all.findIndex(b => b[0] >= ea.t) + 30 : 0) : Infinity;
-    const list = all.slice(i0, Math.min(all.length, Math.min(i1t, i1e < 0 ? all.length - 1 : i1e) + 16));
+    const list = all.slice(i0, Math.min(all.length, (i1e < 0 ? all.length - 1 : i1e) + 16));
     if (!list.length) return '<p class="muted">V datech dne nejsou svíčky výskytu.</p>';
     const en = o.entries[strat.e], idxOf = t => list.findIndex(b => b[0] >= t);
     const testBar = list[idxOf(o.t.test)];
@@ -143,24 +141,19 @@
         else why = ' · cíl na hladině nebo dělený se v grafu nekreslí';
       }
     }
-    // Strategy tester si SL a cíl spočítal sám.
-    if (o.exit) { sl = o.exit.sl; target = o.exit.target; why = target === null ? ' · dělený cíl se v grafu nekreslí' : ''; }
-    const own = !!o.levels, isMain = (z, k) => (own ? z.main : !k);
-    let zones = own ? o.levels : (o.zonesAll || [o.zone]);
+    const isMain = (z, k) => !k, zones = o.zonesAll || [o.zone];
     let lo = Math.min(...list.map(b => b[3])), hi = Math.max(...list.map(b => b[2]));
     for (const v of [sl, target, en && en.filled ? en.price : null]) if (v !== null && v !== undefined) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
     for (const z of zones) { if (z.hi >= lo - 40 * tick && z.lo <= hi + 40 * tick) { lo = Math.min(lo, Math.max(z.lo, lo - 40 * tick)); hi = Math.max(hi, Math.min(z.hi, hi + 40 * tick)); } }
-    // Ostatní LTA úrovně dne v rozsahu grafu, ať jde zkontrolovat, že leží na správných cenách.
-    if (own) zones = [...zones, ...(o.ltaAll || []).filter(z => z.hi >= lo && z.lo <= hi && !zones.some(x => x.type === 'LTA' && x.name === z.name && x.lo === z.lo))];
-    const W = own ? Math.max(900, list.length * 5) : 900, H = own ? 420 : 340, L = 8, R = 62, T = 10, B = 24, cw = (W - L - R) / list.length;
+    const W = 900, H = 340, L = 8, R = 62, T = 10, B = 24, cw = (W - L - R) / list.length;
     const pad = (hi - lo) * 0.04 || tick * 4, y = v => (T + (1 - (v - lo + pad) / (hi - lo + 2 * pad)) * (H - T - B)), x = i => L + i * cw + cw / 2;
     const yy = v => y(v).toFixed(1);
     const clip = v => Math.max(T, Math.min(H - B, v));
     const used = [];   // popisky přes sebe se vynechají (zůstanou v seznamu a po najetí myší)
-    const label = (z, k, yv) => { if (!isMain(z, k) && !own) return ''; if (used.some(u => Math.abs(u - yv) < 11)) return ''; used.push(yv); return `<text x="${L + 4}" y="${yv.toFixed(1)}" class="rt-ctext${isMain(z, k) ? ' main' : ''}">${esc(zoneName(z))}</text>`; };
+    const label = (z, k, yv) => { if (!isMain(z, k)) return ''; if (used.some(u => Math.abs(u - yv) < 11)) return ''; used.push(yv); return `<text x="${L + 4}" y="${yv.toFixed(1)}" class="rt-ctext${isMain(z, k) ? ' main' : ''}">${esc(zoneName(z))}</text>`; };
     const zoneSvg = zones.map((z, k) => {
       const a = clip(y(z.hi + tick / 2)), b = clip(y(z.lo - tick / 2));
-      return `<rect x="${L}" y="${Math.min(a, b).toFixed(1)}" width="${(W - L - R).toFixed(1)}" height="${Math.max(1.5, Math.abs(b - a)).toFixed(1)}" class="rt-zone${isMain(z, k) ? ' main' : ''}${own && z.type === 'LTA' ? ' lta' : ''}"><title>${esc(zoneName(z))} ${price(z.lo)}${z.hi !== z.lo ? ' – ' + price(z.hi) : ''}</title></rect>`
+      return `<rect x="${L}" y="${Math.min(a, b).toFixed(1)}" width="${(W - L - R).toFixed(1)}" height="${Math.max(1.5, Math.abs(b - a)).toFixed(1)}" class="rt-zone${isMain(z, k) ? ' main' : ''}"><title>${esc(zoneName(z))} ${price(z.lo)}${z.hi !== z.lo ? ' – ' + price(z.hi) : ''}</title></rect>`
         + label(z, k, Math.min(a, b) + 11);
     }).reverse().join('');
     const zoneList = zones.map((z, k) => `${isMain(z, k) ? '<b>' : ''}${esc(zoneName(z))} ${price(z.lo)}${z.hi !== z.lo ? '–' + price(z.hi) : ''}${isMain(z, k) ? '</b>' : ''}`).join(' · ');
@@ -174,11 +167,11 @@
     const hline = (v, label, cls, from) => (v === null || v === undefined ? '' : `<line x1="${(from === undefined ? L : x(from)).toFixed(1)}" x2="${W - R}" y1="${yy(v)}" y2="${yy(v)}" class="rt-hl ${cls}"/><text x="${W - R + 4}" y="${(y(v) + 3).toFixed(1)}" class="rt-ctext ${cls}">${label} ${price(v)}</text>`);
     const fillI = en && en.filled ? idxOf(en.t) : -1;
     const times = list.map((b, i) => (i % 15 === 0 ? `<text x="${x(i).toFixed(1)}" y="${H - 6}" class="ch-lab">${berlinTime(b[0])}</text>` : '')).join('');
-    const stratText = o.exit ? o.exit.text : `${E.entryLabel ? E.entryLabel(strat.e) : strat.e} · ${E.stopLabel ? E.stopLabel(strat.s) : strat.s} · cíl ${tg ? tg.label : strat.t}`;
+    const stratText = `${E.entryLabel ? E.entryLabel(strat.e) : strat.e} · ${E.stopLabel ? E.stopLabel(strat.s) : strat.s} · cíl ${tg ? tg.label : strat.t}`;
     return `<div class="ch-scroll"><svg class="chart rt-occ-chart" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Graf výskytu">${zoneSvg}${box}${candles}
       ${mark(o.t.m2, 'M2', 'm2')}${mark(o.t.confirm, 'P', 'conf')}${mark(o.t.test, 'T', 'test')}${fillI >= 0 ? `<circle cx="${x(fillI).toFixed(1)}" cy="${yy(en.price)}" r="4.5" class="rt-entry"><title>vstup ${en.via || strat.e} ${en.at} za ${price(en.price)}</title></circle>` : ''}
       ${fillI >= 0 ? hline(en.price, 'vstup', 'entry', fillI) + hline(sl, 'SL', 'sl', fillI) + hline(target, 'cíl', 'tg', fillI) : ''}${times}</svg></div>
-      <p class="hint">${own ? 'Hladiny v grafu (tučně ty, které vybral filtr' : 'Zóny u M2 (hlavní tučně, ostatní jen obrys'}): ${zoneList || 'žádné'}</p><p class="hint">${esc(stratText)}${en && !en.filled ? ' · limit se nenaplnil' : !en ? ' · tahle varianta tu vstup nedala' : esc(why)}. Časy jsou konec svíčky v Berlíně. M2 = obdélník, P = potvrzení, T = test, tečka = vstup. </p>`;
+      <p class="hint">Zóny u M2 (hlavní tučně, ostatní jen obrys): ${zoneList || 'žádné'}</p><p class="hint">${esc(stratText)}${en && !en.filled ? ' · limit se nenaplnil' : !en ? ' · tahle varianta tu vstup nedala' : esc(why)}. Časy jsou konec svíčky v Berlíně. M2 = obdélník, P = potvrzení, T = test, tečka = vstup. </p>`;
   }
 
   // ------------------------------------------------------------- odpovědi
@@ -351,23 +344,28 @@
   // Starší LTA úrovně z ručního XML archivu (jen čtení).
   function archiveBox(views, always) {
     if (!always && paramsOf(views).zoneSource === 'profile') return '';
-    const a = st.archive;
-    return `<div class="rt-group"><span class="side-label">Starší LTA zóny (XML)</span>
-      <p class="hint" style="overflow-wrap:anywhere">${views.ltaArchiveDir ? `${esc(views.ltaArchiveDir)}${a ? `<br>${a.files ? `${a.files} souborů, ${esc(czDate(a.from))} – ${esc(czDate(a.to))}` : 'Ve složce nejsou soubory typu Ludvik_NT8_14.9.2026.xml.'}` : ''}` : 'Deník ukládá úrovně až od 1. 11. 2026. Pro starší dny vyber složku se soubory typu Ludvik_NT8_14.9.2026.xml.'}</p>
-      <p class="hint">Soubor platí pro celý svůj den. Když chybí, vezme se nejvýš 2 pracovní dny starý.</p>
-      <button class="btn" type="button" data-rt="lta-dir">${views.ltaArchiveDir ? 'Změnit složku…' : 'Vybrat složku…'}</button>${views.ltaArchiveDir ? ' <button class="btn" type="button" data-rt="lta-dir-off">Nepoužívat</button>' : ''}</div>`;
+    const line = (key, kind, label, pick) => {
+      const file = views[key], a = st.archive && st.archive[kind], own = a && a.path === file ? a : null;
+      return `<p class="hint" style="overflow-wrap:anywhere"><b>${label}:</b> ${file ? `${esc(file)}${own ? `<br>${own.files ? `${own.files} souborů, ${esc(czDate(own.from))} – ${esc(czDate(own.to))}` : 'Nejsou tu soubory typu Ludvik_NT8_14.9.2026.xml.'}` : ''}` : 'nevybráno'}</p>
+      <button class="btn" type="button" data-rt="lta-pick" data-kind="${kind}">${file ? 'Změnit' : 'Vybrat'} ${pick}…</button>${file ? ` <button class="btn" type="button" data-rt="lta-off" data-kind="${kind}">Nepoužívat</button>` : ''}`;
+    };
+    return `<div class="rt-group"><span class="side-label">Starší LTA zóny</span>
+      <p class="hint">Deník ukládá úrovně až od 1. 11. 2026. Starší dny se berou ze složky nebo ze ZIPu, můžeš mít vybrané obojí.</p>
+      ${line('ltaArchiveDir', 'dir', 'Složka s XML', 'složku')}${line('ltaArchiveZip', 'zip', 'ZIP (třeba export z Discordu)', 'ZIP')}
+      <p class="hint">Soubor platí pro celý svůj den. Když chybí, vezme se nejvýš 2 pracovní dny starý.</p></div>`;
   }
 
   // ------------------------------------------------------------- ovládání
 
-  const chooseArchive = api => window.labAPI.ltaArchiveChoose().then(a => (a ? setArchive(api, a.dir, a) : null));
-  async function setArchive(api, dir, info) {
-    const old = api.views.ltaArchiveDir, prev = st.archive;
-    st.archive = info;
-    api.setView('ltaArchiveDir', dir || undefined);
+  // kind = dir (složka XML) | zip
+  const chooseArchive = (api, kind) => window.labAPI.ltaArchiveChoose(kind).then(file => (file ? setArchive(api, kind, file) : null));
+  async function setArchive(api, kind, file) {
+    const key = kind === 'zip' ? 'ltaArchiveZip' : 'ltaArchiveDir', old = api.views[key];
+    api.setView(key, file || undefined);
     // Uložit hned: hlavní proces bere složku z views.json při plánu.
     const res = await window.labAPI.saveViews(api.views);
-    if (!res || !res.ok) { st.error = (res && res.error) || 'Složku nejde uložit.'; api.setView('ltaArchiveDir', old); st.archive = prev; api.render(); return; }
+    if (!res || !res.ok) { st.error = (res && res.error) || 'Výběr nejde uložit.'; api.setView(key, old); api.render(); return; }
+    st.archive = await window.labAPI.ltaArchiveInfo();
     const tester = window.LabScreens.tester;
     if (tester) tester._state.paramsSeen = null;
     api.render();
@@ -430,8 +428,8 @@
     if (t.tagName === 'A') e.preventDefault();
     const act = t.dataset.rt;
     if (act === 'run') run(api);
-    else if (act === 'lta-dir') chooseArchive(api);
-    else if (act === 'lta-dir-off') setArchive(api, null, null);
+    else if (act === 'lta-pick') chooseArchive(api, e.target.closest('[data-kind]').dataset.kind);
+    else if (act === 'lta-off') setArchive(api, e.target.closest('[data-kind]').dataset.kind, null);
     else if (act === 'stop') window.labAPI.retestStop();
     else if (act === 'csv-occ') exportCsv(api, 'occurrences');
     else if (act === 'csv-top') exportCsv(api, 'constellations');

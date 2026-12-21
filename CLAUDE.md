@@ -316,6 +316,7 @@ customDataDir deníku; Lab 0.5.203):
 - 0.5.212 (21. 12.): tester celý den 8–22 h, tabulka po hodinách, filtr Hladiny (level), M2 bez zóny, pravidla M2 z indikátoru M2_Zones (m2Mode best). 340 testů. Vydáno 21. 12. jako v0.5.212-test; čeká na ověření.
 - 0.5.213 (21. 12.): SL a cíl jako parametry testeru (hodnota / rozsah), filtr Velikost SL, rozpad výsledku podle zvolené vlastnosti. 342 testů. Vydáno 21. 12. jako v0.5.213-test; čeká na ověření.
   Adam: „Tady nic nechci ručně počítat. Chtěl bych vždy takovouto možnost zanést globálně do testeru.“ → nové nápady = parametr / filtr / rozpad, ne jednorázový výpočet.
+- 0.5.214 (21. 12.): zóny a hladiny v grafu (karta dne i graf obchodu), SL vždy za hladinou + filtr SL za hladinou, LVN, starší zóny přímo ze ZIPu, oprava zastaralých Local zón, tabulka Co je k dispozici (pokrytí dat). 348 testů.
 
 ## Srozumitelnost (docs/ZADANI_LAB_SROZUMITELNOST.md, 0.5.204, 6. 12.)
 - „Dopad“ zrušen (nedával smysl: zisková skupina mezi ztrátami, číslo větší než celý výsledek). NEVRACET.
@@ -375,6 +376,10 @@ customDataDir deníku; Lab 0.5.203):
   cfg.stop / cfg.target / cfg.ex (EXIT). Průběh = S.exitFast / S.exitSplit, musí dávat totéž co S.simulate (test v retest.test.js).
 - Mřížka: ST.runSteps (generátor) → main ji počítá po kouscích, nový požadavek starý zahodí; held.cache drží hotovou mřížku při změně cfg.by.
 - Nový rozpad = položka v BY + větev v breakdown(); řádek = přesně filtr, který z něj vznikne (addRowFilter).
+- Hladiny testeru: D.levelsAt(d, i, p) = jediný zdroj pro graf, tabulku i SL (row.x.under = [druh, lo, hi, …] v ticích, index do D.LEVEL_KINDS).
+  Nový druh hladiny = LEVEL_KINDS + levelsAt + KIND_LABEL + barva v zone-chart.js. LVN jen v testeru (needZone false), do M2 retestu nesmí.
+- lib/day-files.js readDay = čtení dne pro oba workery i graf (main testerDay). cfg.show = jen zobrazení, nesmí spouštět přepočet.
+- LTA: Local/X se vynechá, když existuje System/X (Local/LUDVIK byl od 1. 11. 2026 zastaralý). ZIP (views.ltaArchiveZip) jen doplňuje složku; LTL v ZIPu nejsou.
 - p.m2Mode: best (výchozí) = Adamův indikátor M2_Zones 1.2.4, CW charts skript 62, režim HH/LL/OB/GAP; all = všichni čekající; last = staré pravidlo Labu.
   Změní-li se indikátor, změnit i findM2Zones. K platí jen pro last.
 - Filtr level: den bez úrovně v row.known = neprojde ani „není u M2“. Časové filtry se mezi sebou sčítají (passesAll), ostatní musí platit všechny.

@@ -366,7 +366,18 @@ details.trades>summary{cursor:pointer;color:var(--blue);font-size:12.5px;user-se
 .rt-chart{margin:12px 0 4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
 .rt-chart-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:13px}
 .rt-occ-chart .rt-zone{fill:none;stroke:rgba(var(--blue-rgb),.45);stroke-width:1;stroke-dasharray:2 3}.rt-occ-chart .rt-zone.main{fill:rgba(var(--blue-rgb),.22);stroke:var(--blue);stroke-dasharray:none}
-.rt-occ-chart .rt-zone.lta:not(.main){stroke:rgba(var(--yellow-rgb),.55);fill:rgba(var(--yellow-rgb),.06)}
+.zc-ludvik{--zc:var(--blue)}.zc-ltl{--zc:var(--yellow)}.zc-gamma{--zc:var(--orange)}.zc-other{--zc:var(--text2)}.zc-vpoc{--zc:var(--red)}.zc-va{--zc:var(--muted)}.zc-hvn{--zc:var(--green)}.zc-lvn{--zc:#a07bff}
+.zc-zone{fill:var(--zc);fill-opacity:.16;stroke:var(--zc);stroke-opacity:.55;stroke-width:.8}.zc-zone.zc-va{fill-opacity:.05}.zc-zone.main{fill-opacity:.3;stroke-opacity:1}
+.zc-label{font-size:10px;fill:var(--zc)}
+.zc-bar.up{stroke:var(--green);fill:var(--green)}.zc-bar.down{stroke:var(--red);fill:var(--red)}.zc-bar rect{stroke:none}
+.zc-m2{fill:rgba(var(--tint-rgb),.07);stroke:var(--orange);stroke-dasharray:3 2}
+.zc-mark{font-size:10px;font-weight:700;text-anchor:middle;fill:var(--text)}.zc-entry{fill:var(--blue);stroke:var(--text)}
+.zc-line{stroke-width:1.4;stroke-dasharray:5 3}.zc-line.entry{stroke:var(--text)}.zc-line.sl{stroke:var(--red)}.zc-line.tg{stroke:var(--green)}
+.zc-price{font-size:10px;font-weight:700;text-anchor:end}.zc-price.entry{fill:var(--text)}.zc-price.sl{fill:var(--red)}.zc-price.tg{fill:var(--green)}
+.zc-legend,.st-multi{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;margin:6px 0}.zc-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--zc);margin:0 4px 0 2px}
+.st-field.wide{grid-column:1/-1}
+.st-multi label,.zc-legend label{display:inline-flex;align-items:center;gap:4px;margin:0;color:var(--text);font-size:12px;cursor:pointer}
+.st-field .st-multi input,.zc-legend input{width:auto;margin:0;padding:0}
 .rt-occ-chart .rt-m2{fill:rgba(var(--tint-rgb),.07);stroke:var(--orange);stroke-width:1;stroke-dasharray:3 2}
 .rt-occ-chart .rt-wick{stroke:var(--text2);stroke-width:1}
 .rt-occ-chart .rt-candle.up{fill:var(--green)}.rt-occ-chart .rt-candle.down{fill:var(--red)}
@@ -544,6 +555,7 @@ details.trades>summary{cursor:pointer;color:var(--blue);font-size:12.5px;user-se
 <script src="ui-diagnosis.js"></script>
 <script src="ui-whatif.js"></script>
 <script src="ui-retest.js"></script>
+<script src="zone-chart.js"></script>
 <script src="ui-tester.js"></script>
 <script src="ui-health.js"></script>
 <script src="ui-sltp.js"></script>

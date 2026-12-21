@@ -251,7 +251,7 @@
       })),
       sim,
       // Strategy tester si SL a cíl počítá sám (LabStrategyTester.simulator): vstup A v ticích ve směru obchodu a hladiny pro cíl.
-      ...(p.needZone === false && entries.A && !entries.A.unfilled ? { x: { kind: entries.A.kind, fill: entries.A.fill, price: entries.A.price, m2: o.lo, testLow: d.l[o.test], lv: S.levelsAbove(d, entries.A.signal, p, entries.A.price) } } : null)
+      ...(p.needZone === false && entries.A && !entries.A.unfilled ? { x: { kind: entries.A.kind, fill: entries.A.fill, price: entries.A.price, m2: o.lo, testLow: d.l[o.test], under: D.levelsUnder(d, entries.A.signal, p, entries.A.price), lv: S.levelsAbove(d, entries.A.signal, p, entries.A.price) } } : null)
     };
   }
 

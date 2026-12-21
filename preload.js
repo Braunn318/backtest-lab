@@ -9,7 +9,7 @@ contextBridge.exposeInMainWorld('labAPI', {
   readJournal: id => ipcRenderer.invoke('source:read', id),
   saveViews: views => ipcRenderer.invoke('views:set', views),
   chooseSourceDir: () => ipcRenderer.invoke('source:choose'),
-  ltaArchiveChoose: () => ipcRenderer.invoke('lta:choose'),
+  ltaArchiveChoose: kind => ipcRenderer.invoke('lta:choose', kind),
   ltaArchiveInfo: () => ipcRenderer.invoke('lta:info'),
   // M2 retest – průchod historií (výpočet běží v hlavním procesu na pozadí).
   retestPlan: params => ipcRenderer.invoke('retest:plan', params),
@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('labAPI', {
   testerPrepare: params => ipcRenderer.invoke('tester:prepare', params),
   testerRun: (key, cfg) => ipcRenderer.invoke('tester:run', { key, cfg }),
   testerStop: () => ipcRenderer.invoke('tester:stop'),
+  testerDay: (key, day, at) => ipcRenderer.invoke('tester:day', { key, day, at }),
   testerOccurrence: (key, idx) => ipcRenderer.invoke('tester:occurrence', { key, idx }),
   onTesterProgress: fn => {
     const listener = (_e, m) => fn(m);

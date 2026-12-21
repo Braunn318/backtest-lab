@@ -140,3 +140,13 @@ budeme přidávat postupně.“
   Opraveno: Local/LUDVIK se bral, když v jedné verzi dne chyběl System (19. 11.), poškozený ZIP hlásí chybu, v grafu obchodu nejde
   vypnout hladina, kterou používá SL nebo filtr, popisek času před první svíčkou, slovo „výběr“.
   Neopraveno (Adam: „Z archivu jsou zóny platné vždy pro daný den.“): soubory na Discordu mají čas 14:00 nebo 16:30, 55 % signálů je dřív.
+
+## Dávka 0.5.215 (21. 12. 2026) – zóny jen pro svůj den, VWAP
+- Adam 21. 12.: „Zóny, které jsou vydané pro nějaký den, platí jen pro ten daný den. Počítá s tím tester? Přijde mi, že to nehodnotí uplně
+  správně. Dále mi v zónách, za které lze schovat SL chybí VWAP a jeho odchylky.“
+- Nalezeno: XML bralo až 2 pracovní dny starý soubor (20 dnů, hlavně NS_LTL50); deník od 1. 11. měl ráno včerejší LUDVIK / LTL, nové až po
+  stažení v NT8 (12:27–19:39). Oprava: LUDVIK a NS / LTL = soubor dne z XML, jinak poslední verze dne v deníku, platí od začátku seance.
+- Dopad (ES, 371 dnů): jiné LUDVIK / LTL u 1 927 obchodů ve 44 dnech; bez filtru beze změny, SL vždy za hladinou −0,138 → −0,137 R na obchod,
+  filtr SL za LTL −0,062 → −0,044 R na obchod.
+- Mimo zadání, rozhodl Claude (Adamovi položena otázka): VWAP od začátku obchodního dne (0:00 Berlín), odchylky = objemově vážená σ
+  typické ceny, ±1, 2, 3. Ověřeno proti surovým svíčkám na 255 obchodech, 0 neshod.

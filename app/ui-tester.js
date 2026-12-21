@@ -138,7 +138,12 @@
   const zoomBox = () => `<select data-st="zoom|v" title="Šířka grafu">${[[1, 'graf 1×'], [2, 'graf 2×'], [4, 'graf 4×']].map(([k, l]) => `<option value="${k}"${k === st.zoom ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
   function ltaSource(z) {
     if (!z.ltaFrom) return 'LTA úrovně pro tenhle den v datech nejsou.';
-    return z.ltaFrom.files ? `LTA ze souboru ${esc(z.ltaFrom.files.join(', '))}.` : `LTA z archivu deníku, verze uložená ${esc(new Date(z.ltaFrom.journal).toLocaleString('cs-CZ', { timeZone: 'Europe/Berlin', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }))}.`;
+    const f = z.ltaFrom, pub = f.published || {}, when = t => new Date(t).toLocaleString('cs-CZ', { timeZone: 'Europe/Berlin', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const parts = [];
+    if (f.files.length) parts.push(`ze souboru ${f.files.join(', ')}`);
+    if (Object.values(pub).includes('journal')) parts.push(`${Object.keys(pub).filter(k => pub[k] === 'journal').map(k => (k === 'NS_LTL' ? 'NS / LTL' : k)).join(' a ')} z poslední verze dne v deníku`);
+    if (f.journal) parts.push(`ostatní LTA z verze deníku uložené ${when(f.journal)}`);
+    return `LTA: ${esc(parts.join(', '))}. Vydané zóny (LUDVIK, NS / LTL) platí celý svůj den, jiný den se nikdy nebere.`;
   }
   function levelTable(z, show) {
     const rows = z.levels.filter(x => show.includes(x.kind)).sort((a, b) => b.hi - a.hi).map(x => `<tr><td class="zc-${ZC.cls(x.kind)}"><span class="zc-legend" style="display:inline;margin:0"><i></i></span>${esc(ST.KIND_LABEL[x.kind])}</td><td>${esc(ZC.nameOf(x))}</td><td class="num mono">${price(x.lo)}</td><td class="num mono">${price(x.hi)}</td><td class="num">${num(Math.round((x.hi - x.lo) * 100) / 100)}</td></tr>`).join('');

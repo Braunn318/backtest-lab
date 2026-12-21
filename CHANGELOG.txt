@@ -1,3 +1,10 @@
+## 0.5.215 - 2026-12-21
+- Vydané zóny (LUDVIK, NS / LTL) platí jen pro svůj den, celý den. Dřív se při chybějícím souboru vzal až 2 dny starý (20 dnů) a v deníku
+  od 1. 11. platily ráno ještě včerejší zóny, dokud si NT8 nové nestáhl. Den bez souboru teď zóny nemá. Týká se testeru i M2 retestu.
+- Nové hladiny VWAP a odchylky ±1, ±2, ±3σ (od začátku obchodního dne) pro SL za hladinou, filtr SL za hladinou a graf.
+- Graf a tabulka ukazují, odkud jsou zóny dne (soubor, nebo poslední verze dne v deníku).
+- Testy: 350.
+
 ## 0.5.214 - 2026-12-21
 - Strategy tester: nová karta „Zóny a hladiny v grafu“. Vybereš den a čas a vidíš všechny zóny (LUDVIK, NS / LTL, Gamma, ID, W, M…, HVN,
   LVN, VPOC, VA) na jejich cenách, tabulku cen a soubor, ze kterého jsou. Stejné zóny jsou i v grafu každého obchodu.

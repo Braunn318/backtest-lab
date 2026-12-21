@@ -29,7 +29,7 @@
     ]
   }];
   // SL a cíl jako parametry; 0 u „nejmíň / nejvýš“ = vypnuto.
-  const KINDS = D.LEVEL_KINDS, KIND_LABEL = Object.fromEntries(KINDS.map(k => [k, k.startsWith('lta:') ? 'LTA ' + k.slice(4) : { VPOC30: 'VPOC 30M', pVPOC30: 'VPOC 30M minulých dnů', pVPOC: 'VPOC minulých dnů', VA30: 'VA 30M', pVA: 'VA minulých dnů', HVN: 'HVN', pHVN: 'HVN minulých dnů', LVN: 'LVN', pLVN: 'LVN minulých dnů' }[k]]));
+  const KINDS = D.LEVEL_KINDS, KIND_LABEL = Object.fromEntries(KINDS.map(k => [k, k.startsWith('lta:') ? 'LTA ' + k.slice(4) : { VPOC30: 'VPOC 30M', pVPOC30: 'VPOC 30M minulých dnů', pVPOC: 'VPOC minulých dnů', VA30: 'VA 30M', pVA: 'VA minulých dnů', HVN: 'HVN', pHVN: 'HVN minulých dnů', LVN: 'LVN', pLVN: 'LVN minulých dnů', VWAP: 'VWAP', VWAP1: 'VWAP ±1σ', VWAP2: 'VWAP ±2σ', VWAP3: 'VWAP ±3σ' }[k]]));
   const KIND_OPTIONS = KINDS.map(k => [k, KIND_LABEL[k]]), KIND_DEF = ['lta:LUDVIK', 'lta:NS / LTL', 'HVN', 'LVN'];
   const STOPS = [['S1', 'pod M2'], ['level', 'pod M2 a vždy za hladinou'], ['S3', 'pod testovací svíčkou'], ['fix', 'pevná vzdálenost od vstupu']];
   const TARGETS = [['r', 'násobek rizika (R)'], ...S.TARGETS.filter(t => t.kind !== 'r').map(t => [t.key, t.label])];

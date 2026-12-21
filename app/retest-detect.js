@@ -242,13 +242,14 @@
       if (h.va) va30.push({ lo: h.va.val, hi: h.va.vah, end: h.end });
       for (const v of h.vpoc) vpoc30.push({ lo: v, hi: v, end: h.end });
     }
-    let pv = 0, vol = 0, high = -Infinity, low = Infinity;
+    let pv = 0, pv2 = 0, vol = 0, high = -Infinity, low = Infinity;
     for (let k = 0; k <= i; k++) {
-      pv += (d.h[k] + d.l[k] + d.c[k]) / 3 * d.v[k]; vol += d.v[k];
+      const tp = (d.h[k] + d.l[k] + d.c[k]) / 3;
+      pv += tp * d.v[k]; pv2 += tp * tp * d.v[k]; vol += d.v[k];
       if (d.h[k] > high) high = d.h[k];
       if (d.l[k] < low) low = d.l[k];
     }
-    const s = { i, hvn, lvn: p.needZone === false ? lvnZones(prof, sm, median, p.lvnK) : [], va30, vpoc30, day: vaOf(d, prof, p.vaPct), vwap: vol > 0 ? pv / vol : null, high, low, strength, touched };
+    const s = { i, hvn, lvn: p.needZone === false ? lvnZones(prof, sm, median, p.lvnK) : [], va30, vpoc30, day: vaOf(d, prof, p.vaPct), vwap: vol > 0 ? pv / vol : null, vwapSd: vol > 0 ? Math.sqrt(Math.max(0, pv2 / vol - (pv / vol) ** 2)) : null, high, low, strength, touched };
     d.memo.set(i, s);
     return s;
   }
@@ -438,11 +439,17 @@
     return list.sort((a, b) => a.gap - b.gap || (a.hi - a.lo) - (b.hi - b.lo));
   }
   // Druhy hladin testeru; pořadí = číslo druhu v levelsUnder.
-  const LEVEL_KINDS = [...LTA_GROUPS.map(g => 'lta:' + g[0]), 'lta:jiné', 'VPOC30', 'pVPOC30', 'pVPOC', 'VA30', 'pVA', 'HVN', 'pHVN', 'LVN', 'pLVN'];
+  const LEVEL_KINDS = [...LTA_GROUPS.map(g => 'lta:' + g[0]), 'lta:jiné', 'VPOC30', 'pVPOC30', 'pVPOC', 'VA30', 'pVA', 'HVN', 'pHVN', 'LVN', 'pLVN', 'VWAP', 'VWAP1', 'VWAP2', 'VWAP3'];
   // Všechny hladiny známé na konci svíčky i: { kind, type, name, group, lo, hi, age } v ticích.
   function levelsAt(d, i, p) {
     const s = stateAt(d, i, p), out = [];
     const add = (type, z) => out.push({ kind: type === 'LTA' ? 'lta:' + z.group : type, type, name: z.name || null, group: z.group || null, lo: z.lo, hi: z.hi, age: z.age || 0, end: z.end || null });
+    // VWAP dne od začátku seance a odchylky ±1, 2, 3 σ (objemově vážená směrodatná odchylka typické ceny), zaokrouhleno na tick.
+    if (s.vwap !== null) {
+      const vw = (type, name, v) => add(type, { lo: Math.round(v), hi: Math.round(v), name });
+      vw('VWAP', 'VWAP', s.vwap);
+      for (const k of [1, 2, 3]) { vw('VWAP' + k, `VWAP +${k}σ`, s.vwap + k * s.vwapSd); vw('VWAP' + k, `VWAP −${k}σ`, s.vwap - k * s.vwapSd); }
+    }
     s.va30.forEach(z => add('VA30', z)); s.vpoc30.forEach(z => add('VPOC30', z)); s.hvn.forEach(z => add('HVN', z)); s.lvn.forEach(z => add('LVN', z));
     for (const z of d.prior || []) add(z.type, z);
     const v = ltaAt(d.lta, d.end[i]);

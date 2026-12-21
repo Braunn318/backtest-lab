@@ -17,7 +17,7 @@ test('parseLevels: název bez čísla dne, zóna v ticích, pořadí atributů n
   assert.deepEqual(l, [{ source: 's', instrument: 'ES 09-26', root: 'ES', name: 'LUDVIK', price: 7288.05, zoneLower: 16, zoneUpper: 17 }, { source: 's', instrument: '@XAUUSD', root: 'XAUUSD', name: 'NS100', price: 4000 }]);
 });
 
-test('archiv: soubor dne platí celý svůj den, nejvýš 2 pracovní dny zpět, prázdný soubor nahradí předchozí', () => {
+test('archiv: soubor dne platí celý svůj den, jiný den se nebere', () => {
   const fs = fakeFs({
     'Ludvik_NT8_11.9.2026.xml': xml(level('ES 09-26', 7000, '11 LUDVIK', 4, 4)),
     'Ludvik_NT8_14.9.2026.xml': xml(level('NQ 09-26', 1, '14 LUDVIK')),
@@ -28,13 +28,14 @@ test('archiv: soubor dne platí celý svůj den, nejvýš 2 pracovní dny zpět,
   const a = LX.listArchive(fs, 'd');
   assert.deepEqual(a.map(x => x.family + ' ' + x.day), ['LUDVIK 2026-09-11', 'LUDVIK 2026-09-14', 'NS_LTL 2026-09-14', 'LUDVIK 2026-09-15']);
   const lta = LX.readLevels(fs, LX.filesFor(a, '2026-09-15'), 'ES', 'ES 09-26', '2026-09-14T22:00:00Z');
-  assert.deepEqual(lta.versions.map(v => [v.from, v.levels.map(x => x.price).sort()]), [['2026-09-14T22:00:00Z', [7100, 9999]]]);
+  assert.deepEqual(lta.versions.map(v => [v.from, v.levels.map(x => x.price).sort()]), [['2026-09-14T22:00:00Z', [9999]]]);
   assert.ok(!LX.filesFor(a, '2026-09-14').some(x => x.day > '2026-09-14'), 'pozdější soubor nikdy');
   assert.deepEqual(LX.filesFor(a, '2026-09-11').map(x => x.day), ['2026-09-11']);
-  assert.equal(LX.filesFor(a, '2026-09-25').length, 0);
+  assert.equal(LX.filesFor(a, '2026-09-16').length, 0, 'den bez souboru nemá zóny, ani předchozí');
   assert.equal(LX.readLevels(fs, [], 'ES', 'ES 09-26', 'x'), null);
-  const z = D.ltaZones({ root: 'MES', instrumentFull: 'MES 09-26', lta }, 0.25, { ltaWidth: 4 })[0].zones;
-  assert.deepEqual(z.map(x => x.group + ' ' + x.lo + ' ' + x.hi).sort(), ['LUDVIK 39992 40000', 'NS / LTL 28396 28404']);
+  const lta14 = LX.readLevels(fs, LX.filesFor(a, '2026-09-14'), 'ES', 'ES 09-26', '2026-09-13T22:00:00Z');
+  const z = D.ltaZones({ root: 'MES', instrumentFull: 'MES 09-26', lta: lta14 }, 0.25, { ltaWidth: 4 })[0].zones;
+  assert.deepEqual(z.map(x => x.group + ' ' + x.lo + ' ' + x.hi).sort(), ['NS / LTL 28396 28404']);
 });
 
 test('archiv: soubor jen s jiným kontraktem se přeskočí, NS_LTL a NS_LTL50 jsou jedna rodina', () => {
@@ -44,7 +45,7 @@ test('archiv: soubor jen s jiným kontraktem se přeskočí, NS_LTL a NS_LTL50 j
     'NS_LTL_NT8_18.5.2026.xml': xml(level('ES 06-26', 6000, '18 NS100')),
     'NS_LTL50_NT8_19.5.2026.xml': xml(level('ES 06-26', 6100, '19 NS100'))
   });
-  const files = LX.filesFor(LX.listArchive(fs, 'd'), '2026-05-20');
+  const list = LX.listArchive(fs, 'd'), files = [...LX.filesFor(list, '2026-05-19'), ...LX.filesFor(list, '2026-05-18')];
   assert.deepEqual(LX.readLevels(fs, files, 'ES', 'ES 06-26', 'x').versions[0].levels.map(l => l.price).sort(), [6100, 7000]);
   assert.equal(LX.readLevels(fs, files, 'ES', 'ES 12-26', 'x'), null);
 });
@@ -71,7 +72,7 @@ test('ZIP z Discordu: otisk v názvu, podsložka, doplní složku, prázdný sou
   const fs = { readdirSync: () => Object.keys(dir), statSync: f => ({ size: f === 'z.zip' ? zip.length : dir[path.basename(f)].length, mtimeMs: 1 }), readFileSync: f => (f === 'z.zip' ? zip : dir[path.basename(f)]) };
   const a = LX.listArchive(fs, 'd', 'z.zip');
   assert.deepEqual(a.map(x => [x.family, x.day, !!x.zip]), [['LUDVIK', '2026-09-14', true], ['NS_LTL', '2026-09-14', false], ['LUDVIK', '2026-09-15', true]]);
-  const lta = LX.readLevels(fs, LX.filesFor(a, '2026-09-15'), 'ES', 'ES 09-26', 'x');
+  const lta = LX.readLevels(fs, [...LX.filesFor(a, '2026-09-15'), ...LX.filesFor(a, '2026-09-14')], 'ES', 'ES 09-26', 'x');
   assert.deepEqual(lta.versions[0].levels.map(l => l.price).sort(), [7050, 7100]);
   assert.deepEqual(lta.from, ['Ludvik_NT8_15.9.2026-ab.xml', 'NS_LTL50_NT8_14.9.2026.xml']);
   assert.deepEqual(LX.listArchive({ statSync: () => ({ size: 3, mtimeMs: 2 }), readFileSync: () => Buffer.from('abc') }, null, 'spatny.zip'), []);
@@ -84,4 +85,20 @@ test('místní kopie úrovní NT8 (Local) se nebere, když je tentýž soubor i 
   assert.deepEqual(z(l('System/WVA_NT8.xml', 7000), l('Local/LUDVIK_NT8.xml', 6000)), [7000, 6000], 'jen místní = platí');
   const two = D.ltaZones({ root: 'ES', instrumentFull: 'ES 12-26', lta: { versions: [{ from: '2026-11-19T08:00:00Z', levels: [l('System/LUDVIK_NT8.xml', 7000)] }, { from: '2026-11-19T12:00:00Z', levels: [l('Local/LUDVIK_NT8.xml', 6000)] }] } }, 0.25, { ltaWidth: 0 });
   assert.deepEqual(two.map(v => v.zones.map(x => x.price)), [[7000], []], 'System v jiné verzi dne stačí');
+});
+
+test('vydané zóny platí celý svůj den: soubor dne, jinak poslední verze deníku; ostatní úrovně po verzích', () => {
+  const l = (source, price) => ({ source, instrument: 'ES 12-26', root: 'ES', name: 'X', price });
+  const journal = { versions: [
+    { from: '2026-12-10T07:46:00Z', levels: [l('System/LUDVIK_NT8.xml', 1), l('System/NS_LTL50_NT8.xml', 2), l('System/Gamma_NT8.xml', 3)] },
+    { from: '2026-12-10T17:31:00Z', levels: [l('System/LUDVIK_NT8.xml', 11), l('System/NS_LTL50_NT8.xml', 12), l('System/Gamma_NT8.xml', 13)] }] };
+  const day = '2026-12-09T23:00:00Z', P = r => r.versions.map(v => [v.from, v.levels.map(x => x.price).sort((a, b) => a - b)]);
+  const a = LX.publishedForDay(journal, null, day);
+  assert.deepEqual(P(a), [[day, [11, 12]], ['2026-12-10T07:46:00Z', [3, 11, 12]], ['2026-12-10T17:31:00Z', [11, 12, 13]]]);
+  assert.deepEqual(a.published, { LUDVIK: 'journal', NS_LTL: 'journal' });
+  const xml = { from: ['Ludvik_NT8_10.12.2026.xml'], versions: [{ from: day, levels: [l('Archiv/LUDVIK_NT8.xml', 21)] }] };
+  const b = LX.publishedForDay(journal, xml, day);
+  assert.deepEqual(P(b)[2], ['2026-12-10T17:31:00Z', [12, 13, 21]]);
+  assert.deepEqual(b.published, { LUDVIK: 'xml', NS_LTL: 'journal' });
+  assert.equal(LX.publishedForDay({ versions: [] }, null, day), null);
 });

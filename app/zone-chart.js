@@ -13,9 +13,9 @@
   const hhmm = ms => BERLIN.format(new Date(ms));
   const price = v => v.toFixed(2).replace('.', ',');
   // Třída barvy druhu hladiny.
-  const cls = kind => (kind === 'lta:LUDVIK' ? 'ludvik' : kind === 'lta:NS / LTL' ? 'ltl' : kind === 'lta:Gamma' ? 'gamma' : kind.startsWith('lta:') ? 'other' : kind.replace(/^p/, '').replace(/30$/, '').toLowerCase());
+  const cls = kind => (/^VWAP/.test(kind) ? 'vwap' : kind === 'lta:LUDVIK' ? 'ludvik' : kind === 'lta:NS / LTL' ? 'ltl' : kind === 'lta:Gamma' ? 'gamma' : kind.startsWith('lta:') ? 'other' : kind.replace(/^p/, '').replace(/30$/, '').toLowerCase());
   const SHORT = { VPOC30: 'VPOC 30M', pVPOC30: 'VPOC 30M', pVPOC: 'VPOC dne', VA30: 'VA 30M', pVA: 'VA dne', HVN: 'HVN', pHVN: 'HVN', LVN: 'LVN', pLVN: 'LVN' };
-  const nameOf = z => (z.type === 'LTA' ? (z.group === 'NS / LTL' ? 'LTL ' : '') + (z.name || z.group) : SHORT[z.type]) + (z.age ? (z.age === 1 ? ' včera' : ` −${z.age} d`) : '');
+  const nameOf = z => (/^VWAP/.test(z.type) ? z.name : z.type === 'LTA' ? (z.group === 'NS / LTL' ? 'LTL ' : '') + (z.name || z.group) : SHORT[z.type]) + (z.age ? (z.age === 1 ? ' včera' : ` −${z.age} d`) : '');
 
   // o = { bars: [[konec ms, O, H, L, C]], tick, levels, show: [druhy], main: [druhy], zoom, trade?: { side, m2Low, m2High, t, entryT, entry, sl, target } }
   function svg(o) {

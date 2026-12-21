@@ -17,7 +17,7 @@ function row(i, { di = i, side = 'long', r = 1, closePoc = 2, delta = 50, volK =
   const R = new Float64Array(S.TARGETS.length).fill(NaN);
   R[TI] = r;
   const sim = S.ENTRIES.map(() => S.STOPS.map(() => ({ R })));
-  return { idx: i, di, day: '2026-11-' + String(2 + (di % 25)).padStart(2, '0'), side, testNo, ctx: { zoneTest: 0, ...ctx }, sig: { t, close, delta, closePoc, volK }, entries: { A: { filled: true, at, signalAt: at, price: close } }, sim };
+  return { idx: i, di, day: '2026-11-' + String(2 + (di % 25)).padStart(2, '0'), side, testNo, ctx: { vwap: 0, ...ctx }, sig: { t, close, delta, closePoc, volK }, entries: { A: { filled: true, at, signalAt: at, price: close } }, sim };
 }
 const opts = (dayCount, split) => ({ dayCount, split, tick: 0.25, seed: 7 });
 const noEma = () => ({ ends: new Float64Array(0), ema: new Float64Array(0) });
@@ -28,7 +28,7 @@ test('clean: výchozí M2 + OF, S1, 1:2, neznámé filtry pryč, rozsah se srovn
   assert.equal(c.stop, 'S1');
   assert.equal(c.target, 'r2');
   assert.deepEqual(c.sp, { closePoc: 1, delta: 'any', deltaMin: 0, volK: 0, testMax: 10 });
-  const d = ST.clean({ sp: { closePoc: { from: 9, to: 2, step: 0 }, delta: 'xx' }, filters: [{ type: 'nope' }, { type: 'ema', period: '20', scope: 'short' }, { type: 'ctx', dim: 'zoneTest', bucket: 7 }] });
+  const d = ST.clean({ sp: { closePoc: { from: 9, to: 2, step: 0 }, delta: 'xx' }, filters: [{ type: 'nope' }, { type: 'ema', period: '20', scope: 'short' }, { type: 'ctx', dim: 'vwap', bucket: 7 }] });
   assert.deepEqual(d.sp.closePoc, { from: 2, to: 9, step: 1 });
   assert.equal(d.sp.delta, 'any');
   assert.equal(d.filters.length, 2);
@@ -87,10 +87,10 @@ test('filtr EMA: sklon a cena ve směru obchodu, short zrcadlově, scope', () =>
 });
 
 test('filtr kontextu a času, vypnutý filtr nic nedělá', () => {
-  const r = row(0, { ctx: { zoneTest: 1 }, at: '15:41' });
-  assert.equal(ST.passes({ type: 'ctx', on: true, scope: 'all', dim: 'zoneTest', bucket: 1 }, r), true);
-  assert.equal(ST.passes({ type: 'ctx', on: true, scope: 'all', dim: 'zoneTest', bucket: 0 }, r), false);
-  assert.equal(ST.passes({ type: 'ctx', on: false, scope: 'all', dim: 'zoneTest', bucket: 0 }, r), true);
+  const r = row(0, { ctx: { vwap: 1 }, at: '15:41' });
+  assert.equal(ST.passes({ type: 'ctx', on: true, scope: 'all', dim: 'vwap', bucket: 1 }, r), true);
+  assert.equal(ST.passes({ type: 'ctx', on: true, scope: 'all', dim: 'vwap', bucket: 0 }, r), false);
+  assert.equal(ST.passes({ type: 'ctx', on: false, scope: 'all', dim: 'vwap', bucket: 0 }, r), true);
   assert.equal(ST.passes({ type: 'time', on: true, scope: 'all', from: '15:40', to: '16:00' }, r), true, 'svíčka končící 15:41 začala 15:40');
   assert.equal(ST.passes({ type: 'time', on: true, scope: 'all', from: '15:41', to: '16:00' }, r), false);
 });
@@ -110,11 +110,11 @@ test('signál M2 + OF: zavření nad VPOC, delta ve směru / proti, objem, čís
 test('run: verdikt, výběr × ověření, co udělal každý filtr', () => {
   // 60 dnů, v každém 1 long (+1 R, na netestované zóně) a 1 short (−1 R, na testované).
   const rows = [];
-  for (let d = 0; d < 60; d++) { rows.push(row(rows.length, { di: d, r: 1, ctx: { zoneTest: 0 } })); rows.push(row(rows.length, { di: d, side: 'short', r: -1, ctx: { zoneTest: 1 } })); }
+  for (let d = 0; d < 60; d++) { rows.push(row(rows.length, { di: d, r: 1, ctx: { vwap: 0 } })); rows.push(row(rows.length, { di: d, side: 'short', r: -1, ctx: { vwap: 1 } })); }
   const base = ST.run(rows, noEma, {}, opts(60, 36));
   assert.equal(base.stats.all.n, 120);
   assert.equal(base.stats.all.mean, 0);
-  const f = ST.run(rows, noEma, { filters: [{ type: 'ctx', dim: 'zoneTest', bucket: 0 }, { type: 'time', from: '00:00', to: '23:59' }] }, opts(60, 36));
+  const f = ST.run(rows, noEma, { filters: [{ type: 'ctx', dim: 'vwap', bucket: 0 }, { type: 'time', from: '00:00', to: '23:59' }] }, opts(60, 36));
   assert.equal(f.stats.all.n, 60);
   assert.equal(f.stats.is.n, 36);
   assert.equal(f.stats.oos.n, 24);
@@ -190,4 +190,60 @@ test('filtr Market Profile: hodnoty, neznámé neprojde, text', () => {
   assert.equal(ST.passes(c.filters[0], row(0, { side: 'short', ctx: { ib: 0 } })), true);
   assert.match(ST.filterText(c.filters[0]), /Initial Balance: mimo IB ve směru/);
   assert.ok(ST.CTX_DIMS.every(d => !d.mp));
+});
+
+// ------------------------------------------------------------- 0.5.212: hodiny a hladiny
+
+const lvRow = (i, lv, over = {}) => ({ ...row(i, over), lv, known: over.known || ['LUDVIK', 'Gamma'] });
+
+test('filtr Hladiny: skupina, vzdálenost, stav, „není u M2“ a den bez úrovní', () => {
+  const f = over => ST.clean({ filters: [{ type: 'level', ...over }] }).filters[0];
+  const r = lvRow(0, [{ type: 'LTA', group: 'LUDVIK', gap: 5, tested: false }, { type: 'VPOC30', gap: 0, tested: true }, { type: 'HVN', gap: 0, tested: null }]);
+  const pass = (over, x = r) => ST.passes(f(over), x);
+  assert.equal(pass({ level: 'lta' }), true);
+  assert.equal(pass({ level: 'lta:LUDVIK', dist: 4 }), false, 'dál než 4 ticky');
+  assert.equal(pass({ level: 'lta:LUDVIK', dist: 5 }), true);
+  assert.equal(pass({ level: 'lta:LUDVIK', state: 'tested' }), false);
+  assert.equal(pass({ level: 'lta:LUDVIK', state: 'fresh' }), true);
+  assert.equal(pass({ level: 'lta:Gamma' }), false);
+  assert.equal(pass({ level: 'lta:Gamma', has: 'no' }), true, 'gamma v datech je, jen není u M2');
+  assert.equal(pass({ level: 'lta:W', has: 'no' }), false, 'úroveň v datech dne není = neznámé');
+  assert.equal(pass({ level: 'lta', has: 'no' }, lvRow(1, [], { known: [] })), false);
+  assert.equal(pass({ level: 'VPOC30', state: 'tested' }), true);
+  assert.equal(pass({ level: 'HVN', state: 'fresh' }), false, 'stav HVN je neznámý');
+  assert.equal(f({ level: 'xx', dist: 999 }).dist, ST.LEVEL_MAX);
+});
+
+test('staré filtry zón z Kontextu se převedou na Hladiny, ostatní zónové vypadnou', () => {
+  const c = ST.clean({ filters: [{ type: 'ctx', dim: 'zoneType', bucket: 7, scope: 'long' }, { type: 'ctx', dim: 'ltaGroup', bucket: 0, on: false }, { type: 'ctx', dim: 'vpocNear', bucket: 0 }, { type: 'ctx', dim: 'zoneAge', bucket: 1 }, { type: 'ctx', dim: 'vwap', bucket: 1 }] });
+  assert.deepEqual(c.filters.map(x => [x.type, x.level || x.dim, x.has || null, x.scope, x.on]), [['level', 'lta', 'yes', 'long', true], ['level', 'lta:LUDVIK', 'yes', 'all', false], ['level', 'VPOC30', 'no', 'all', true], ['ctx', 'vwap', null, 'all', true]]);
+  assert.ok(!ST.CTX_DIMS.some(d => d.key === 'zoneType'));
+});
+
+test('víc obchodních hodin se sčítá, podle směru; tabulka po hodinách filtr hodin ignoruje', () => {
+  const rows = [row(0, { at: '15:31' }), row(1, { at: '16:30' }), row(2, { at: '16:31', r: -1 }), row(3, { at: '19:00' }), row(4, { at: '19:00', side: 'short' })];
+  const cfg = { filters: [{ type: 'time', from: '15:30', to: '16:30' }, { type: 'time', from: '18:30', to: '19:30', scope: 'long' }] };
+  const x = ST.run(rows, noEma, cfg, opts(5, 3));
+  assert.deepEqual(x.trades.map(t => t.idx), [0, 1, 3], 'signál 16:30 = svíčka začala 16:29; short druhé hodiny nemá');
+  assert.deepEqual(x.hours.map(h => [h.from, h.to, h.stats.all.n, h.used]), [['15:30', '16:30', 2, 2], ['16:30', '17:30', 1, 0], ['18:30', '19:30', 2, 1]]);
+  assert.equal(x.hours[1].stats.all.mean, -1);
+});
+
+test('žádný obchod = jasná věta; hodiny dat a parametry workeru', () => {
+  const x = ST.run([lvRow(0, [])], noEma, { filters: [{ type: 'level', level: 'lta' }] }, opts(1, 1));
+  assert.match(x.verdict.text, /nevyhověl žádný/);
+  assert.equal(x.steps[0].alone.all.n, 0);
+  assert.deepEqual(ST.clean({ hours: { from: '15:30', to: '15:40' } }).hours, ST.HOURS);
+  assert.deepEqual(ST.clean({ hours: { from: '14:00', to: '21:00' } }).hours, { from: '14:00', to: '21:00' });
+  const p = ST.dataParams({ root: 'ES', window: 'rth', zoneSource: 'profile', maxZoneGap: 8 }, {});
+  assert.deepEqual([p.root, p.window, p.winFrom, p.winTo, p.zoneSource, p.maxZoneGap], ['ES', 'fixed', '08:00', '22:00', 'both', 40]);
+});
+
+test('jedna signální svíčka přes víc M2 = jeden obchod podle nejnovější M2, která projde filtry', () => {
+  const at = T0, near = [{ type: 'VPOC30', gap: 0, tested: false }];
+  const rows = [{ ...lvRow(0, near, { t: at, r: -1 }), t: { m2: 1 }, di: 0, day: 'd' }, { ...lvRow(1, [], { t: at, r: 2 }), t: { m2: 5 }, di: 0, day: 'd' }, { ...lvRow(2, [], { t: at, side: 'short' }), t: { m2: 3 }, di: 0, day: 'd' }];
+  assert.deepEqual(ST.run(rows, noEma, {}, opts(1, 1)).trades.map(t => t.idx), [1, 2]);
+  const f = ST.run(rows, noEma, { filters: [{ type: 'level', level: 'VPOC30' }] }, opts(1, 1));
+  assert.deepEqual(f.trades.map(t => t.idx), [0], 'nejnovější M2 bez hladiny nesmí obchod s hladinou schovat');
+  assert.equal(f.baseStats.all.n, 2);
 });

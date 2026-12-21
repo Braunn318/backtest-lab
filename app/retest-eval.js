@@ -101,10 +101,8 @@
     return n === 60 ? side(lo, hi) : null;
   }
 
-  // Koše jednoho výskytu. Vše krom test:true se bere k poslední svíčce PŘED testem.
-  function contextOf(d, o, p, bg) {
-    const b = o.test - 1, T = o.test, s = D.stateAt(d, b, p), sign = d.sign, out = {};
-    out.side = sign > 0 ? 0 : 1;
+  const ZONE_DIMS = ['zoneType', 'ltaGroup', 'zoneAge', 'hvnNear', 'vpocNear', 'zoneStrength', 'zoneTest', 'zoneDist', 'zonesMore'];
+  function zoneContext(o, out) {
     out.zoneType = ZONE_TYPES[o.zone.type];
     out.zoneAge = o.zone.type === 'LTA' ? null : Math.min(2, o.zone.age || 0);
     out.ltaGroup = o.zone.type === 'LTA' ? D.LTA_GROUPS.indexOf(o.zone.group) : null;
@@ -116,6 +114,15 @@
     out.zoneTest = o.zone.tested === null ? null : o.zone.tested ? 1 : 0;
     out.zoneDist = o.zone.overlap ? 0 : 1 + band(o.zone.gap, [8, 20, 40]);
     out.zonesMore = band(o.zonesMore, [0, 2]);
+  }
+
+  // Koše jednoho výskytu. Vše krom test:true se bere k poslední svíčce PŘED testem.
+  function contextOf(d, o, p, bg) {
+    const b = o.test - 1, T = o.test, s = D.stateAt(d, b, p), sign = d.sign, out = {};
+    out.side = sign > 0 ? 0 : 1;
+    // Strategy tester zónu u M2 nevyžaduje (p.needZone === false): hladiny filtruje z row.lv, koše zóny jsou neznámé.
+    if (o.zone) zoneContext(o, out);
+    else for (const k of ZONE_DIMS) out[k] = null;
     const height = o.hi - o.lo;
     out.height = band(height, [8, 16]);
     out.pullback = band(o.pullback / Math.max(1, height), [1, 2, 4]);
@@ -130,8 +137,8 @@
     out.weekday = new Date(d.day + 'T12:00:00Z').getUTCDay();
     const openKnown = bg.open !== null && bg.openIdx <= b, open = openKnown ? bg.open * sign : null;
     out.openVa = null;
-    if (openKnown && bg.prev && bg.prev.va) {
-      const y = bg.prev;
+    if (openKnown && bg.prev && bg.vaPrev) {
+      const y = { hi: bg.prev.hi, lo: bg.prev.lo, va: bg.vaPrev };
       if (bg.open > y.hi || bg.open < y.lo) out.openVa = 3;
       else if (bg.open >= y.va.val && bg.open <= y.va.vah) out.openVa = 0;
       else out.openVa = (bg.open > y.va.vah) === (sign > 0) ? 1 : 2;
@@ -157,7 +164,7 @@
   const hhmm = ms => D.berlin(ms).slice(11);
 
   // VA předchozího obchodního dne pro posun VA: stejný výpočet jako dnešní (chybějící půlhodiny z minut), jen celý den,
-  // stejný kontrakt, svátek CME se přeskočí. openVa bere dál prev.va (vstupuje do konstelací M2 retestu).
+  // stejný kontrakt, svátek CME se přeskočí. Bere ji i openVa (od 0.5.212).
   function prevVaOf(levels, d) {
     let want = prevWeekday(d.day);
     while (closedDay(want)) want = prevWeekday(want);
@@ -192,7 +199,7 @@
       if (!d.ok) { if (inRange) excluded.push({ day: d.day, reason: d.reason }); continue; }
       const bg = { ...dayBackground(d, history), vaPrev: prevVaOf(levels, d) };
       history.push(daySummary(d, p));
-      if (d.noLta) { if (inRange) excluded.push({ day: d.day, reason: d.noLta }); continue; }
+      if (d.noLta && p.needZone !== false) { if (inRange) excluded.push({ day: d.day, reason: d.noLta }); continue; }
       if (inRange) days.push({ d, bg });
     }
     return { days, excluded, bars, nullBars };
@@ -221,17 +228,18 @@
   function rowOf(d, o, p, bg, di) {
     const price = x => x * d.sign * d.tick;
     const { entries } = S.entriesOf(d, o, p);
-    const sim = S.ENTRIES.map(e => S.STOPS.map(s => S.simulate(d, o, p, entries[e.key], s.key)));
+    const sim = S.ENTRIES.map(e => (p.onlyEntry && e.key !== p.onlyEntry ? null : S.STOPS.map(s => S.simulate(d, o, p, entries[e.key], s.key))));
     const z = o.zone;
     const short = d.sign < 0;
     return {
       di, day: o.day, side: o.side, testNo: o.testNo, testT: d.end[o.test],
       // Konce svíček (ms UTC) pro graf výskytu.
       t: { m2: d.end[o.m2], confirm: d.end[o.confirm], test: d.end[o.test], end: d.end[o.validEnd] },
+      ...(p.needZone === false ? { lv: o.zones.map(x => ({ type: x.type, group: x.group, name: x.name, age: x.age, gap: x.gap, tested: x.tested, lo: short ? price(x.hi) : price(x.lo), hi: short ? price(x.lo) : price(x.hi) })) } : null),
       zonesAll: o.zones.slice(0, 6).map(x => ({ type: x.type, name: x.name, age: x.age || 0, lo: short ? price(x.hi) : price(x.lo), hi: short ? price(x.lo) : price(x.hi) })),
       m2At: hhmm(d.end[o.m2]), confirmAt: hhmm(d.end[o.confirm]), testAt: hhmm(d.end[o.test]),
       m2Low: short ? price(o.hi) : price(o.lo), m2High: short ? price(o.lo) : price(o.hi),
-      zone: { type: z.type, name: z.name, group: z.group, age: z.age || 0, from: z.from || null, lo: short ? price(z.hi) : price(z.lo), hi: short ? price(z.lo) : price(z.hi), strength: z.strength, tested: z.tested, overlap: z.overlap, gap: z.gap },
+      zone: z && { type: z.type, name: z.name, group: z.group, age: z.age || 0, from: z.from || null, lo: short ? price(z.hi) : price(z.lo), hi: short ? price(z.lo) : price(z.hi), strength: z.strength, tested: z.tested, overlap: z.overlap, gap: z.gap },
       testVpoc: Number.isNaN(d.vpHi[o.test]) ? null : d.c[o.test] - d.vpHi[o.test],
       pullback: o.pullback, height: o.hi - o.lo, bigS1: (o.hi - o.lo + 1) * d.tick > p.s1MaxPoints, zonesMore: o.zonesMore,
       ctx: contextOf(d, o, p, bg),
@@ -590,5 +598,5 @@
       ...res.top.map((c, i) => [i + 1, LABELS[c.label], c.why, entryLabel(c.e), stopLabel(c.s), csvTarget(c.t), c.text.join(' + ') || 'bez podmínky', c.boot, c.power, ...part(c.is), ...part(c.oos)])]);
   }
 
-  return { DIMS, BASE, ltaOfRoot, zoneLabel, contextOf, dayBackground, daySummary, prepareDays, scan, statsOf, bootstrapLow, splitAt, subsetsOf, search, labelOf, labelText, detailOf, run, weekOf, occurrencesCsv, constellationsCsv, entryLabel, stopLabel, targetLabel, strat, listFor, seeded };
+  return { DIMS, ZONE_DIMS, BASE, ltaOfRoot, zoneLabel, contextOf, dayBackground, daySummary, prepareDays, scan, statsOf, bootstrapLow, splitAt, subsetsOf, search, labelOf, labelText, detailOf, run, weekOf, occurrencesCsv, constellationsCsv, entryLabel, stopLabel, targetLabel, strat, listFor, seeded };
 }));

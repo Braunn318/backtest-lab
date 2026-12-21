@@ -308,11 +308,12 @@ customDataDir deníku; Lab 0.5.203):
 - 0.5.208 (20. 12.): maxZoneGap (výchozí 8 ticků) – zóna nejdál N ticků pod low M2 (zonesFor). 314 testů.
 - 0.5.209 (21. 12.): Strategy tester fáze 1 (viz sekce níže). 324 testů. Vydáno 21. 12. jako v0.5.209-test (Adam „ano, vydat“); čeká na ověření.
 - 0.5.210 (21. 12.): starší LTA zóny z XML archivu (lib/lta-xml.js, views.ltaArchiveDir, jen čtení). 327 testů. Vydáno 21. 12. jako v0.5.210-test (Adam „vydat ano“); čeká na ověření.
-  Soubor dne D platí od D 12:00 Berlín (od 0.5.211; Adam: zveřejňují se většinou dopoledne; v 0.5.210 až od D+1), max 2 pracovní dny zpět, z každé rodiny nejnovější den s KONTRAKTEM dne (NS_LTL = NS_LTL50). Den s archivem deníku má přednost.
+  Soubor dne D platí celý den D (od 0.5.212; Adam: „z archivu jsou zóny platné vždy pro daný den“; v 0.5.211 od 12:00, v 0.5.210 až od D+1), max 2 pracovní dny zpět, z každé rodiny nejnovější den s KONTRAKTEM dne (NS_LTL = NS_LTL50). Den s archivem deníku má přednost.
   Archiv nese jen LUDVIK a NS / LTL, deník od 1. 11. i Gamma, W, M… – výsledky „LTA“ obou období NEJSOU stejný soubor zón.
 - 0.5.211 (21. 12.): filtr Market Profile (DIMS s mp: true – dayVa, ib, vaMove; + openVa). 330 testů. Vydáno 21. 12. jako v0.5.211-test (Adam: „ano, vždy vydat release test“ = trvalý souhlas pro test verze); čeká na ověření.
   mp dimenze NIKDY do subsetsOf / weekContrast (víc pokusů by zvedlo hranici náhody). VA dne = celý den i noc, IB = 60 min RTH.
-  Včerejší VA pro vaMove = bg.vaPrev z D.dayLevels (s doplněnými půlhodinami); prev.va / openVa počítá jen z půlhodin s profilem (známá nepřesnost, oprava změní M2 retest).
+  Včerejší VA pro vaMove = bg.vaPrev z D.dayLevels (s doplněnými půlhodinami); od 0.5.212 ji bere i openVa.
+- 0.5.212 (21. 12.): tester celý den 8–22 h, tabulka po hodinách, filtr Hladiny (level), M2 bez zóny. 336 testů. Test verze.
 
 ## Srozumitelnost (docs/ZADANI_LAB_SROZUMITELNOST.md, 0.5.204, 6. 12.)
 - „Dopad“ zrušen (nedával smysl: zisková skupina mezi ztrátami, číslo větší než celý výsledek). NEVRACET.
@@ -366,6 +367,10 @@ customDataDir deníku; Lab 0.5.203):
   v passes + filterText + test.
 - Texty (Adam 21. 12.): v UI, CSV i reportech NIKDY „výběr / ověření“, ale „starší dny / novější dny“ s daty; u každého R říct
   „průměr na obchod“, nebo „součet“. V kódu a komentářích is / oos (výběr / ověření) zůstává.
+- Data testeru = ST.dataParams(nastavení M2 retestu, cfg): vlastní hodiny (cfg.hours), zoneSource both, maxZoneGap 40; worker přidá needZone: false
+  (M2 bez zóny, hladiny v row.lv přes D.levelsNear, ZONE_DIMS null) a onlyEntry: 'A'. M2 retest needZone nemá, jeho detekce se nemění.
+- Filtr level: den bez úrovně v row.known = neprojde ani „není u M2“. Časové filtry se mezi sebou sčítají (passesAll), ostatní musí platit všechny.
+- Jedna signální svíčka přes víc M2 = jeden obchod (oneTrade, nejnovější M2), až PO filtrech.
 - Konfigurace views.tester (views.js jen hrubá pojistka JSON ≤ 20 kB, tvar čistí ST.clean při čtení).
 
 ## Konvence

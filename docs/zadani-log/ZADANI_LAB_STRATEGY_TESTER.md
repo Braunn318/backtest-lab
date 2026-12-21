@@ -87,3 +87,16 @@ budeme přidávat postupně.“
 - Celá historie: základ 1432 −0,14; bez poplatku −0,05; bez poplatku i skluzu −0,01 → hrubá výhoda nula, ztráta = náklady.
 - LTA zóny (od 1. 1. 2026, 193 dnů): 466 obchodů −0,13; leden – 7. 7. 258 obchodů −0,21.
 - M2 retest, 755 809 konstelací: všech 20 nejlepších má štítek náhoda.
+
+## Dávka 0.5.212 (21. 12. 2026) – hodiny a hladiny
+- Zadání (Adam 21. 12.): „Jako daalší filtr potřebuju přidat časy obchodování: Chceme vědět, jestli setup fungujei v jiných hodinách.“
+  „Co se týká kontextu a hladin, tam tomu teda vůbec nerozumim. Nevybere to žádné obchody, jsou zóny opravdu správně zaneseny do
+  cenových hladin? Vidím na grafu všude jenom VA 30M.“ A k pěti obchodům, kde stroj M2 neviděl: „Tyto obchody vidím a jsou tam správně.“
+- Příčina 1: detektor zahodil M2 bez zóny pod sebou. Ze 5 obchodů měly M2 v datech 4; 10. 12. 18:30 short 7110,50 M2 podle pravidel nemá.
+- Příčina 2: tester bral zdroj zón z M2 retestu, výchozí je jen profil → filtr LTA dal vždy nulu; hlavní zóna byla skoro vždy VA 30M.
+- Ceny LTA: ID HIGH = high předchozího dne přesně (±1 bod) ve 25 z 32 dnů. Zbylé dny mají v archivu starší ID hodnoty
+  (3.–5. 11., 11. 11., 24.–27. 11.: úrovně se v NT8 neobnovily) nebo jiný začátek dne. Ceny a kontrakt sedí, problém je čerstvost dat.
+- Mimo zadání, rozhodl Claude: výchozí den 8:00–22:00, hodiny od :30, vzdálenost hladiny výchozí 8 ticků, jeden obchod na signální svíčku.
+- Výsledek (ES, 358 dnů, 19. 5. 2025 – 18. 12. 2026, S1, 1:2, R průměr na obchod): bez filtrů 18 439 obchodů −0,26; 15:30–17:00 2 408
+  obchodů −0,20. Žádná hodina nevydělává, nejméně špatná 16:30–17:30 (−0,17). LTA u M2 v 15:30–17:00: 792 obchodů −0,18, LUDVIK 617 −0,18.
+  ID (29 obchodů +0,39) a W (27, +0,61) jsou jen od 3. 11., příliš málo na závěr.

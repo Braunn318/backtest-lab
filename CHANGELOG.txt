@@ -1,3 +1,15 @@
+## 0.5.212 - 2026-12-21
+- Strategy tester prochází celý den (výchozí 8:00–22:00 berlínského času, změníš v kartě Data), ne jen okno 15:30–17:00.
+- Filtr „Obchodní hodiny“: můžeš jich přidat víc, obchod musí vyhovět aspoň jedněm. Zvlášť pro long a short.
+- Nová tabulka „Funguje setup v jiných hodinách?“: výsledek po hodinách, zvlášť starší a novější dny. Hodinu přidáš jedním klikem jako filtr.
+- M2 v testeru už nepotřebuje zónu. Dřív stroj bez zóny pod M2 obchod vůbec nenašel.
+- Nový filtr „Hladiny u M2“: LTA (LUDVIK, Gamma, ID, W, M…), VPOC 30M, VA a HVN, vzdálenost v ticích, netestovaná / testovaná, „je“ nebo „není“ u M2. U filtru je vidět, v kolika dnech hladina v datech je a kolik obchodů pustí. Filtry zón uložené v Kontextu se převedou.
+- Graf obchodu ukazuje všechny LTA úrovně dne v rozsahu grafu. VA 30M a HVN se kreslí, jen když je vybereš filtrem.
+- Starší LTA zóny (XML) jdou zapnout přímo ve Strategy testeru. Soubor platí pro celý svůj den.
+- Když jedna svíčka otestuje víc M2 najednou, počítá se jeden obchod (dřív několik stejných).
+- Oprava: „Otevření × VA včera“ bere včerejší VA i z půlhodin bez profilu. Může nepatrně změnit čísla M2 retestu.
+- Čísla testeru se kvůli delšímu dni a M2 bez zóny liší od předchozí verze.
+
 ## 0.5.211 - 2026-12-21
 Market Profile ve Strategy testeru.
 - Nový filtr „Market Profile“: cena vůči dnešní value area, cena vůči Initial Balance (první hodina po otevření v New Yorku),

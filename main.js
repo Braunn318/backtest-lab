@@ -17,6 +17,7 @@ const LX = require('./lib/lta-xml');
 const { Worker } = require('worker_threads');
 const RP = require('./app/retest-params.js');
 const RE = require('./app/retest-eval.js');
+const RD = require('./app/retest-detect.js');
 const ST = require('./app/st-core.js');
 
 // Vlastní userData Labu (%APPDATA%\backtest-lab) – nastavuje se před 'ready',
@@ -180,7 +181,7 @@ function prepareTester(params) {
   });
 }
 
-const testerInfo = d => ({ coverage: d.coverage, split: d.splitInfo, occurrences: d.rows.length, tick: d.tick });
+const testerInfo = d => ({ coverage: d.coverage, split: d.splitInfo, occurrences: d.found, tick: d.tick, ltaDays: d.ltaDays, hours: { from: d.params.winFrom, to: d.params.winTo } });
 
 function runTester(key, cfg) {
   const held = testerData.get(key);
@@ -198,7 +199,9 @@ function testerOccurrence(key, idx) {
   const held = testerData.get(key), row = held && held.data.rows[idx];
   if (!row) return null;
   const { sim, ...rest } = row;
-  return rest;
+  // LTA úrovně platné při potvrzení M2, ať jde v grafu zkontrolovat, že leží na správných cenách.
+  const v = RD.ltaAt(held.data.lta[row.day], row.t.confirm);
+  return { ...rest, ltaAll: v ? v.zones : [] };
 }
 
 // Druhý a poslední zápis: CSV, které uživatel ukládá přes dialog.

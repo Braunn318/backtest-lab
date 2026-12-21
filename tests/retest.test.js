@@ -585,3 +585,29 @@ test('posun VA: včerejšek přes svátek CME ano, díra v datech a jiný kontra
   assert.equal(va([f('2026-11-06'), f('2026-11-10')]), null);
   assert.equal(va([f('2026-11-09', 'ES 09-26'), f('2026-11-10')]), null);
 });
+
+test('Strategy tester: M2 bez zóny se najde (needZone false), hladiny u M2 i uvnitř široké zóny, short zrcadlově', () => {
+  const t0 = new Date(D.zoned('2026-11-10', '00:00', 'Europe/Berlin')).toISOString();
+  const lv = (name, t, extra = {}) => ({ source: 'System/LUDVIK_NT8.xml', instrument: 'ES 12-26', root: 'ES', name, price: px(t), ...extra });
+  // M2 [6, 12]: široká zóna přes M2 i potvrzení, zóna 5 ticků pod M2, zóna celá nad M2.
+  const levels = [lv('široká', 10, { zoneLower: 30, zoneUpper: 30 }), lv('pod', 0, { zoneLower: 1, zoneUpper: 1 }), lv('nad', 20, { zoneLower: 2, zoneUpper: 2 })];
+  const file = { ...marketDay([M2, CONFIRM, TEST]), lta: { versions: [{ from: t0, levels }] } };
+  const base = P({ zoneSource: 'both', maxZoneGap: 40 }), free = { ...base, needZone: false, onlyEntry: 'A' };
+  const lta = o => o.zones.filter(z => z.type === 'LTA').map(z => [z.name, z.gap]);
+  const d = prep(file, free), o = D.detectSide(d, free).occurrences[0];
+  assert.deepEqual(lta(o), [['široká', 0], ['pod', 5]]);
+  assert.equal(o.zone, null);
+  assert.ok(!lta(D.detectSide(d, base).occurrences[0]).some(z => z[0] === 'široká'), 'M2 retest beze změny: potvrzení musí zavřít nad zónou');
+  // Bez jediné hladiny: tester M2 má, M2 retest ne.
+  const none = { ...free, maxZoneGap: 0, prevDays: 0 }, far = { ...marketDay([M2, CONFIRM, TEST]), lta: { versions: [] } };
+  const x = E.prepareDays([far], none);
+  assert.equal(x.days.length, 1, 'den bez LTA se v testeru nevyřadí');
+  const { rows } = E.scan(x.days, none);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].ctx.zoneType, null);
+  assert.ok(rows[0].sim[0][0].R.length && rows[0].sim[1] === null, 'počítá se jen vstup A');
+  assert.equal(E.prepareDays([far], base).days.length, 0);
+  // Short.
+  const m = D.mirror(prep({ ...mirrorFile(marketDay([M2, CONFIRM, TEST])), lta: { versions: [{ from: t0, levels: levels.map(l => ({ ...l, price: 2 * px(0) - l.price })) }] } }, free));
+  assert.deepEqual(lta(D.detectSide(m, free).occurrences[0]), [['široká', 0], ['pod', 5]]);
+});

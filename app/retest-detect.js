@@ -364,14 +364,35 @@
     return list.sort((a, b) => a.edgeDist - b.edgeDist || a.gap - b.gap || (b.strength || 0) - (a.strength || 0));
   }
 
+  // Strategy tester (p.needZone === false): M2 zónu nepotřebuje, hladiny jsou jen filtr. Hladina „u M2“ = M2 se jí
+  // dotýká, nebo leží nejvýš maxZoneGap ticků pod low M2 (short zrcadlově nad high). Hladina celá nad M2 se nebere.
+  function levelsNear(d, m, p) {
+    const s = stateAt(d, m.confirm, p), L = d.l[m.m2], H = d.h[m.m2], list = [];
+    const add = (type, z, since) => {
+      const gap = Math.max(0, L - z.hi);
+      if (z.lo > H || gap > p.maxZoneGap) return;
+      // HVN se mění s každou svíčkou, „netestovaná“ u něj nedává smysl.
+      list.push({ type, lo: z.lo, hi: z.hi, gap, tested: since === null ? null : s.touched(since, z.lo, z.hi, m.m2 - 1), age: z.age || 0, name: z.name || null, group: z.group || null });
+    };
+    s.va30.forEach(z => add('VA30', z, z.end));
+    s.vpoc30.forEach(z => add('VPOC30', z, z.end));
+    s.hvn.forEach(z => add('HVN', z, null));
+    for (const z of d.prior || []) add(z.type, z, -Infinity);
+    const v = ltaAt(d.lta, d.end[m.confirm]);
+    if (v) for (const z of v.zones) add('LTA', z, -Infinity);
+    return list.sort((a, b) => a.gap - b.gap || (a.hi - a.lo) - (b.hi - b.lo));
+  }
+  // Verze LTA úrovní platná v čase t (null = žádná).
+  function ltaAt(lta, t) { let v = null; for (const x of lta || []) if (x.from <= t) v = x; return v; }
+
   // Všechny výskyty dne v jednom směru: každý návrat k M2 = jeden výskyt.
   // Nový test až po opuštění (celá svíčka nad high M2) a novém dotyku.
   function detectSide(d, p) {
     const out = [], stats = { m2: 0, withZone: 0, noTest: 0 };
     for (const m of findM2(d, p)) {
       stats.m2++;
-      const zones = zonesFor(d, m, p);
-      if (!zones.length) continue;
+      const free = p.needZone === false, zones = free ? levelsNear(d, m, p) : zonesFor(d, m, p);
+      if (!free && !zones.length) continue;
       stats.withZone++;
       const L = d.l[m.m2], H = d.h[m.m2];
       let outside = true, end = d.to, broken = false, since = m.confirm;
@@ -390,11 +411,11 @@
       if (!tests.length) stats.noTest++;
       tests.forEach((t, i) => out.push({
         day: d.day, side: d.sign > 0 ? 'long' : 'short', m2: m.m2, confirm: m.confirm, test: t.test, testNo: i + 1, pullback: t.pullback,
-        lo: L, hi: H, sigEnd: i + 1 < tests.length ? tests[i + 1].test - 1 : end, validEnd: end, broken, zone: zones[0], zonesMore: zones.length - 1, zones
+        lo: L, hi: H, sigEnd: i + 1 < tests.length ? tests[i + 1].test - 1 : end, validEnd: end, broken, zone: free ? null : zones[0], zonesMore: free ? null : zones.length - 1, zones
       }));
     }
     return { occurrences: out, stats };
   }
 
-  return { ltaRoot, LTA_GROUPS: LTA_GROUPS.map(g => g[0]).concat('jiné'), ltaZones, prepareDay, dayLevels, priorZones, mirror, stateAt, findM2, zonesFor, detectSide, valueArea, hvnZones, toProfile, medianOf, windowOf, zoned, berlin, MIN };
+  return { ltaRoot, LTA_GROUPS: LTA_GROUPS.map(g => g[0]).concat('jiné'), ltaZones, prepareDay, dayLevels, priorZones, mirror, stateAt, findM2, zonesFor, levelsNear, ltaAt, detectSide, valueArea, hvnZones, toProfile, medianOf, windowOf, zoned, berlin, MIN };
 }));

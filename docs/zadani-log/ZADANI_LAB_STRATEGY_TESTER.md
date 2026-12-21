@@ -161,3 +161,6 @@ budeme přidávat postupně.“
   záloha zip je tady. Zatím jsou dostahované zóny ve složce ,,chybejici". Tak jak to zkompletovat?“
 - Hotovo: složka zón se prochází s podsložkami a ZIPy v ní. Claude zkopíroval 173 souborů NS_LTL z ZonesArchive do podsložky
   „LTL ze ZonesArchive“ (jinak by LTL leden–září 2026 zmizely); LUDVIK v ZonesArchive je celý i v ZIPu.
+- Nezávislá kontrola: složka záloha = 0.5.215 (ZonesArchive + ZIP) ve všech 413 dnech, 0 rozdílů, navíc LUDVIK 16.–27. 11. (10 dnů,
+  ES 12-26). Odolnost (přednost XML, víc ZIPů, poškozený ZIP, prázdné soubory, smyčka) v pořádku. Drobnosti neopraveny: nad 4 ZIPy se ZIP
+  čte znovu, smyčka přes junction najde soubor pod delší cestou.

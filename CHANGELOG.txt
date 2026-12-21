@@ -1,3 +1,15 @@
+## 0.5.213 - 2026-12-21
+- Strategy tester: stop loss a cíl jsou teď parametry. SL pod M2, pod testovací svíčkou nebo v pevné vzdálenosti, o kolik ticků za hranou,
+  nejmíň a nejvýš bodů. Cíl jako libovolný násobek R nebo hladina.
+- Každé z těch čísel jde zadat i jako rozsah od–do s krokem. Tester projde všechny kombinace a porovná je v tabulce Rozsahy.
+- Nový filtr „Velikost SL“: nechá jen obchody s SL v zadaném rozmezí bodů.
+- Tabulka „Kde setup funguje?“ nahradila tabulku po hodinách: vybereš, podle čeho se výsledek rozpadne (hodiny, velikost SL, směr, hladiny
+  u M2, kontext, Market Profile), a řádek přidáš jedním klikem jako filtr.
+- Seznam obchodů ukazuje SL, velikost SL, cíl a čím obchod skončil. Stejný SL a cíl jsou v grafu.
+- Okno při počítání velkých rozsahů nezamrzne a ukazuje, kolik kombinací je hotovo.
+- Uložené nastavení se převede (S2 = pod M2, nejvýš 4 body). Výsledky pro stejný SL a cíl se nemění.
+- Testy: 342.
+
 ## 0.5.212 - 2026-12-21
 - Pravidla M2 jsou stejná jako v indikátoru M2_Zones v CW charts (HH/LL/OB/GAP): zavření pod 50 % rozpětí svíčky a potvrzení
   bez časového limitu. Dřív Lab bral barvu svíčky a potvrzení do 5 svíček. Platí i pro M2 retest, jeho čísla se proto změní.

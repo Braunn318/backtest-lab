@@ -28,6 +28,20 @@
       { key: 'testMax', label: 'Nejvýš kolikátý test M2', type: 'num', def: 10, min: 1, max: 10, int: true }
     ]
   }];
+  // SL a cíl jako parametry; 0 u „nejmíň / nejvýš“ = vypnuto.
+  const STOPS = [['S1', 'pod M2'], ['S3', 'pod testovací svíčkou'], ['fix', 'pevná vzdálenost od vstupu']];
+  const TARGETS = [['r', 'násobek rizika (R)'], ...S.TARGETS.filter(t => t.kind !== 'r').map(t => [t.key, t.label])];
+  const EXIT = [
+    { key: 'slFix', label: 'SL: vzdálenost od vstupu (bodů)', type: 'num', def: 3, min: 0.25, max: 100, range: { from: 2, to: 6, step: 1 } },
+    { key: 'slOff', label: 'SL za hranou o (ticků)', type: 'num', def: 1, min: 0, max: 100, int: true, hint: 'Kolik ticků za M2 (nebo za testovací svíčkou) SL leží.' },
+    { key: 'slMin', label: 'SL nejmíň (bodů, 0 = vypnuto)', type: 'num', def: 0, min: 0, max: 100, range: { from: 0, to: 6, step: 1 }, hint: 'Bližší SL se posune až sem. Obchod zůstane, jen má větší SL. Chceš-li obchody s malým SL vynechat, přidej filtr Velikost SL.' },
+    { key: 'slMax', label: 'SL nejvýš (bodů, 0 = vypnuto)', type: 'num', def: 0, min: 0, max: 100, range: { from: 3, to: 8, step: 1 }, hint: 'Vzdálenější SL se zkrátí sem, může tedy ležet uvnitř M2.' },
+    { key: 'tr', label: 'Cíl (násobek R)', type: 'num', def: 2, min: 0.1, max: 50, range: { from: 1, to: 3, step: 0.5 } }
+  ];
+  const exitActive = (cfg, key) => (key === 'slFix' ? cfg.stop === 'fix' : key === 'slOff' ? cfg.stop !== 'fix' : key === 'tr' ? cfg.target === 'r' : true);
+  // Podle čeho jde výsledek rozpadnout (rows v breakdown).
+  const RISK_BANDS = [[0, 2], [2, 3], [3, 4], [4, 6], [6, 1000]];
+
   const strategyOf = id => STRATEGIES.find(s => s.id === id) || STRATEGIES[0];
 
   // Signál strategie m2of z řádku výskytu; vrací false = signál nevznikl.
@@ -78,6 +92,10 @@
       { key: 'from', label: 'Signál od (Berlín)', type: 'time', def: '15:30' },
       { key: 'to', label: 'Signál do (Berlín)', type: 'time', def: '17:00' }
     ] },
+    { type: 'risk', label: 'Velikost SL', fields: [
+      { key: 'from', label: 'SL víc než (bodů)', type: 'num', def: 0, min: 0, max: 1000, range: { from: 0, to: 4, step: 1 } },
+      { key: 'to', label: 'SL nejvýš (bodů)', type: 'num', def: 1000, min: 0.25, max: 1000, range: { from: 3, to: 8, step: 1 }, hint: 'Obchody s jiným SL se vynechají. 1000 = bez omezení.' }
+    ] },
     { type: 'level', label: 'Hladiny u M2', fields: [
       { key: 'level', label: 'Hladina', type: 'choice', def: 'lta', options: LEVELS.map(l => [l[0], l[1]]) },
       { key: 'has', label: 'Podmínka', type: 'choice', def: 'yes', options: [['yes', 'je u M2'], ['no', 'není u M2']] },
@@ -94,6 +112,7 @@
     ] }
   ];
   const filterOf = type => FILTERS.find(f => f.type === type);
+  const BY = [['time', 'hodiny'], ['risk', 'velikosti SL'], ['side', 'směru'], ['level', 'hladiny u M2 (do 8 ticků)'], ...[...CTX_DIMS, ...MP_DIMS].filter((d, i, a) => a.findIndex(x => x.key === d.key) === i).map(d => [d.key, d.label])];
   const bucketsOf = dim => { const d = E.DIMS.find(x => x.key === dim); return d && d.buckets ? d.buckets : []; };
 
   // ------------------------------------------------------------- čištění konfigurace
@@ -149,12 +168,18 @@
   function clean(cfg) {
     const c = cfg && typeof cfg === 'object' ? cfg : {};
     const st = strategyOf(c.strategy);
-    const sp = {};
+    const sp = {}, ex = {}, old = { ...(c.ex || {}) };
     for (const f of st.params) sp[f.key] = cleanField(f, c.sp && c.sp[f.key]);
+    // Uložené do 0.5.212: S2 = pod M2 nejvýš 4 body, cíl „r2“ = násobek R.
+    if (c.stop === 'S2') old.slMax = 4;
+    const oldR = /^r(\d+(?:\.\d+)?)$/.exec(String(c.target || ''));
+    if (oldR) old.tr = Number(oldR[1]);
+    for (const f of EXIT) ex[f.key] = cleanField(f, old[f.key]);
     return {
       strategy: st.id, sp, hours: cleanHours(c.hours),
-      stop: S.STOPS.some(s => s.key === c.stop) ? c.stop : 'S1',
-      target: S.TARGETS.some(t => t.key === c.target) ? c.target : 'r2',
+      stop: STOPS.some(s => s[0] === c.stop) ? c.stop : 'S1',
+      target: TARGETS.some(t => t[0] === c.target) ? c.target : 'r',
+      ex, by: BY.some(b => b[0] === c.by) ? c.by : 'time',
       filters: (Array.isArray(c.filters) ? c.filters : []).slice(0, 20).map(cleanFilter).filter(Boolean)
     };
   }
@@ -166,20 +191,23 @@
   // Rozsah pole, které se teď nepoužije, se nezkouší (jen by násobil stejné kombinace).
   const fieldActive = (x, key) => x.on && !(x.type === 'ema' && ((key === 'bars' && x.mode === 'price') || (key === 'maxDist' && x.mode === 'slope')));
   function combos(cfgIn) {
-    const cfg = { ...cfgIn, sp: { ...cfgIn.sp }, filters: cfgIn.filters.map(x => ({ ...x })) };
+    const cfg = { ...cfgIn, sp: { ...cfgIn.sp }, ex: { ...cfgIn.ex }, filters: cfgIn.filters.map(x => ({ ...x })) };
+    for (const f of EXIT) if (isRange(cfg.ex[f.key]) && !exitActive(cfg, f.key)) cfg.ex[f.key] = cfg.ex[f.key].from;
     if (cfg.sp.delta === 'any' && isRange(cfg.sp.deltaMin)) cfg.sp.deltaMin = cfg.sp.deltaMin.from;
     for (const x of cfg.filters) for (const f of filterOf(x.type).fields) if (isRange(x[f.key]) && !fieldActive(x, f.key)) x[f.key] = x[f.key].from;
     const dims = [];
+    // SL a cíl první: mění se nejpomaleji, simulace se mezi kombinacemi se stejným SL a cílem neopakuje.
+    for (const f of EXIT) if (isRange(cfg.ex[f.key])) dims.push({ at: ['ex', f.key], label: f.label, vals: valuesOf(cfg.ex[f.key]) });
     for (const k of Object.keys(cfg.sp)) if (isRange(cfg.sp[k])) dims.push({ at: ['sp', k], label: strategyOf(cfg.strategy).params.find(f => f.key === k).label, vals: valuesOf(cfg.sp[k]) });
     cfg.filters.forEach((x, i) => { for (const f of filterOf(x.type).fields) if (isRange(x[f.key])) dims.push({ at: ['f', i, f.key], label: `${filterOf(x.type).label} ${i + 1}: ${f.label}`, vals: valuesOf(x[f.key]) }); });
     const total = dims.reduce((a, d) => a * d.vals.length, 1);
     if (total > MAX_COMBOS) return { error: `Rozsahy dávají ${total} kombinací, víc než ${MAX_COMBOS}. Zmenši rozsah nebo zvětši krok.`, dims, total };
-    let list = [{ sp: { ...cfg.sp }, filters: cfg.filters.map(x => ({ ...x })), values: [] }];
+    let list = [{ sp: { ...cfg.sp }, ex: { ...cfg.ex }, filters: cfg.filters.map(x => ({ ...x })), values: [] }];
     for (const d of dims) {
       const next = [];
       for (const c of list) for (const v of d.vals) {
-        const n = { sp: { ...c.sp }, filters: c.filters.map(x => ({ ...x })), values: [...c.values, v] };
-        if (d.at[0] === 'sp') n.sp[d.at[1]] = v; else n.filters[d.at[1]][d.at[2]] = v;
+        const n = { sp: { ...c.sp }, ex: { ...c.ex }, filters: c.filters.map(x => ({ ...x })), values: [...c.values, v] };
+        if (d.at[0] === 'sp') n.sp[d.at[1]] = v; else if (d.at[0] === 'ex') n.ex[d.at[1]] = v; else n.filters[d.at[1]][d.at[2]] = v;
         next.push(n);
       }
       list = next;
@@ -228,7 +256,7 @@
   // ------------------------------------------------------------- filtr nad řádkem
 
   const minutesOf = hhmm => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
-  function passes(x, row, ema, tick) {
+  function passes(x, row, ema, tick, trade) {
     if (!x.on) return true;
     if (x.scope !== 'all' && x.scope !== row.side) return true;
     const dir = row.side === 'long' ? 1 : -1;
@@ -243,6 +271,7 @@
       }
       return true;
     }
+    if (x.type === 'risk') return trade.risk > x.from + 1e-9 && trade.risk <= x.to + 1e-9;
     if (isDim(x)) return row.ctx[x.dim] === x.bucket;
     if (x.type === 'level') {
       // Den bez téhle hladiny v datech = neznámé, neprojde ani „není u M2“.
@@ -261,10 +290,48 @@
     return l[2] !== 'LTA' || (l[3] ? (row.known || []).includes(l[3]) : (row.known || []).length > 0);
   }
   // Všechny filtry najednou: víc obchodních hodin se sčítá (stačí jedny z těch, které na obchod platí), ostatní musí platit všechny.
-  function passesAll(filters, row, ema, tick) {
+  function passesAll(filters, row, ema, tick, trade) {
     const times = filters.filter(x => x.type === 'time' && x.on && (x.scope === 'all' || x.scope === row.side));
     if (times.length && !times.some(x => passes(x, row, ema, tick))) return false;
-    return filters.every(x => x.type === 'time' || passes(x, row, ema, tick));
+    return filters.every(x => x.type === 'time' || passes(x, row, ema, tick, trade));
+  }
+
+  // ------------------------------------------------------------- SL, cíl a výsledek obchodu
+
+  // days = { den: { o, h, l, c, to, tick } } v ticích, p = parametry (poplatek, skluzy, nejmenší SL). Pravidla průběhu jsou
+  // stejná jako v LabRetestSim.simulate. Vrací simulate(row, cfg) → { r, risk (body), sl, target (ceny), how } nebo null.
+  function simulator(days, p) {
+    const mirrored = new Map();
+    const neg = a => Int32Array.from(a, v => -v);
+    const dayOf = row => {
+      const d = days[row.day];
+      if (row.side === 'long') return d;
+      if (!mirrored.has(row.day)) mirrored.set(row.day, { o: neg(d.o), h: neg(d.l), l: neg(d.h), c: neg(d.c), to: d.to, tick: d.tick });
+      return mirrored.get(row.day);
+    };
+    return (row, cfg) => {
+      const en = row.x, ex = cfg.ex, d = dayOf(row), pts = v => Math.round(v / d.tick);
+      let risk = cfg.stop === 'fix' ? pts(ex.slFix) : en.price - ((cfg.stop === 'S3' ? en.testLow : en.m2) - ex.slOff);
+      if (ex.slMin > 0) risk = Math.max(risk, pts(ex.slMin));
+      if (ex.slMax > 0) risk = Math.min(risk, pts(ex.slMax));
+      if (risk < p.minRiskTicks) return null;
+      const sl = en.price - risk, oneR = en.price + risk, key = cfg.target;
+      let res = null, target = null;
+      if (key === 'r') target = Math.ceil(en.price + ex.tr * risk - 1e-9);
+      else if (key[0] === 'p') {
+        const t1 = key === 'p:l-l' ? S.nextLevel(en.lv, en.price) : oneR;
+        const t2 = key === 'p:1-2' ? en.price + 2 * risk : t1 === null ? null : S.nextLevel(en.lv, t1);
+        if (t1 === null || t2 === null) return null;
+        res = S.exitSplit(d, p, en, sl, S.pathOf(d, en, sl), t1, t2);
+      } else {
+        const lv = en.lv[key.slice(2)];
+        if (lv === null || lv === undefined) return null;
+        target = key[0] === 'm' ? Math.max(lv, oneR) : lv;
+      }
+      if (!res) res = S.exitFast(d, p, en, sl, target);
+      const price = v => (v === null ? null : v * (row.side === 'long' ? 1 : -1) * d.tick);
+      return { r: res.ticks / risk - p.feeUsd / (risk * d.tick * p.pointValue), risk: risk * d.tick, sl: price(sl), target: price(target), how: res.how };
+    };
   }
 
   // ------------------------------------------------------------- vyhodnocení
@@ -276,19 +343,37 @@
     return list.filter(t => best.get(key(t)) === t);
   }
 
-  // rows = řádky scan (s idx), ema = emaStore, opts = { split, dayCount, tick, seed }.
-  function evaluate(rows, ema, cfg, opts) {
-    const st = strategyOf(cfg.strategy), ei = S.ENTRIES.findIndex(e => e.key === st.entry);
-    const si = S.STOPS.findIndex(s => s.key === cfg.stop), ti = S.TARGETS.findIndex(t => t.key === cfg.target);
-    const tradeOf = row => { const sim = row.sim[ei] && row.sim[ei][si]; const r = sim ? sim.R[ti] : NaN; return r === r ? { row, di: row.di, r } : null; };
-    const base = [];
-    for (const row of rows) if (row.entries[st.entry] && row.entries[st.entry].filled && signalOk(row, cfg.sp)) { const t = tradeOf(row); if (t) base.push(t); }
+  // Výsledky pro poslední SL a cíl: kombinace, které mění jen signál nebo filtry, je nepočítají znovu.
+  function tradeStore(simulate) {
+    let key = null, memo = null;
+    return cfg => {
+      const k = JSON.stringify([cfg.stop, cfg.target, cfg.ex]);
+      if (k !== key) { key = k; memo = new Map(); }
+      const own = memo;
+      return row => {
+        if (!own.has(row)) { const x = simulate(row, cfg); own.set(row, x && { row, di: row.di, ...x }); }
+        return own.get(row);
+      };
+    };
+  }
+
+  // rows = řádky scan (s idx), ema = emaStore, opts = { split, dayCount, tick, seed, simulate }.
+  // finalOnly (mřížka): jen výsledek po filtrech, SL a cíl se počítají až u řádků, které jimi projdou.
+  function evaluate(rows, ema, cfg, opts, finalOnly) {
+    const st = strategyOf(cfg.strategy), tradeOf = (opts.trades || tradeStore(opts.simulate))(cfg);
+    const signals = rows.filter(row => row.entries[st.entry] && row.entries[st.entry].filled && signalOk(row, cfg.sp));
+    const tradesOf = list => list.map(tradeOf).filter(Boolean);
     const statsOf = list => {
       const a = list.filter(x => x.di < opts.split), b = list.filter(x => x.di >= opts.split);
       return { all: E.statsOf(list, opts.dayCount), is: E.statsOf(a, opts.split), oos: E.statsOf(b, opts.dayCount - opts.split) };
     };
     // base zůstává se všemi M2 (filtr může vybrat jen jednu z nich), sloučení až po filtrech.
-    const apply = (list, filters) => oneTrade(list.filter(t => passesAll(filters, t.row, ema, opts.tick)));
+    const apply = (list, filters) => oneTrade(list.filter(t => passesAll(filters, t.row, ema, opts.tick, t)));
+    if (finalOnly) {
+      const risk = cfg.filters.filter(x => x.type === 'risk'), other = cfg.filters.filter(x => x.type !== 'risk');
+      return { stats: statsOf(apply(tradesOf(signals.filter(row => passesAll(other, row, ema, opts.tick))), risk)) };
+    }
+    const base = tradesOf(signals);
     const final = apply(base, cfg.filters);
     return { base, final, stats: statsOf(final), baseStats: statsOf(oneTrade(base)), statsOf, apply };
   }
@@ -308,13 +393,33 @@
     return { key: 'loss', low, text: s.oos.n && s.oos.mean > 0 ? 'Ve starších dnech prodělává, v novějších vydělává – spolehnout se na to zatím nedá.' : s.oos.n ? 'Nevydělává ve starších ani v novějších dnech.' : 'Ve starších dnech nevydělává, v novějších není žádný obchod.' };
   }
 
-  // Výsledek po hodinách (od :30, ať první hodina začíná otevřením New Yorku) nad obchody bez filtru Obchodní hodiny.
-  function hoursOf(ev, cfg, dayStats) {
-    const list = ev.apply(ev.base, cfg.filters.filter(x => x.type !== 'time')), by = new Map();
-    for (const t of list) { const h = Math.floor((signalMinute(t.row) - 30) / 60); if (!by.has(h)) by.set(h, []); by.get(h).push(t); }
-    const hhmm = m => { const x = (m + 1440) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
-    const final = new Set(ev.final);
-    return [...by.keys()].sort((a, b) => a - b).map(h => ({ from: hhmm(h * 60 + 30), to: hhmm(h * 60 + 90), stats: dayStats(by.get(h)), used: by.get(h).filter(t => final.has(t)).length }));
+  // Rozpad výsledku podle jedné vlastnosti (cfg.by). Filtry na tutéž vlastnost se přitom vynechají, ať jsou vidět i ostatní
+  // hodnoty; used = kolik obchodů řádku je i ve výsledku nahoře. filter = řádek jako filtr (null = nejde).
+  function breakdown(ev, cfg, statsOf) {
+    const by = cfg.by, final = new Set(ev.final), rows = [];
+    const own = x => (by === 'time' || by === 'risk' || by === 'level' ? x.type === by : isDim(x) && x.dim === by);
+    const without = cfg.filters.filter(x => !own(x));
+    const add = (label, list, filter) => { if (list.length) rows.push({ label, stats: statsOf(list), used: list.filter(t => final.has(t)).length, filter }); };
+    if (by === 'level') {
+      // Jeden obchod může mít u M2 víc hladin, řádky se proto překrývají.
+      for (const [key, label] of LEVELS) { const f = cleanFilter({ type: 'level', level: key }); add(label, ev.apply(ev.base, [...without, f]), { type: 'level', level: key }); }
+      return { by, rows };
+    }
+    const list = ev.apply(ev.base, without);
+    if (by === 'time') {
+      // Hodiny od :30, ať první začíná otevřením New Yorku.
+      const groups = new Map(), hhmm = m => { const x = (m + 1440) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
+      for (const t of list) { const h = Math.floor((signalMinute(t.row) - 30) / 60); if (!groups.has(h)) groups.set(h, []); groups.get(h).push(t); }
+      for (const h of [...groups.keys()].sort((a, b) => a - b)) { const from = hhmm(h * 60 + 30), to = hhmm(h * 60 + 90); add(`${from}–${to}`, groups.get(h), { type: 'time', from, to }); }
+    } else if (by === 'risk') {
+      for (const [from, to] of RISK_BANDS) add(from === 0 ? `do ${to} bodů` : to === 1000 ? `nad ${from} bodů` : `nad ${from} do ${to} bodů`, list.filter(t => t.risk > from + 1e-9 && t.risk <= to + 1e-9), { type: 'risk', from, to });
+    } else if (by === 'side') {
+      for (const side of ['long', 'short']) add(side, list.filter(t => t.row.side === side), null);
+    } else {
+      const type = CTX_DIMS.some(d => d.key === by) ? 'ctx' : 'mp';
+      bucketsOf(by).forEach((label, bucket) => add(label, list.filter(t => t.row.ctx[by] === bucket), { type, dim: by, bucket }));
+    }
+    return { by, rows };
   }
 
   const ST_num = v => (isRange(v) ? `${v.from}–${v.to}` : String(v));
@@ -326,24 +431,37 @@
     }
     if (isDim(x)) { const d = E.DIMS.find(z => z.key === x.dim); return `${d ? d.label : x.dim}: ${bucketsOf(x.dim)[x.bucket]}${sc}`; }
     if (x.type === 'time') return `Obchodní hodiny ${x.from}–${x.to}${sc}`;
+    if (x.type === 'risk') return `SL ${isRange(x.from) || x.from > 0 ? `nad ${ST_num(x.from)} ` : ''}${isRange(x.to) || x.to < 1000 ? `do ${ST_num(x.to)} ` : ''}bodů${sc}`;
     if (x.type === 'level') return `${levelOf(x.level)[1]} ${x.has === 'yes' ? 'je' : 'není'} u M2 ${x.dist ? `(do ${ST_num(x.dist)} ticků)` : '(dotyk)'}${x.state === 'any' ? '' : x.state === 'fresh' ? ', netestovaná' : ', už testovaná'}${sc}`;
     return x.type;
   };
 
   // Hlavní běh nad hotovými řádky: mřížka kombinací, pro vybranou (první / jedinou)
   // detail – verdikt, equity, co udělal každý filtr, obchody.
-  function run(rows, ema, cfgIn, opts) {
-    const cfg = clean(cfgIn);
+  function run(rows, ema, cfgIn, optsIn) {
+    const it = runSteps(rows, ema, cfgIn, optsIn);
+    for (;;) { const x = it.next(); if (x.done) return x.value; }
+  }
+  // Totéž po kombinacích (yield { done, total }), ať hlavní proces mezi nimi může reagovat nebo běh zahodit.
+  // opts.cache = objekt pro tatáž data: hotová mřížka se při změně rozpadu nepočítá znovu.
+  function* runSteps(rows, ema, cfgIn, optsIn) {
+    const cfg = clean(cfgIn), opts = { ...optsIn, trades: tradeStore(optsIn.simulate) }, cache = optsIn.cache || {};
     const cb = combos(cfg);
     if (cb.error) return { ok: false, error: cb.error };
-    const grid = cb.list.map((c, i) => {
-      const ev = evaluate(rows, ema, { ...cfg, sp: c.sp, filters: c.filters }, opts);
-      return { i, values: c.values, stats: ev.stats };
-    });
+    const gridKey = JSON.stringify({ ...cfg, by: null });
+    let grid = cache.key === gridKey ? cache.grid : null;
+    if (!grid) {
+      grid = [];
+      for (const [i, c] of cb.list.entries()) {
+        grid.push({ i, values: c.values, stats: evaluate(rows, ema, { ...cfg, sp: c.sp, ex: c.ex, filters: c.filters }, opts, true).stats });
+        yield { done: i + 1, total: cb.list.length };
+      }
+      cache.key = gridKey; cache.grid = grid;
+    }
     // Detail: bez rozsahu jediná kombinace; s rozsahem nejlepší podle VÝBĚRU (ověření se nedívá).
     const best = grid.length === 1 ? grid[0] : grid.filter(g => g.stats.is.n >= MIN_TRADES).sort((a, b) => b.stats.is.mean - a.stats.is.mean)[0];
     const pick = best ? best.i : 0;
-    const chosen = cb.list[pick], dcfg = { ...cfg, sp: chosen.sp, filters: chosen.filters };
+    const chosen = cb.list[pick], dcfg = { ...cfg, sp: chosen.sp, ex: chosen.ex, filters: chosen.filters };
     const ev = evaluate(rows, ema, dcfg, opts);
     // Co udělal každý filtr: všechny filtry bez něj → se všemi.
     const active = dcfg.filters.map((x, i) => ({ x, i })).filter(z => z.x.on);
@@ -359,10 +477,10 @@
     const verdict = verdictOf(ev.stats, ev.final, opts.seed, grid.length);
     return {
       ok: true, cfg, pick, pickFallback: !best, dims: cb.dims.map(d => ({ label: d.label, vals: d.vals })), grid,
-      verdict, stats: ev.stats, baseStats: ev.baseStats, steps, equity, hours: hoursOf(ev, dcfg, ev.statsOf),
-      trades: ev.final.map(t => ({ idx: t.row.idx, di: t.di, day: t.row.day, side: t.row.side, at: t.row.entries.A.at, price: t.row.entries.A.price, r: t.r, oos: t.di >= opts.split }))
+      verdict, stats: ev.stats, baseStats: ev.baseStats, steps, equity, breakdown: breakdown(ev, dcfg, ev.statsOf),
+      trades: ev.final.map(t => ({ idx: t.row.idx, di: t.di, day: t.row.day, side: t.row.side, at: t.row.entries.A.at, price: t.row.entries.A.price, r: t.r, risk: t.risk, sl: t.sl, target: t.target, how: t.how, oos: t.di >= opts.split }))
     };
   }
 
-  return { LEVELS, LEVEL_MAX, HOURS, levelOf, isLevel, levelFits, hasLevel, dataParams, passesAll, STRATEGIES, FILTERS, SCOPES, CTX_DIMS, MP_DIMS, MAX_COMBOS, MIN_TRADES, strategyOf, filterOf, bucketsOf, clean, combos, fieldActive, valuesOf, isRange, signalOk, emaSeries, closedAt, emaStore, MAX_EMA, passes, evaluate, verdictOf, filterText, run };
+  return { STOPS, TARGETS, EXIT, BY, exitActive, simulator, LEVELS, LEVEL_MAX, HOURS, levelOf, isLevel, levelFits, hasLevel, dataParams, passesAll, STRATEGIES, FILTERS, SCOPES, CTX_DIMS, MP_DIMS, MAX_COMBOS, MIN_TRADES, strategyOf, filterOf, bucketsOf, clean, combos, fieldActive, valuesOf, isRange, signalOk, emaSeries, closedAt, emaStore, MAX_EMA, passes, evaluate, verdictOf, filterText, run, runSteps };
 }));

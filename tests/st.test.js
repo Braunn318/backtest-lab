@@ -4,29 +4,28 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const S = require('../app/retest-sim.js');
+const PR = require('../app/retest-params.js');
 const ST = require('../app/st-core.js');
 const V = require('../app/views.js');
 
 const MIN = 60000;
 const T0 = Date.UTC(2026, 10, 2, 14, 30);
-const TI = S.TARGETS.findIndex(t => t.key === 'r2');
 
 // Řádek výskytu ve tvaru LabRetestEval.scan (jen pole, která tester čte).
 function row(i, { di = i, side = 'long', r = 1, closePoc = 2, delta = 50, volK = 1, testNo = 1, t = T0 + i * MIN, close = 100, ctx = {}, at = '15:40' } = {}) {
-  const R = new Float64Array(S.TARGETS.length).fill(NaN);
-  R[TI] = r;
-  const sim = S.ENTRIES.map(() => S.STOPS.map(() => ({ R })));
-  return { idx: i, di, day: '2026-11-' + String(2 + (di % 25)).padStart(2, '0'), side, testNo, ctx: { vwap: 0, ...ctx }, sig: { t, close, delta, closePoc, volK }, entries: { A: { filled: true, at, signalAt: at, price: close } }, sim };
+  return { result: r, idx: i, di, day: '2026-11-' + String(2 + (di % 25)).padStart(2, '0'), side, testNo, ctx: { vwap: 0, ...ctx }, sig: { t, close, delta, closePoc, volK }, entries: { A: { filled: true, at, signalAt: at, price: close } } };
 }
-const opts = (dayCount, split) => ({ dayCount, split, tick: 0.25, seed: 7 });
+const opts = (dayCount, split) => ({ dayCount, split, tick: 0.25, seed: 7, simulate: x => ({ r: x.result, risk: x.risk || 3 }) });
 const noEma = () => ({ ends: new Float64Array(0), ema: new Float64Array(0) });
 
 test('clean: výchozí M2 + OF, S1, 1:2, neznámé filtry pryč, rozsah se srovná', () => {
   const c = ST.clean({});
   assert.equal(c.strategy, 'm2of');
   assert.equal(c.stop, 'S1');
-  assert.equal(c.target, 'r2');
+  assert.equal(c.target, 'r');
+  assert.deepEqual(c.ex, { slFix: 3, slOff: 1, slMin: 0, slMax: 0, tr: 2 });
+  const old = ST.clean({ stop: 'S2', target: 'r1.5' });
+  assert.deepEqual([old.stop, old.target, old.ex.slMax, old.ex.tr], ['S1', 'r', 4, 1.5], 'uložené z 0.5.212');
   assert.deepEqual(c.sp, { closePoc: 1, delta: 'any', deltaMin: 0, volK: 0, testMax: 10 });
   const d = ST.clean({ sp: { closePoc: { from: 9, to: 2, step: 0 }, delta: 'xx' }, filters: [{ type: 'nope' }, { type: 'ema', period: '20', scope: 'short' }, { type: 'ctx', dim: 'vwap', bucket: 7 }] });
   assert.deepEqual(d.sp.closePoc, { from: 2, to: 9, step: 1 });
@@ -225,8 +224,10 @@ test('víc obchodních hodin se sčítá, podle směru; tabulka po hodinách fil
   const cfg = { filters: [{ type: 'time', from: '15:30', to: '16:30' }, { type: 'time', from: '18:30', to: '19:30', scope: 'long' }] };
   const x = ST.run(rows, noEma, cfg, opts(5, 3));
   assert.deepEqual(x.trades.map(t => t.idx), [0, 1, 3], 'signál 16:30 = svíčka začala 16:29; short druhé hodiny nemá');
-  assert.deepEqual(x.hours.map(h => [h.from, h.to, h.stats.all.n, h.used]), [['15:30', '16:30', 2, 2], ['16:30', '17:30', 1, 0], ['18:30', '19:30', 2, 1]]);
-  assert.equal(x.hours[1].stats.all.mean, -1);
+  const hours = x.breakdown.rows;
+  assert.deepEqual(hours.map(h => [h.label, h.stats.all.n, h.used]), [['15:30–16:30', 2, 2], ['16:30–17:30', 1, 0], ['18:30–19:30', 2, 1]]);
+  assert.equal(hours[1].stats.all.mean, -1);
+  assert.deepEqual(hours[0].filter, { type: 'time', from: '15:30', to: '16:30' });
 });
 
 test('žádný obchod = jasná věta; hodiny dat a parametry workeru', () => {
@@ -254,4 +255,47 @@ test('hladiny minulých dnů: bez předchozího dne neznámé; dvoje hodiny jsou
   assert.equal(ST.passes(f, { ...lvRow(0, []), prior: true }), true);
   const x = ST.run([row(0)], noEma, { filters: [{ type: 'time' }, { type: 'time', from: '18:00', to: '19:00' }] }, opts(1, 1));
   assert.deepEqual(x.steps.map(s => s.summed), [true, true]);
+});
+
+// ------------------------------------------------------------- 0.5.213: SL a cíl jako parametry
+
+// Den v ticích: vstup 100 na svíčce 1, M2 low 94, low testu 97; svíčka 2 jde na 92, svíčka 4 na 130.
+const simDay = (sign = 1) => {
+  const bars = [[100, 101, 97, 100], [100, 101, 98, 100], [100, 103, 92, 101], [101, 110, 100, 109], [109, 130, 108, 128]].map(b => (sign > 0 ? b : [-b[0], -b[2], -b[1], -b[3]]));
+  const col = k => Int32Array.from(bars, b => b[k]);
+  return { o: col(0), h: col(1), l: col(2), c: col(3), to: 4, tick: 0.25 };
+};
+const simP = PR.clean({ feeUsd: 0, slipTicks: 0, slSlipTicks: 0, minRiskTicks: 2 });
+const simRow = side => ({ day: 'd', side, x: { kind: 'market', fill: 1, price: 100, m2: 94, testLow: 97, lv: { vwap: 103, dhigh: null, hvn: 120 } } });
+const simOf = (cfg, side = 'long') => ST.simulator({ d: simDay(side === 'long' ? 1 : -1) }, simP)(simRow(side), ST.clean(cfg));
+
+test('simulátor: SL pod M2 / testem / pevný, nejmíň a nejvýš, cíl R i hladina, short zrcadlově', () => {
+  const pick = r => r && [r.r, r.risk, r.sl, r.target, r.how];
+  assert.deepEqual(pick(simOf({})), [-1, 1.75, 23.25, 28.5, 'sl'], 'pod M2 o 1 tick');
+  assert.deepEqual(pick(simOf({ ex: { slOff: 4 } })), [2, 2.5, 22.5, 30, 'target'], 'o 4 ticky už SL přežije');
+  assert.deepEqual(pick(simOf({ stop: 'S3' })), [-1, 1, 24, 27, 'sl']);
+  assert.deepEqual(pick(simOf({ stop: 'fix', ex: { slFix: 3, tr: 1 } })), [1, 3, 22, 28, 'target']);
+  assert.deepEqual(pick(simOf({ ex: { slMin: 3 } })), [2, 3, 22, 31, 'target']);
+  assert.equal(simOf({ ex: { slMax: 1 } }).risk, 1);
+  assert.equal(simOf({ ex: { slMax: 0.25 } }), null, 'menší než nejmenší povolený SL = obchod se nepočítá');
+  assert.deepEqual(pick(simOf({ target: 'l:hvn', ex: { slMin: 2.5 } })), [2, 2.5, 22.5, 30, 'target']);
+  assert.equal(simOf({ target: 'l:dhigh' }), null, 'hladina nad vstupem není');
+  assert.deepEqual(pick(simOf({ ex: { slMin: 3 } }, 'short')), [2, 3, -22, -31, 'target']);
+});
+
+test('rozsah SL a cíle, filtr velikosti SL, rozpad podle SL a kontextu', () => {
+  const sim = (x, cfg) => ({ r: cfg.ex.tr === 2 ? x.result : -1, risk: x.risk });
+  const rows = [];
+  for (let d = 0; d < 60; d++) rows.push({ ...row(rows.length, { di: d, r: 1, ctx: { vwap: 0 } }), risk: 2 }, { ...row(rows.length + 1, { di: d, side: 'short', r: -1, ctx: { vwap: 1 } }), risk: 5 });
+  const o = { ...opts(60, 36), simulate: sim };
+  const x = ST.run(rows, noEma, { by: 'risk', ex: { tr: { from: 1, to: 2, step: 1 } }, filters: [{ type: 'risk', from: 0, to: 3 }] }, o);
+  assert.deepEqual(x.grid.map(g => [g.values[0], g.stats.all.n, g.stats.all.mean]), [[1, 60, -1], [2, 60, 1]]);
+  assert.equal(x.pick, 1);
+  assert.deepEqual(x.grid[1].stats, x.stats, 'mřížka a detail počítají totéž');
+  assert.deepEqual(x.breakdown.rows.map(b => [b.label, b.stats.all.n, b.used, b.filter]), [['do 2 bodů', 60, 60, { type: 'risk', from: 0, to: 2 }], ['nad 4 do 6 bodů', 60, 0, { type: 'risk', from: 4, to: 6 }]]);
+  const c = ST.run(rows, noEma, { by: 'vwap', filters: [{ type: 'ctx', dim: 'vwap', bucket: 0 }] }, o).breakdown.rows;
+  assert.deepEqual(c.map(b => [b.label, b.stats.all.mean, b.used]), [['ve směru', 1, 60], ['proti směru', -1, 0]]);
+  assert.equal(ST.clean({ by: 'xx' }).by, 'time');
+  assert.equal(ST.combos(ST.clean({ stop: 'S1', ex: { slFix: { from: 1, to: 5, step: 1 } } })).total, 1, 'skrytý parametr kombinace nenásobí');
+  for (const [k] of ST.BY) assert.ok(ST.run(rows, noEma, { by: k }, o).ok, k);
 });

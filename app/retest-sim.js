@@ -148,6 +148,16 @@
     return { ticks: d.c[d.to] - p.slipTicks - en.price, how: 'time' };
   }
 
+  // pathOf + exitSingle jedním průchodem bez polí (Strategy tester počítá tisíce obchodů × stovky kombinací).
+  function exitFast(d, p, en, sl, target) {
+    for (let x = en.kind === 'market' ? en.fill + 1 : en.fill; x <= d.to; x++) {
+      const own = x === en.fill;
+      if (d.l[x] <= sl) return { ticks: Math.min(sl, own ? en.price : d.o[x]) - p.slSlipTicks - en.price, how: 'sl' };
+      if ((own ? Math.max(d.c[x], en.price) : d.h[x]) >= target) return { ticks: target - en.price, how: 'target' };
+    }
+    return { ticks: d.c[d.to] - p.slipTicks - en.price, how: 'time' };
+  }
+
   // Půlka na T1, zbytek na T2; po T1 je SL na vstupu.
   function exitSplit(d, p, en, sl, path, t1, t2) {
     const a = hitAt(path, t1);
@@ -197,5 +207,5 @@
     return { risk, fee, sl, R, how, both, mfeR: mfe / risk, maeR: Math.min(1, mae / risk) };
   }
 
-  return { ENTRIES, STOPS, TARGETS, R_LEVELS, LEVELS, STRATEGIES, strategyIndex, signals, entriesOf, stopFor, levelsAbove, simulate, pathOf, exitSingle, exitSplit };
+  return { ENTRIES, STOPS, TARGETS, R_LEVELS, LEVELS, STRATEGIES, strategyIndex, signals, entriesOf, stopFor, levelsAbove, simulate, pathOf, exitSingle, exitFast, nextLevel, exitSplit };
 }));

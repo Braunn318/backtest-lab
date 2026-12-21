@@ -5,7 +5,7 @@
 // nastavení M2 retestu; filtry a rozsahy přepočítá hlavní proces hned (LabStrategyTester.run).
 
 (function () {
-  const UI = window.LabUI, ST = window.LabStrategyTester, S = window.LabRetestSim;
+  const UI = window.LabUI, ST = window.LabStrategyTester;
   const { esc, czDate } = UI;
 
   const st = { key: null, info: null, loading: false, progress: null, error: null, result: null, runKey: null, bound: false, chart: null, days: new Map() };
@@ -53,11 +53,16 @@
   function strategyCard(cfg) {
     const s = ST.strategyOf(cfg.strategy);
     const fields = s.params.filter(f => f.key !== 'deltaMin' || cfg.sp.delta !== 'any').map(f => field(f, cfg.sp[f.key], ['sp', f.key])).join('');
-    const stops = S.STOPS.map(x => [x.key, x.label]), targets = S.TARGETS.map(x => [x.key, x.label]);
+    const exit = keys => ST.EXIT.filter(f => keys.includes(f.key) && ST.exitActive(cfg, f.key)).map(f => field(f, cfg.ex[f.key], ['ex', f.key])).join('');
+    const { slMin, slMax } = cfg.ex, clash = !ST.isRange(slMin) && !ST.isRange(slMax) && slMax > 0 && slMin > slMax;
     return `<div class="card"><div class="hero-head"><span class="hero-title">Strategie</span>
         <select data-st="strategy||v" class="st-strategy">${ST.STRATEGIES.map(x => `<option value="${x.id}"${x.id === s.id ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select></div>
       <p class="hint">${esc(s.desc)}</p>
-      <div class="st-grid">${fields}${choiceField({ label: 'Stop loss' }, cfg.stop, ['stop'], stops)}${choiceField({ label: 'Cíl' }, cfg.target, ['target'], targets)}</div></div>`;
+      <div class="st-grid">${fields}</div>
+      <p class="st-sub"><b>Stop loss a cíl</b></p>
+      <div class="st-grid">${choiceField({ label: 'Stop loss' }, cfg.stop, ['stop'], ST.STOPS)}${exit(['slFix', 'slOff', 'slMin', 'slMax'])}${choiceField({ label: 'Cíl' }, cfg.target, ['target'], ST.TARGETS)}${exit(['tr'])}</div>
+      ${clash ? '<p class="hint"><b>SL nejmíň je větší než SL nejvýš, platí SL nejvýš.</b></p>' : ''}
+      <p class="hint">U čísel můžeš přepnout na rozsah, tester pak projde všechny hodnoty a porovná je v tabulce Rozsahy.</p></div>`;
   }
 
   // Kolik obchodů filtr sám pustí a kolik dnů jeho hladinu vůbec má – ať je u nuly hned vidět proč.
@@ -146,13 +151,17 @@
       ${equitySvg(res)}</div>`;
   }
 
-  // Výsledek po hodinách; hodiny, které pustil filtr Obchodní hodiny, jsou zvýrazněné.
-  function hoursCard(res) {
-    if (!res || !res.ok || !res.hours.length) return '';
-    const rows = res.hours.map(h => `<tr class="${h.used ? 'hl' : ''}"><td class="mono">${h.from}–${h.to}</td><td class="num">${h.stats.all.n}</td>${rCell(h.stats.all.mean)}${rCell(h.stats.is.mean)}${rCell(h.stats.oos.mean)}<td class="num ${cls(h.stats.all.sum)}">${r2(h.stats.all.sum)}</td><td class="num">${pct(h.stats.all.win)}</td><td><a href="#" class="goto" data-st-act="hour" data-from="${h.from}" data-to="${h.to}">přidat jako filtr</a></td></tr>`).join('');
-    return `<div class="card"><div class="hero-head"><span class="hero-title">Funguje setup v jiných hodinách?</span></div>
-      <div class="table-scroll"><table class="items"><thead><tr><th>Signál (Berlín)</th><th class="num">Obchodů</th><th class="num" title="${PER_TRADE_TIP}">${PER_TRADE}</th><th class="num">Starší dny</th><th class="num">Novější dny</th><th class="num">Součet všech obchodů</th><th class="num">Ziskových</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="hint">Všechny ostatní filtry platí, jen obchodní hodiny ne. Zvýrazněné jsou hodiny, ze kterých je výsledek nahoře. Hodině věř, jen když vydělává ve starších i novějších dnech a má aspoň ${ST.MIN_TRADES} obchodů: z mnoha hodin některá vyjde dobře i náhodou.</p></div>`;
+  // Výsledek rozpadnutý podle zvolené vlastnosti; řádky, ze kterých je výsledek nahoře, jsou zvýrazněné.
+  function breakdownCard(res, cfg) {
+    if (!res || !res.ok) return '';
+    const b = res.breakdown, name = (ST.BY.find(x => x[0] === b.by) || ['', ''])[1];
+    const rows = b.rows.map((h, i) => `<tr class="${h.used ? 'hl' : ''}"><td>${esc(h.label)}</td><td class="num">${h.stats.all.n}</td>${rCell(h.stats.all.mean)}${rCell(h.stats.is.mean)}${rCell(h.stats.oos.mean)}<td class="num ${cls(h.stats.all.sum)}">${r2(h.stats.all.sum)}</td><td class="num">${pct(h.stats.all.win)}</td><td>${h.filter ? `<a href="#" class="goto" data-st-act="by-filter" data-i="${i}">přidat jako filtr</a>` : ''}</td></tr>`).join('');
+    const note = b.by === 'time' ? 'Hodina = začátek signální svíčky v Berlíně. ' : b.by === 'level' ? 'U jedné M2 může být víc hladin, řádky se proto překrývají. ' : b.by === 'risk' ? 'Velikost SL = vzdálenost od vstupu, už po úpravě SL nejmíň / nejvýš. ' : '';
+    return `<div class="card"><div class="hero-head"><span class="hero-title">Kde setup funguje?</span><span class="muted">rozpad výsledku podle</span>
+        <select data-st="by||v">${ST.BY.map(([k, l]) => `<option value="${esc(k)}"${k === cfg.by ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+      ${rows ? '' : '<p class="muted">Není co rozpadnout, filtrům nevyhověl žádný obchod.</p>'}
+      <div class="table-scroll"${rows ? '' : ' hidden'}><table class="items"><thead><tr><th>${esc(name)}</th><th class="num">Obchodů</th><th class="num" title="${PER_TRADE_TIP}">${PER_TRADE}</th><th class="num">Starší dny</th><th class="num">Novější dny</th><th class="num">Součet všech obchodů</th><th class="num">Ziskových</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="hint">${note}Ostatní filtry platí, jen filtr na tuhle vlastnost ne. Zvýrazněné jsou řádky, ze kterých je výsledek nahoře. Řádku věř, jen když vydělává ve starších i novějších dnech a má aspoň ${ST.MIN_TRADES} obchodů: z mnoha řádků některý vyjde dobře i náhodou.</p></div>`;
   }
 
   function stepsCard(res) {
@@ -179,18 +188,20 @@
 
   function tradesCard(res, views) {
     if (!res || !res.ok || !res.trades.length) return '';
-    const rows = res.trades.map(t => `<tr class="rt-occ${st.chart && st.chart.idx === t.idx ? ' hl' : ''}" data-st-occ="${t.idx}" title="Klik = graf"><td class="mono">${esc(czDate(t.day))}</td><td><span class="pill side ${t.side}">${t.side}</span></td><td class="mono">${esc(t.at || '—')}</td><td class="num mono">${price(t.price)}</td>${rCell(t.r)}<td class="muted">${t.oos ? 'novější dny' : 'starší dny'}</td></tr>`).join('');
+    const rows = res.trades.map(t => `<tr class="rt-occ${st.chart && st.chart.idx === t.idx ? ' hl' : ''}" data-st-occ="${t.idx}" title="Klik = graf"><td class="mono">${esc(czDate(t.day))}</td><td><span class="pill side ${t.side}">${t.side}</span></td><td class="mono">${esc(t.at || '—')}</td><td class="num mono">${price(t.price)}</td><td class="num mono">${price(t.sl)}</td><td class="num">${num(t.risk)}</td><td class="num mono">${price(t.target)}</td>${rCell(t.r)}<td>${HOW[t.how] || '—'}</td><td class="muted">${t.oos ? 'novější dny' : 'starší dny'}</td></tr>`).join('');
     return `<details class="card" open><summary class="hero-title">Obchody (${res.trades.length})</summary>${chartPanel(res, views)}
-      <div class="table-scroll rt-list"><table class="items"><thead><tr><th>Den</th><th>Směr</th><th>Vstup</th><th class="num">Cena</th><th class="num">Výsledek obchodu</th><th>Období</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
+      <div class="table-scroll rt-list"><table class="items"><thead><tr><th>Den</th><th>Směr</th><th>Vstup</th><th class="num">Cena</th><th class="num">SL</th><th class="num">Velikost SL (b)</th><th class="num">Cíl</th><th class="num">Výsledek obchodu</th><th>Konec</th><th>Období</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
   }
 
+  const HOW = { sl: 'SL', target: 'cíl', be: 'půlka cíl, zbytek BE', time: 'konec dne' };
   function chartPanel(res, views) {
-    const c = st.chart;
+    const c = st.chart, tr = c && res.trades.find(t => t.idx === c.idx);
+    const exit = tr && { sl: tr.sl, target: tr.target, text: `M2 + OF · SL ${num(tr.risk)} b · ${tr.how === 'time' ? 'zavřeno na konci dne' : 'konec: ' + HOW[tr.how]} · výsledek ${r2(tr.r)}` };
     if (!c) return '';
     const head = `<div class="rt-chart-head"><b>${c.o ? `${esc(czDate(c.o.day))} · ${c.o.side}` : 'Graf'}</b><a href="#" class="goto" data-st-act="chart-close">zavřít graf</a></div>`;
     if (c.loading) return `<div class="rt-chart">${head}<p class="muted">Načítám svíčky dne…</p></div>`;
     if (c.error) return `<div class="rt-chart">${head}<p class="error">${esc(c.error)}</p></div>`;
-    return `<div class="rt-chart">${head}${window.LabScreens.retest.occChart({ ...c.o, levels: chartLevels(c.o, res) }, c.data, { e: 'A', s: res.cfg.stop, t: res.cfg.target }, retestParams(views))}</div>`;
+    return `<div class="rt-chart">${head}${window.LabScreens.retest.occChart({ ...c.o, levels: chartLevels(c.o, res), exit }, c.data, { e: 'A' }, retestParams(views))}</div>`;
   }
 
   // Hladiny do grafu: vybrané filtrem plně, ostatní u M2 obrysem. VA 30M a HVN jsou skoro všude, kreslí se jen vybrané.
@@ -201,7 +212,7 @@
 
   function render(ctx) {
     const views = ctx.views, cfg = cfgOf(views);
-    return dataCard(views) + strategyCard(cfg) + filterCard(cfg, views) + resultCard(st.result) + hoursCard(st.result) + stepsCard(st.result) + gridCard(st.result) + tradesCard(st.result, views);
+    return dataCard(views) + strategyCard(cfg) + filterCard(cfg, views) + `<p class="hint" id="stRun">${esc(st.running || '')}</p>` + resultCard(st.result) + breakdownCard(st.result, cfg) + stepsCard(st.result) + gridCard(st.result) + tradesCard(st.result, views);
   }
 
   // ------------------------------------------------------------- běh
@@ -220,13 +231,22 @@
     if (st.key) compute(api);
   }
 
+  // Jen text, bez překreslení obrazovky (nesebere rozepsané pole).
+  function setRunning(text) {
+    st.running = text;
+    const el = typeof document !== 'undefined' && document.getElementById('stRun');
+    if (el) el.textContent = text;
+  }
+
   async function compute(api) {
     if (!st.key) return;
     const cfg = cfgOf(api.views), runKey = st.key + '|' + JSON.stringify(cfg);
     if (runKey === st.runKey) return;
     st.runKey = runKey;
-    const res = await window.labAPI.testerRun(st.key, cfg);
+    setRunning('Přepočítávám výsledek…');
+    const res = await window.labAPI.testerRun(st.key, cfg).catch(() => ({ ok: false, error: 'Výpočet se nepovedl.' }));
     if (st.runKey !== runKey) return;
+    setRunning('');
     st.result = res;
     if (st.chart && !(res && res.ok && res.trades.some(t => t.idx === st.chart.idx))) st.chart = null;
     api.render();
@@ -253,7 +273,11 @@
     if (!window.labAPI || !window.labAPI.testerPrepare) return;
     if (!st.bound) {
       st.bound = true;
-      window.labAPI.onTesterProgress(p => { st.progress = p; if (st.loading) api.render(); });
+      window.labAPI.onTesterProgress(p => {
+        if (p.phase === 'run') { if (st.running) setRunning(`Přepočítávám výsledek: ${p.done} z ${p.total} kombinací…`); return; }
+        st.progress = p;
+        if (st.loading) api.render();
+      });
     }
     const want = JSON.stringify(dataParams(api.views));
     if (st.loading || want === st.paramsSeen) { compute(api); return; }
@@ -277,7 +301,8 @@
     else if (a === 'hours') cfg.hours = { ...cfg.hours, [b]: raw };
     else if (a === 'stop') cfg.stop = raw;
     else if (a === 'target') cfg.target = raw;
-    else if (a === 'sp') cfg.sp[b] = read(cfg.sp, b);
+    else if (a === 'by') cfg.by = raw;
+    else if (a === 'sp' || a === 'ex') cfg[a][b] = read(cfg[a], b);
     else if (a === 'f') { const x = cfg.filters[Number(b)]; if (!x) return; x[c] = c === 'on' ? raw === true : read(x, c); if (c === 'dim') x.bucket = 0; }
   }
 
@@ -329,11 +354,11 @@
     e.preventDefault();
     if (t.dataset.stRange !== undefined) {
       const path = t.dataset.stRange.split('|'), cfg = cfgOf(api.views);
-      const holder = path[0] === 'sp' ? cfg.sp : cfg.filters[Number(path[1])], key = path[path.length - 1];
+      const own = path[0] === 'sp' || path[0] === 'ex', holder = own ? cfg[path[0]] : cfg.filters[Number(path[1])], key = path[path.length - 1];
       if (!holder) return;
       const cur = holder[key];
-      const def = path[0] === 'sp' ? ST.strategyOf(cfg.strategy).params.find(f => f.key === key) : ST.filterOf(holder.type).fields.find(f => f.key === key);
-      holder[key] = ST.isRange(cur) ? cur.from : { from: cur, to: Math.min(def.max, cur + (def.int ? 4 : 2) * (def.int ? 1 : 0.5)), step: def.int ? 1 : 0.5 };
+      const def = path[0] === 'ex' ? ST.EXIT.find(f => f.key === key) : path[0] === 'sp' ? ST.strategyOf(cfg.strategy).params.find(f => f.key === key) : ST.filterOf(holder.type).fields.find(f => f.key === key);
+      holder[key] = ST.isRange(cur) ? (def.range && cur.from === def.range.from ? def.def : cur.from) : def.range && cur === def.def ? { ...def.range } : { from: cur, to: Math.min(def.max, cur + (def.int ? 4 : 2) * (def.int ? 1 : 0.5)), step: def.int ? 1 : 0.5 };
       save(api, ST.clean(cfg));
       api.render(); compute(api);
       return;
@@ -342,9 +367,10 @@
     if (act === 'load') load(api, true);
     else if (act === 'stop') window.labAPI.testerStop();
     else if (act === 'chart-close') { st.chart = null; api.render(); }
-    else if (act === 'hour') {
-      const cfg = cfgOf(api.views);
-      cfg.filters.push({ type: 'time', from: t.dataset.from, to: t.dataset.to });
+    else if (act === 'by-filter') {
+      const cfg = cfgOf(api.views), row = st.result && st.result.ok && st.result.breakdown.rows[Number(t.dataset.i)];
+      if (!row || !row.filter) return;
+      cfg.filters.push({ ...row.filter });
       save(api, ST.clean(cfg));
       api.render(); compute(api);
     }

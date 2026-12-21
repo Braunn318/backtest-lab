@@ -1,6 +1,6 @@
 {
   "name": "backtest-lab",
-  "version": "0.5.212",
+  "version": "0.5.213",
   "description": "Backtest Lab 0.5.212 – Diagnóza (kde ztrácím a kde vydělávám), Co kdyby (pravidla dne, cíl, SL), M2 retest (průchod historií trhu), Strategy tester, data a pokročilé analýzy z Futures Journal PRO, automatické aktualizace (read-only).",
   "main": "main.js",
   "private": true,

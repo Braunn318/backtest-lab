@@ -607,6 +607,12 @@ test('Strategy tester: M2 bez zóny se najde (needZone false), hladiny u M2 i uv
   assert.equal(rows.length, 1);
   assert.equal(rows[0].ctx.zoneType, null);
   assert.ok(rows[0].sim[0][0].R.length && rows[0].sim[1] === null, 'počítá se jen vstup A');
+  // SL a cíl počítané v testeru dávají totéž co M2 retest.
+  const ST = require('../app/st-core.js'), day = x.days[0].d, sim = ST.simulator({ [day.day]: day }, none);
+  for (const [i, t] of S.TARGETS.entries()) for (const [j, stop] of ['S1', 'S2', 'S3'].entries()) {
+    const old = rows[0].sim[0][j] ? rows[0].sim[0][j].R[i] : NaN, now = sim(rows[0], ST.clean({ stop, target: t.key }));
+    assert.equal(now ? now.r : NaN, old, stop + ' ' + t.key);
+  }
   assert.equal(E.prepareDays([far], base).days.length, 0);
   // Short.
   const m = D.mirror(prep({ ...mirrorFile(marketDay([M2, CONFIRM, TEST])), lta: { versions: [{ from: t0, levels: levels.map(l => ({ ...l, price: 2 * px(0) - l.price })) }] } }, free));

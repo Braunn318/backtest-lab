@@ -109,3 +109,11 @@ budeme přidávat postupně.“
   filtrů, pozdní limit v grafu, Zastavit, hláška u špatných hodin.
   Neopraveno (vědomě): „je“ a „není u M2“ se můžou o pár obchodů překrývat (svíčka přes dvě M2); signál před koncem hodin může vstoupit
   limitem až po nich (59 z 2 614); ráno test zná LTA zóny z XML, které mohly vyjít až během dopoledne (Adam: platí pro celý den).
+
+## Dávka 0.5.213 (21. 12. 2026) – SL, cíl a rozpad jako trvalé volby
+- Adam 21. 12. (na nabídku spočítat širší SL): „Tady nic nechci ručně počítat. Chtěl bych vždy takovouto možnostzanést globálně do testeru.“
+- Hotovo: SL a cíl jako parametry i rozsahy, filtr Velikost SL, rozpad výsledku podle zvolené vlastnosti, SL / cíl / konec u obchodů.
+- Mimo zadání, rozhodl Claude: pásma velikosti SL v rozpadu (do 2, 2–3, 3–4, 4–6, nad 6 bodů), „SL nejmíň“ obchod nechá a SL posune,
+  filtr Velikost SL obchod vynechá; je-li nejmíň > nejvýš, platí nejvýš.
+- Kontrola: nový výpočet × M2 retest na celé historii ES, 24 639 vstupů × 87 kombinací SL a cíle = 2 069 676 porovnání, 0 neshod.
+- 285 kombinací na 371 dnech bez filtru asi 10 s, okno mezitím reaguje.

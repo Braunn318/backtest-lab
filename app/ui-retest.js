@@ -143,6 +143,8 @@
         else why = ' · cíl na hladině nebo dělený se v grafu nekreslí';
       }
     }
+    // Strategy tester si SL a cíl spočítal sám.
+    if (o.exit) { sl = o.exit.sl; target = o.exit.target; why = target === null ? ' · dělený cíl se v grafu nekreslí' : ''; }
     const own = !!o.levels, isMain = (z, k) => (own ? z.main : !k);
     let zones = own ? o.levels : (o.zonesAll || [o.zone]);
     let lo = Math.min(...list.map(b => b[3])), hi = Math.max(...list.map(b => b[2]));
@@ -172,7 +174,7 @@
     const hline = (v, label, cls, from) => (v === null || v === undefined ? '' : `<line x1="${(from === undefined ? L : x(from)).toFixed(1)}" x2="${W - R}" y1="${yy(v)}" y2="${yy(v)}" class="rt-hl ${cls}"/><text x="${W - R + 4}" y="${(y(v) + 3).toFixed(1)}" class="rt-ctext ${cls}">${label} ${price(v)}</text>`);
     const fillI = en && en.filled ? idxOf(en.t) : -1;
     const times = list.map((b, i) => (i % 15 === 0 ? `<text x="${x(i).toFixed(1)}" y="${H - 6}" class="ch-lab">${berlinTime(b[0])}</text>` : '')).join('');
-    const stratText = `${E.entryLabel ? E.entryLabel(strat.e) : strat.e} · ${E.stopLabel ? E.stopLabel(strat.s) : strat.s} · cíl ${tg ? tg.label : strat.t}`;
+    const stratText = o.exit ? o.exit.text : `${E.entryLabel ? E.entryLabel(strat.e) : strat.e} · ${E.stopLabel ? E.stopLabel(strat.s) : strat.s} · cíl ${tg ? tg.label : strat.t}`;
     return `<div class="ch-scroll"><svg class="chart rt-occ-chart" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Graf výskytu">${zoneSvg}${box}${candles}
       ${mark(o.t.m2, 'M2', 'm2')}${mark(o.t.confirm, 'P', 'conf')}${mark(o.t.test, 'T', 'test')}${fillI >= 0 ? `<circle cx="${x(fillI).toFixed(1)}" cy="${yy(en.price)}" r="4.5" class="rt-entry"><title>vstup ${en.via || strat.e} ${en.at} za ${price(en.price)}</title></circle>` : ''}
       ${fillI >= 0 ? hline(en.price, 'vstup', 'entry', fillI) + hline(sl, 'SL', 'sl', fillI) + hline(target, 'cíl', 'tg', fillI) : ''}${times}</svg></div>

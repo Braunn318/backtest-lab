@@ -172,7 +172,7 @@ function prepareTester(params) {
       if (testerWorker !== worker) return;
       if (m.type === 'progress') { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('tester:progress', m); return; }
       if (m.type === 'error') return finish({ ok: false, error: m.error });
-      testerData.set(plan.key, { data: m.result, ema: ST.emaStore(m.result.bars) });
+      testerData.set(plan.key, { data: m.result, ema: ST.emaStore(m.result.bars), simulate: ST.simulator(m.result.ohlc, m.result.params), cache: {} });
       if (testerData.size > 2) testerData.delete(testerData.keys().next().value);
       finish({ ok: true, key: plan.key, info: testerInfo(m.result) });
     });
@@ -183,12 +183,24 @@ function prepareTester(params) {
 
 const testerInfo = d => ({ coverage: d.coverage, split: d.splitInfo, occurrences: d.found, tick: d.tick, ltaDays: d.ltaDays, hours: { from: d.params.winFrom, to: d.params.winTo } });
 
-function runTester(key, cfg) {
+// Kombinace se počítají po kouscích, ať okno mezitím reaguje; nové nastavení starý běh zahodí.
+let testerRunNo = 0;
+async function runTester(key, cfg) {
+  const no = ++testerRunNo;
   const held = testerData.get(key);
   if (!held) return { ok: false, error: 'Data testu už nejsou v paměti – načti je znovu.' };
   const d = held.data;
   try {
-    return ST.run(d.rows, held.ema, cfg, { split: d.dayCount ? d.split : 0, dayCount: d.dayCount, tick: d.tick || 1, seed: 7 });
+    const it = ST.runSteps(d.rows, held.ema, cfg, { split: d.dayCount ? d.split : 0, dayCount: d.dayCount, tick: d.tick || 1, seed: 7, simulate: held.simulate, cache: held.cache });
+    for (let t = Date.now(); ;) {
+      const x = it.next();
+      if (x.done) return x.value;
+      if (Date.now() - t < 60) continue;
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('tester:progress', { phase: 'run', ...x.value });
+      await new Promise(r => setTimeout(r, 1));
+      if (no !== testerRunNo) return { ok: false, cancelled: true, error: 'Nahradil ho novější výpočet.' };
+      t = Date.now();
+    }
   } catch (error) {
     return { ok: false, error: error.message };
   }
@@ -198,7 +210,7 @@ function runTester(key, cfg) {
 function testerOccurrence(key, idx) {
   const held = testerData.get(key), row = held && held.data.rows[idx];
   if (!row) return null;
-  const { sim, ...rest } = row;
+  const { x, ...rest } = row;
   // LTA úrovně platné při potvrzení M2, ať jde v grafu zkontrolovat, že leží na správných cenách.
   const v = RD.ltaAt(held.data.lta[row.day], row.t.confirm);
   return { ...rest, ltaAll: v ? v.zones : [] };

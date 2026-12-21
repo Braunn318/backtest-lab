@@ -131,19 +131,48 @@ test('run: verdikt, výběr × ověření, co udělal každý filtr', () => {
 test('rozsah: detail podle nejlepšího VÝBĚRU, ověření do volby nevidí', () => {
   // closePoc 1 = všechny; 2 = jen ty se zavřením ≥ 2. Ve výběru je lepší 2, v ověření horší.
   const rows = [];
-  for (let d = 0; d < 50; d++) {
+  for (let d = 0; d < 80; d++) {
     const oos = d >= 30;
     rows.push(row(rows.length, { di: d, closePoc: 2, r: oos ? -1 : 1 }));
     rows.push(row(rows.length, { di: d, closePoc: 1, r: oos ? 1 : -0.5 }));
   }
-  const res = ST.run(rows, noEma, { sp: { closePoc: { from: 1, to: 2, step: 1 } } }, opts(50, 30));
+  const res = ST.run(rows, noEma, { sp: { closePoc: { from: 1, to: 2, step: 1 } } }, opts(80, 30));
   assert.equal(res.grid.length, 2);
   assert.equal(res.pick, 1, 'vybraná podle výběru je closePoc 2');
   assert.equal(res.cfg.sp.closePoc.from, 1, 'konfigurace zůstává s rozsahem');
   assert.ok(res.stats.oos.mean < 0, 'ověření ukáže, že to nedrží');
   assert.equal(res.verdict.key, 'fails');
-  const over = ST.run(rows, noEma, { sp: { closePoc: { from: 1, to: 40, step: 1 }, volK: { from: 0, to: 20, step: 0.5 } } }, opts(50, 30));
+  const over = ST.run(rows, noEma, { sp: { closePoc: { from: 1, to: 40, step: 1 }, volK: { from: 0, to: 20, step: 0.5 } } }, opts(80, 30));
   assert.equal(over.ok, false);
+});
+
+test('kontrola 0.5.209: roll, půlnoc, strop EMA, skryté rozsahy, verdikt z rozsahu', () => {
+  // Sklon přes roll: ema[j] starého kontraktu je platná, ale nesmí se použít (bars ≥ perioda).
+  const bars = [];
+  for (let i = 1; i <= 20; i++) bars.push([T0 + i * MIN, i <= 10 ? 100 : 600 - i, i <= 10 ? 'ES 12-26' : 'ES 03-27']);
+  const store = ST.emaStore(bars);
+  const f = { type: 'ema', on: true, scope: 'all', period: 2, tf: 1, mode: 'slope', bars: 6, maxDist: 0 };
+  assert.equal(ST.passes(f, row(0, { t: T0 + 14 * MIN, close: 590 }), store, 0.25), false);
+  assert.equal(ST.passes(f, row(0, { t: T0 + 20 * MIN, close: 580, side: 'short' }), store, 0.25), true, 'uvnitř nového kontraktu platí');
+  for (let p = 2; p < 60; p++) store(p, 1);
+  assert.equal(store.memo.size, ST.MAX_EMA);
+  // Půlnoc a rozsah přes půlnoc.
+  const time = (from, to, at) => ST.passes({ type: 'time', on: true, scope: 'all', from, to }, row(0, { at }));
+  assert.equal(time('23:00', '01:00', '00:00'), true);
+  assert.equal(time('23:00', '01:00', '00:30'), true);
+  assert.equal(time('23:00', '01:00', '12:00'), false);
+  // Skryté a vypnuté rozsahy kombinace nenásobí.
+  const r = { from: 0, to: 5, step: 1 };
+  assert.equal(ST.combos(ST.clean({ sp: { deltaMin: r }, filters: [{ type: 'ema', mode: 'slope', maxDist: r }, { type: 'ema', on: false, period: { from: 10, to: 20, step: 1 } }] })).total, 1);
+  assert.equal(ST.combos(ST.clean({ sp: { delta: 'with', deltaMin: r } })).total, 6);
+  // Rozsah: silný výběr sám o sobě „drží“ nedá, rozhoduje ověření.
+  const rows = [];
+  for (let d = 0; d < 100; d++) rows.push(row(d, { di: d, r: d < 60 ? 2 : d % 2 ? 1.1 : -1 }));
+  const one = ST.run(rows, noEma, {}, opts(100, 60)), many = ST.run(rows, noEma, { sp: { closePoc: { from: 1, to: 2, step: 1 } } }, opts(100, 60));
+  assert.equal(one.verdict.key, 'holds');
+  assert.equal(many.verdict.key, 'weak');
+  const none = ST.run(rows, noEma, { sp: { closePoc: { from: 30, to: 40, step: 5 } } }, opts(100, 60));
+  assert.equal(none.pickFallback, true);
 });
 
 test('views: konfigurace testeru se uloží jen jako čisté JSON rozumné velikosti', () => {

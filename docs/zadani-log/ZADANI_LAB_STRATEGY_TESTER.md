@@ -35,6 +35,10 @@ budeme přidávat postupně.“
     nevidí. Verdikt „drží“ = kladné ve výběru i v ověření a 5. percentil bootstrapu dnů > 0.
   - Konfigurace se ukládá do views.json (views.tester), tvar čistí LabStrategyTester.clean při každém čtení.
 - Na reálných datech (ES, 100 dnů 8. 7.–18. 12., výchozí nastavení M2 retestu): základ 406 obchodů −0,08 R
-  (výběr −0,21, ověření +0,13). EMA 50 (5 min) ve směru 261 obchodů −0,02 R. Zavření nad VPOC ≥ 4 ticky ~140 obchodů
-  +0,11 až +0,13 R – zatím bez ověření, kandidát k dalšímu zkoumání.
-- Testy: 323.
+  (výběr −0,21, ověření +0,13). EMA 50 (5 min) ve směru 261 obchodů −0,02 R. Zavření nad VPOC ≥ 4 ticky 203 obchodů
+  +0,09 R, ale výběr −0,19 a ověření +0,50: rozdíl dělá období (od 21. 10.), ne parametr. Nic zatím nedrží.
+- Testy: 324.
+- Nezávislá kontrola (21. 12.), opraveno: sklon EMA se po rollu počítal přes dva kontrakty; verdikt u rozsahu bral jistotu
+  i z výběru, podle kterého se kombinace vybrala (teď jen z ověření, aspoň 30 obchodů); paměť EMA bez stropu (teď 20 řad);
+  rozsah bez kombinace s 30 obchody to řekne; čas přes půlnoc; skryté a vypnuté rozsahy nenásobí kombinace; po zastaveném
+  načtení nezůstane starý výsledek. EMA bez pohledu do budoucna a zrcadlení shortu ověřeno proti surovým svíčkám bez neshod.

@@ -10,7 +10,7 @@
   if (root) root.LabStrategyTester = api;
 }(typeof globalThis !== 'undefined' ? globalThis : this, function (S, E) {
 
-  const MAX_COMBOS = 300, MIN_TRADES = 30;
+  const MAX_COMBOS = 300, MIN_TRADES = 30, MAX_EMA = 20;
   const MIN = 60000;
 
   // ------------------------------------------------------------- strategie
@@ -116,7 +116,12 @@
 
   const valuesOf = v => { if (!isRange(v)) return [v]; const out = []; for (let x = v.from; x <= v.to + 1e-9 && out.length < 1000; x += v.step) out.push(Math.round(x * 1e6) / 1e6); return out; };
   // Všechny kombinace hodnot; každá = { sp, filters } s čísly místo rozsahů.
-  function combos(cfg) {
+  // Rozsah pole, které se teď nepoužije, se nezkouší (jen by násobil stejné kombinace).
+  const fieldActive = (x, key) => x.on && !(x.type === 'ema' && ((key === 'bars' && x.mode === 'price') || (key === 'maxDist' && x.mode === 'slope')));
+  function combos(cfgIn) {
+    const cfg = { ...cfgIn, sp: { ...cfgIn.sp }, filters: cfgIn.filters.map(x => ({ ...x })) };
+    if (cfg.sp.delta === 'any' && isRange(cfg.sp.deltaMin)) cfg.sp.deltaMin = cfg.sp.deltaMin.from;
+    for (const x of cfg.filters) for (const f of filterOf(x.type).fields) if (isRange(x[f.key]) && !fieldActive(x, f.key)) x[f.key] = x[f.key].from;
     const dims = [];
     for (const k of Object.keys(cfg.sp)) if (isRange(cfg.sp[k])) dims.push({ at: ['sp', k], label: strategyOf(cfg.strategy).params.find(f => f.key === k).label, vals: valuesOf(cfg.sp[k]) });
     cfg.filters.forEach((x, i) => { for (const f of filterOf(x.type).fields) if (isRange(x[f.key])) dims.push({ at: ['f', i, f.key], label: `${filterOf(x.type).label} ${i + 1}: ${f.label}`, vals: valuesOf(x[f.key]) }); });
@@ -138,21 +143,21 @@
   // ------------------------------------------------------------- EMA
 
   // bars = [[konec svíčky ms, close, kontrakt], …] chronologicky (všechny načtené dny).
-  // Svíčka TF končí na násobku TF od půlnoci UTC; EMA z close TF svíček. Jiný kontrakt
+  // Svíčka TF končí na násobku TF od epochy (u TF, který dělí den, od půlnoci UTC); EMA z close TF svíček. Jiný kontrakt
   // = EMA začíná znovu (rozdíl cen mezi kontrakty by ji zkreslil).
   function emaSeries(bars, period, tf) {
-    const ms = tf * MIN, ends = [], ema = [];
+    const ms = tf * MIN, ends = [], ema = [], seg = [];   // seg = index první svíčky TF téhož kontraktu
     const k = 2 / (period + 1);
-    let cur = null, close = null, e = null, n = 0, contract = null;
-    const push = () => { n++; e = e === null ? close : close * k + e * (1 - k); ends.push(cur); ema.push(n >= period ? e : NaN); };
+    let cur = null, close = null, e = null, n = 0, contract = null, first = 0;
+    const push = () => { n++; e = e === null ? close : close * k + e * (1 - k); ends.push(cur); ema.push(n >= period ? e : NaN); seg.push(first); };
     for (const [t, c, ct] of bars) {
       const end = Math.ceil(t / ms) * ms;
       if (cur !== null && (end !== cur || ct !== contract)) push();
-      if (ct !== contract) { e = null; n = 0; contract = ct; }
+      if (ct !== contract) { e = null; n = 0; contract = ct; first = ends.length; }
       cur = end; close = c;
     }
     if (cur !== null) push();
-    return { ends: Float64Array.from(ends), ema: Float64Array.from(ema) };
+    return { ends: Float64Array.from(ends), ema: Float64Array.from(ema), seg: Int32Array.from(seg) };
   }
   // Index poslední TF svíčky uzavřené nejpozději v čase t (−1 = žádná).
   function closedAt(series, t) {
@@ -162,7 +167,15 @@
   }
   function emaStore(bars) {
     const memo = new Map();
-    return (period, tf) => { const key = period + '/' + tf; if (!memo.has(key)) memo.set(key, emaSeries(bars, period, tf)); return memo.get(key); };
+    // Nejdéle nepoužitá řada vypadne – jinak by rozsah period držel stovky MB.
+    const get = (period, tf) => {
+      const key = period + '/' + tf, hit = memo.get(key) || emaSeries(bars, period, tf);
+      memo.delete(key); memo.set(key, hit);
+      if (memo.size > MAX_EMA) memo.delete(memo.keys().next().value);
+      return hit;
+    };
+    get.memo = memo;
+    return get;
   }
 
   // ------------------------------------------------------------- filtr nad řádkem
@@ -175,7 +188,7 @@
     if (x.type === 'ema') {
       const s = ema(x.period, x.tf), i = closedAt(s, row.sig.t);
       if (i < 0 || Number.isNaN(s.ema[i])) return false;
-      if (x.mode !== 'price') { const j = i - x.bars; if (j < 0 || Number.isNaN(s.ema[j]) || !((s.ema[i] - s.ema[j]) * dir > 0)) return false; }
+      if (x.mode !== 'price') { const j = i - x.bars; if (j < (s.seg ? s.seg[i] : 0) || Number.isNaN(s.ema[j]) || !((s.ema[i] - s.ema[j]) * dir > 0)) return false; }
       if (x.mode !== 'slope') {
         const dist = (row.sig.close - s.ema[i]) * dir;
         if (!(dist > 0)) return false;
@@ -184,7 +197,7 @@
       return true;
     }
     if (x.type === 'ctx') return row.ctx[x.dim] === x.bucket;
-    if (x.type === 'time') { const m = minutesOf(row.entries.A.signalAt || '00:00') - 1; return m >= minutesOf(x.from) && m < minutesOf(x.to); }
+    if (x.type === 'time') { const m = (minutesOf(row.entries.A.signalAt || '00:00') + 1439) % 1440, a = minutesOf(x.from), b = minutesOf(x.to); return a > b ? m >= a || m < b : m >= a && m < b; }
     return true;
   }
 
@@ -206,9 +219,13 @@
     return { base, final, stats: statsOf(final), baseStats: statsOf(base), statsOf, apply };
   }
 
-  function verdictOf(s, list, seed) {
+  // tried > 1 = kombinace je vybraná podle výběru, jeho čísla jsou tedy nadsazená:
+  // jistota se počítá jen z ověření a to musí mít samo dost obchodů.
+  function verdictOf(s, list, seed, tried = 1) {
     if (s.all.n < MIN_TRADES) return { key: 'few', text: `Jen ${s.all.n} obchodů – na závěr je potřeba aspoň ${MIN_TRADES}.` };
-    const low = E.bootstrapLow(list, E.seeded(seed || 7));
+    if (!s.is.n) return { key: 'few', text: 'Ve výběru není žádný obchod, není co ověřovat.' };
+    if (tried > 1 && s.is.mean > 0 && s.oos.n < MIN_TRADES) return { key: 'few', text: `Vybráno z ${tried} kombinací a v ověření je jen ${s.oos.n} obchodů – na závěr je potřeba aspoň ${MIN_TRADES}.` };
+    const low = E.bootstrapLow(tried > 1 && s.oos.n ? list.slice(-s.oos.n) : list, E.seeded(seed || 7));
     const isOk = s.is.mean > 0, oosOk = s.oos.n > 0 && s.oos.mean > 0;
     if (isOk && oosOk && low > 0) return { key: 'holds', low, text: 'Kladné ve výběru i v ověření a drží i při náhodném výběru dnů.' };
     if (isOk && oosOk) return { key: 'weak', low, text: 'Kladné ve výběru i v ověření, ale při náhodném výběru dnů to může být nula.' };
@@ -238,7 +255,8 @@
       return { i, values: c.values, stats: ev.stats };
     });
     // Detail: bez rozsahu jediná kombinace; s rozsahem nejlepší podle VÝBĚRU (ověření se nedívá).
-    const pick = grid.length === 1 ? 0 : grid.filter(g => g.stats.is.n >= MIN_TRADES).sort((a, b) => b.stats.is.mean - a.stats.is.mean)[0]?.i ?? 0;
+    const best = grid.length === 1 ? grid[0] : grid.filter(g => g.stats.is.n >= MIN_TRADES).sort((a, b) => b.stats.is.mean - a.stats.is.mean)[0];
+    const pick = best ? best.i : 0;
     const chosen = cb.list[pick], dcfg = { ...cfg, sp: chosen.sp, filters: chosen.filters };
     const ev = evaluate(rows, ema, dcfg, opts);
     // Co udělal každý filtr: všechny filtry bez něj → se všemi.
@@ -250,13 +268,13 @@
     });
     let eq = 0;
     const equity = ev.final.map(t => { eq += t.r; return Math.round(eq * 100) / 100; });
-    const verdict = verdictOf(ev.stats, ev.final, opts.seed);
+    const verdict = verdictOf(ev.stats, ev.final, opts.seed, grid.length);
     return {
-      ok: true, cfg, pick, dims: cb.dims.map(d => ({ label: d.label, vals: d.vals })), grid,
+      ok: true, cfg, pick, pickFallback: !best, dims: cb.dims.map(d => ({ label: d.label, vals: d.vals })), grid,
       verdict, stats: ev.stats, baseStats: ev.baseStats, steps, equity,
       trades: ev.final.map(t => ({ idx: t.row.idx, di: t.di, day: t.row.day, side: t.row.side, at: t.row.entries.A.at, price: t.row.entries.A.price, r: t.r, oos: t.di >= opts.split }))
     };
   }
 
-  return { STRATEGIES, FILTERS, SCOPES, CTX_DIMS, MAX_COMBOS, MIN_TRADES, strategyOf, filterOf, bucketsOf, clean, combos, valuesOf, isRange, signalOk, emaSeries, closedAt, emaStore, passes, evaluate, verdictOf, filterText, run };
+  return { STRATEGIES, FILTERS, SCOPES, CTX_DIMS, MAX_COMBOS, MIN_TRADES, strategyOf, filterOf, bucketsOf, clean, combos, fieldActive, valuesOf, isRange, signalOk, emaSeries, closedAt, emaStore, MAX_EMA, passes, evaluate, verdictOf, filterText, run };
 }));

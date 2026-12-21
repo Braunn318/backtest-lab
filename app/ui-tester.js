@@ -62,7 +62,7 @@
   function filterCard(cfg) {
     const rows = cfg.filters.map((x, i) => {
       const def = ST.filterOf(x.type);
-      const fields = def.fields.filter(f => !(x.type === 'ema' && ((f.key === 'bars' && x.mode === 'price') || (f.key === 'maxDist' && x.mode === 'slope')))).map(f => field(f, x[f.key], ['f', i, f.key], x)).join('');
+      const fields = def.fields.filter(f => ST.fieldActive({ ...x, on: true }, f.key)).map(f => field(f, x[f.key], ['f', i, f.key], x)).join('');
       return `<div class="st-filter${x.on ? '' : ' off'}"><div class="st-filter-head">
           <label class="st-on"><input type="checkbox" data-st="f|${i}|on|v"${x.on ? ' checked' : ''}> <b>${esc(def.label)}</b></label>
           <select data-st="f|${i}|scope|v" title="Na které obchody filtr platí">${ST.SCOPES.map(([k, l]) => `<option value="${k}"${k === x.scope ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
@@ -111,7 +111,7 @@
       <p class="st-verdict"><b>${esc(res.verdict.text)}</b></p>
       <div class="metrics">${UI.metric('Obchodů', String(s.all.n), `${s.all.days} dnů`)}${UI.metric('Průměr', r2(s.all.mean), 'na obchod', cls(s.all.mean))}${UI.metric('Win', pct(s.all.win))}${UI.metric('PF', n1(s.all.pf))}${UI.metric('Max DD', `${n1(s.all.maxDD)} R`)}${UI.metric('Výběr', r2(s.is.mean), `${s.is.n} obchodů`, cls(s.is.mean))}${UI.metric('Ověření', r2(s.oos.mean), `${s.oos.n} obchodů`, cls(s.oos.mean))}</div>
       ${filtered ? `<p class="hint">Bez filtrů: ${statLine(b.all)} (výběr ${r2(b.is.mean)}, ověření ${r2(b.oos.mean)}).</p>` : ''}
-      ${res.verdict.low !== undefined ? `<p class="hint">Při náhodném výběru celých dnů vychází průměr v 95 % případů aspoň ${r2(res.verdict.low)}.</p>` : ''}
+      ${res.verdict.low !== undefined ? `<p class="hint">Při náhodném výběru celých dnů${res.grid.length > 1 ? ' ověření' : ''} vychází průměr v 95 % případů aspoň ${r2(res.verdict.low)}.${res.grid.length > 1 ? ` Vybráno z ${res.grid.length} kombinací, proto se jistota bere jen z ověření.` : ''}</p>` : ''}
       ${equitySvg(res)}</div>`;
   }
 
@@ -134,7 +134,7 @@
     const rows = res.grid.map(g => `<tr class="${g.i === res.pick ? 'hl' : ''}">${g.values.map(v => `<td class="num">${num(v)}</td>`).join('')}<td class="num">${g.stats.all.n}</td>${rCell(g.stats.all.mean)}<td class="num ${cls(g.stats.is.mean)}">${r2(g.stats.is.mean)}</td><td class="num ${cls(g.stats.oos.mean)}">${r2(g.stats.oos.mean)}</td></tr>`).join('');
     return `<details class="card st-gridcard" open><summary class="hero-title">Rozsahy: ${res.grid.length} kombinací</summary>
       <div class="table-scroll rt-list"><table class="items"><thead><tr>${head}<th class="num">N</th><th class="num">Průměr</th><th class="num">Výběr</th><th class="num">Ověření</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="hint">Zvýrazněná kombinace má nejlepší průměr ve VÝBĚRU (aspoň ${ST.MIN_TRADES} obchodů) – podle ní je výsledek nahoře. Ověření se do volby nedívá, takže ukazuje, jestli to drží i na dnech, které volba neviděla. Spolehlivější je oblast sousedních hodnot se stejným znaménkem než jedna nejlepší.</p></details>`;
+      <p class="hint">${res.pickFallback ? `Žádná kombinace nemá ve výběru ${ST.MIN_TRADES} obchodů, nahoře je jen první z nich.</p><p class="hint">` : ''}Zvýrazněná kombinace má nejlepší průměr ve VÝBĚRU (aspoň ${ST.MIN_TRADES} obchodů) – podle ní je výsledek nahoře. Ověření se do volby nedívá, takže ukazuje, jestli to drží i na dnech, které volba neviděla. Spolehlivější je oblast sousedních hodnot se stejným znaménkem než jedna nejlepší.</p></details>`;
   }
 
   function tradesCard(res, views) {
@@ -168,7 +168,7 @@
     const res = await window.labAPI.testerPrepare(retestParams(api.views));
     st.loading = false;
     if (res && res.ok) { if (res.key !== st.key) { st.chart = null; st.runKey = null; } st.key = res.key; st.info = res.info; }
-    else { st.error = (res && res.error) || 'Data se nepodařilo načíst.'; if (!res || !res.cancelled) { st.key = null; st.info = null; st.result = null; } }
+    else { st.error = (res && res.error) || 'Data se nepodařilo načíst.'; st.key = null; st.info = null; st.result = null; st.runKey = null; st.chart = null; }
     api.render();
     if (st.key) compute(api);
   }

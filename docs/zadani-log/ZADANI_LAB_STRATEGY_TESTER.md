@@ -48,7 +48,7 @@ budeme přidávat postupně.“
 ## Dávka 0.5.210 (21. 12. 2026) – starší LTA zóny
 - Zadání (Adam): „zóny, které mám v XML zálohované hodně dozadu, takže ty data tam můžeme všechny nahrát.“
 - Archiv: 366 souborů, 1. 1. – 28. 9. 2026 (LUDVIK 193, NS_LTL50 172, NS_LTL 1). Od 29. 9. do 31. 10. není ani archiv, ani deník.
-- Platnost od dalšího dne: deník od listopadu zapisuje nové LUDVIK zóny zhruba mezi 16. a 18. hodinou, okno je
+- Platnost od dalšího dne (jen 0.5.210; od 0.5.211 platí od 12:00 téhož dne, viz níže): deník od listopadu zapisuje nové LUDVIK zóny zhruba mezi 16. a 18. hodinou, okno je
   15:30–17:00, takže soubor dne D v okně D ještě nemusel existovat. OTEVŘENÉ: přesný čas zveřejnění potvrdí Adam.
 - Rolování kontraktů: deník 4.8.111 / konektor 12 už umí, nic se neprogramovalo.
 - Nezávislá kontrola: žádný pohled do budoucna, parser shodný s deníkem nad všemi 366 soubory, čísla přepočítaná vlastním
@@ -75,3 +75,4 @@ budeme přidávat postupně.“
   100 obchodů +0,32. LUDVIK do 31. 10. −0,48 (62). Závěr stejný: v obou obdobích nedrží nic.
 - Market Profile filtry: Adam „To ještě nevím. Necháme otevřené.“ – další zatím nepřidávat.
 - Starší zóny má Adam na Discordu, stažení řeší samostatné vlákno.
+- Nezávislá kontrola: pravidlo 12:00 bez chyby, čísla sedí. Čas zveřejnění data nedokazují → ověřit podle časů zpráv na Discordu.

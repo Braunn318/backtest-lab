@@ -171,7 +171,7 @@
     const sp = {}, ex = {}, old = { ...(c.ex || {}) };
     for (const f of st.params) sp[f.key] = cleanField(f, c.sp && c.sp[f.key]);
     // Uložené do 0.5.212: S2 = pod M2 nejvýš 4 body, cíl „r2“ = násobek R.
-    if (c.stop === 'S2') old.slMax = 4;
+    if (c.stop === 'S2' && old.slMax === undefined) old.slMax = 4;
     const oldR = /^r(\d+(?:\.\d+)?)$/.exec(String(c.target || ''));
     if (oldR) old.tr = Number(oldR[1]);
     for (const f of EXIT) ex[f.key] = cleanField(f, old[f.key]);
@@ -375,7 +375,7 @@
     }
     const base = tradesOf(signals);
     const final = apply(base, cfg.filters);
-    return { base, final, stats: statsOf(final), baseStats: statsOf(oneTrade(base)), statsOf, apply };
+    return { base, final, skipped: signals.length - base.length, stats: statsOf(final), baseStats: statsOf(oneTrade(base)), statsOf, apply };
   }
 
   // tried > 1 = kombinace je vybraná podle výběru, jeho čísla jsou tedy nadsazená:
@@ -393,16 +393,20 @@
     return { key: 'loss', low, text: s.oos.n && s.oos.mean > 0 ? 'Ve starších dnech prodělává, v novějších vydělává – spolehnout se na to zatím nedá.' : s.oos.n ? 'Nevydělává ve starších ani v novějších dnech.' : 'Ve starších dnech nevydělává, v novějších není žádný obchod.' };
   }
 
+  const sameKind = (x, by) => (by === 'time' || by === 'risk' || by === 'level' ? x.type === by : isDim(x) && x.dim === by);
+  // Řádek rozpadu jako filtr: nahradí filtry na tutéž vlastnost, jen obchodní hodiny se sčítají.
+  const addRowFilter = (filters, by, f) => [...filters.filter(x => by === 'time' || !sameKind(x, by)), { ...f }];
   // Rozpad výsledku podle jedné vlastnosti (cfg.by). Filtry na tutéž vlastnost se přitom vynechají, ať jsou vidět i ostatní
   // hodnoty; used = kolik obchodů řádku je i ve výsledku nahoře. filter = řádek jako filtr (null = nejde).
   function breakdown(ev, cfg, statsOf) {
     const by = cfg.by, final = new Set(ev.final), rows = [];
-    const own = x => (by === 'time' || by === 'risk' || by === 'level' ? x.type === by : isDim(x) && x.dim === by);
-    const without = cfg.filters.filter(x => !own(x));
+    const without = cfg.filters.filter(x => !sameKind(x, by));
+    // Řádek se počítá přesně jako filtr, který z něj vznikne. Svíčka přes víc M2 tak může být ve víc řádcích.
+    const viaFilter = (label, f) => add(label, ev.apply(ev.base, [...without, cleanFilter(f)]), f);
     const add = (label, list, filter) => { if (list.length) rows.push({ label, stats: statsOf(list), used: list.filter(t => final.has(t)).length, filter }); };
     if (by === 'level') {
       // Jeden obchod může mít u M2 víc hladin, řádky se proto překrývají.
-      for (const [key, label] of LEVELS) { const f = cleanFilter({ type: 'level', level: key }); add(label, ev.apply(ev.base, [...without, f]), { type: 'level', level: key }); }
+      for (const [key, label] of LEVELS) viaFilter(label, { type: 'level', level: key });
       return { by, rows };
     }
     const list = ev.apply(ev.base, without);
@@ -412,12 +416,13 @@
       for (const t of list) { const h = Math.floor((signalMinute(t.row) - 30) / 60); if (!groups.has(h)) groups.set(h, []); groups.get(h).push(t); }
       for (const h of [...groups.keys()].sort((a, b) => a - b)) { const from = hhmm(h * 60 + 30), to = hhmm(h * 60 + 90); add(`${from}–${to}`, groups.get(h), { type: 'time', from, to }); }
     } else if (by === 'risk') {
-      for (const [from, to] of RISK_BANDS) add(from === 0 ? `do ${to} bodů` : to === 1000 ? `nad ${from} bodů` : `nad ${from} do ${to} bodů`, list.filter(t => t.risk > from + 1e-9 && t.risk <= to + 1e-9), { type: 'risk', from, to });
+      for (const [from, to] of RISK_BANDS) viaFilter(from === 0 ? `do ${to} bodů` : to === 1000 ? `nad ${from} bodů` : `nad ${from} do ${to} bodů`, { type: 'risk', from, to });
     } else if (by === 'side') {
       for (const side of ['long', 'short']) add(side, list.filter(t => t.row.side === side), null);
     } else {
       const type = CTX_DIMS.some(d => d.key === by) ? 'ctx' : 'mp';
-      bucketsOf(by).forEach((label, bucket) => add(label, list.filter(t => t.row.ctx[by] === bucket), { type, dim: by, bucket }));
+      bucketsOf(by).forEach((label, bucket) => viaFilter(label, { type, dim: by, bucket }));
+      add('neznámé (v datech dne chybí)', list.filter(t => t.row.ctx[by] === null || t.row.ctx[by] === undefined), null);
     }
     return { by, rows };
   }
@@ -431,6 +436,7 @@
     }
     if (isDim(x)) { const d = E.DIMS.find(z => z.key === x.dim); return `${d ? d.label : x.dim}: ${bucketsOf(x.dim)[x.bucket]}${sc}`; }
     if (x.type === 'time') return `Obchodní hodiny ${x.from}–${x.to}${sc}`;
+    if (x.type === 'risk' && x.from === 0 && x.to === 1000) return `Velikost SL: bez omezení${sc}`;
     if (x.type === 'risk') return `SL ${isRange(x.from) || x.from > 0 ? `nad ${ST_num(x.from)} ` : ''}${isRange(x.to) || x.to < 1000 ? `do ${ST_num(x.to)} ` : ''}bodů${sc}`;
     if (x.type === 'level') return `${levelOf(x.level)[1]} ${x.has === 'yes' ? 'je' : 'není'} u M2 ${x.dist ? `(do ${ST_num(x.dist)} ticků)` : '(dotyk)'}${x.state === 'any' ? '' : x.state === 'fresh' ? ', netestovaná' : ', už testovaná'}${sc}`;
     return x.type;
@@ -475,12 +481,13 @@
     let eq = 0;
     const equity = ev.final.map(t => { eq += t.r; return Math.round(eq * 100) / 100; });
     const verdict = verdictOf(ev.stats, ev.final, opts.seed, grid.length);
+    if (!ev.base.length && ev.skipped) verdict.text = 'S tímhle SL a cílem se nedá počítat žádný obchod.';
     return {
       ok: true, cfg, pick, pickFallback: !best, dims: cb.dims.map(d => ({ label: d.label, vals: d.vals })), grid,
-      verdict, stats: ev.stats, baseStats: ev.baseStats, steps, equity, breakdown: breakdown(ev, dcfg, ev.statsOf),
+      verdict, skipped: ev.skipped, stats: ev.stats, baseStats: ev.baseStats, steps, equity, breakdown: breakdown(ev, dcfg, ev.statsOf),
       trades: ev.final.map(t => ({ idx: t.row.idx, di: t.di, day: t.row.day, side: t.row.side, at: t.row.entries.A.at, price: t.row.entries.A.price, r: t.r, risk: t.risk, sl: t.sl, target: t.target, how: t.how, oos: t.di >= opts.split }))
     };
   }
 
-  return { STOPS, TARGETS, EXIT, BY, exitActive, simulator, LEVELS, LEVEL_MAX, HOURS, levelOf, isLevel, levelFits, hasLevel, dataParams, passesAll, STRATEGIES, FILTERS, SCOPES, CTX_DIMS, MP_DIMS, MAX_COMBOS, MIN_TRADES, strategyOf, filterOf, bucketsOf, clean, combos, fieldActive, valuesOf, isRange, signalOk, emaSeries, closedAt, emaStore, MAX_EMA, passes, evaluate, verdictOf, filterText, run, runSteps };
+  return { STOPS, TARGETS, EXIT, BY, exitActive, simulator, LEVELS, LEVEL_MAX, HOURS, levelOf, isLevel, levelFits, hasLevel, dataParams, passesAll, STRATEGIES, FILTERS, SCOPES, CTX_DIMS, MP_DIMS, MAX_COMBOS, MIN_TRADES, strategyOf, filterOf, bucketsOf, clean, combos, fieldActive, valuesOf, isRange, signalOk, emaSeries, closedAt, emaStore, MAX_EMA, passes, evaluate, verdictOf, filterText, run, runSteps, addRowFilter };
 }));

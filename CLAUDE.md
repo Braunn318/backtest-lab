@@ -314,7 +314,7 @@ customDataDir deníku; Lab 0.5.203):
   mp dimenze NIKDY do subsetsOf / weekContrast (víc pokusů by zvedlo hranici náhody). VA dne = celý den i noc, IB = 60 min RTH.
   Včerejší VA pro vaMove = bg.vaPrev z D.dayLevels (s doplněnými půlhodinami); od 0.5.212 ji bere i openVa.
 - 0.5.212 (21. 12.): tester celý den 8–22 h, tabulka po hodinách, filtr Hladiny (level), M2 bez zóny, pravidla M2 z indikátoru M2_Zones (m2Mode best). 340 testů. Vydáno 21. 12. jako v0.5.212-test; čeká na ověření.
-- 0.5.213 (21. 12.): SL a cíl jako parametry testeru (hodnota / rozsah), filtr Velikost SL, rozpad výsledku podle zvolené vlastnosti. 342 testů. Test verze.
+- 0.5.213 (21. 12.): SL a cíl jako parametry testeru (hodnota / rozsah), filtr Velikost SL, rozpad výsledku podle zvolené vlastnosti. 342 testů. Vydáno 21. 12. jako v0.5.213-test; čeká na ověření.
   Adam: „Tady nic nechci ručně počítat. Chtěl bych vždy takovouto možnost zanést globálně do testeru.“ → nové nápady = parametr / filtr / rozpad, ne jednorázový výpočet.
 
 ## Srozumitelnost (docs/ZADANI_LAB_SROZUMITELNOST.md, 0.5.204, 6. 12.)
@@ -374,7 +374,7 @@ customDataDir deníku; Lab 0.5.203):
 - SL a cíl testeru: worker vrací svíčky dnů v ticích (ohlc) a vstup A v row.x; výsledek počítá ST.simulator(ohlc, params)(row, cfg) podle
   cfg.stop / cfg.target / cfg.ex (EXIT). Průběh = S.exitFast / S.exitSplit, musí dávat totéž co S.simulate (test v retest.test.js).
 - Mřížka: ST.runSteps (generátor) → main ji počítá po kouscích, nový požadavek starý zahodí; held.cache drží hotovou mřížku při změně cfg.by.
-- Nový rozpad = položka v BY + větev v breakdown().
+- Nový rozpad = položka v BY + větev v breakdown(); řádek = přesně filtr, který z něj vznikne (addRowFilter).
 - p.m2Mode: best (výchozí) = Adamův indikátor M2_Zones 1.2.4, CW charts skript 62, režim HH/LL/OB/GAP; all = všichni čekající; last = staré pravidlo Labu.
   Změní-li se indikátor, změnit i findM2Zones. K platí jen pro last.
 - Filtr level: den bez úrovně v row.known = neprojde ani „není u M2“. Časové filtry se mezi sebou sčítají (passesAll), ostatní musí platit všechny.

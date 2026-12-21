@@ -117,3 +117,6 @@ budeme přidávat postupně.“
   filtr Velikost SL obchod vynechá; je-li nejmíň > nejvýš, platí nejvýš.
 - Kontrola: nový výpočet × M2 retest na celé historii ES, 24 639 vstupů × 87 kombinací SL a cíle = 2 069 676 porovnání, 0 neshod.
 - 285 kombinací na 371 dnech bez filtru asi 10 s, okno mezitím reaguje.
+- Nezávislá kontrola: vlastní simulace ze surových svíček 4 743 300 porovnání bez neshody, žádný pohled do budoucna, M2 retest beze změny.
+  Opraveno: Načíst data znovu mazalo výsledek, „Přepočítávám“ po Zastavit, řádek rozpadu ≠ filtr z něj, řádek „neznámé“, vysvětlení
+  nepočítaných signálů, zešednutí starého výsledku, strop S2 z nastavení M2 retestu.

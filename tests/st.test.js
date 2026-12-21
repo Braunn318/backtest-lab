@@ -295,6 +295,14 @@ test('rozsah SL a cíle, filtr velikosti SL, rozpad podle SL a kontextu', () => 
   assert.deepEqual(x.breakdown.rows.map(b => [b.label, b.stats.all.n, b.used, b.filter]), [['do 2 bodů', 60, 60, { type: 'risk', from: 0, to: 2 }], ['nad 4 do 6 bodů', 60, 0, { type: 'risk', from: 4, to: 6 }]]);
   const c = ST.run(rows, noEma, { by: 'vwap', filters: [{ type: 'ctx', dim: 'vwap', bucket: 0 }] }, o).breakdown.rows;
   assert.deepEqual(c.map(b => [b.label, b.stats.all.mean, b.used]), [['ve směru', 1, 60], ['proti směru', -1, 0]]);
+  // Řádek rozpadu a filtr z něj dávají totéž, i když jedna svíčka testuje dvě M2 s jiným SL.
+  const two = [0, 1].map(i => ({ ...row(i, { di: 0, t: T0, r: 1 }), day: 'd', t: { m2: i }, risk: i ? 5 : 2 }));
+  const cfg = { by: 'risk', filters: [{ type: 'risk', from: 0, to: 2 }, { type: 'time' }] }, b = ST.run(two, noEma, cfg, o).breakdown.rows;
+  assert.deepEqual(b.map(z => z.stats.all.n), [1, 1]);
+  for (const z of b) { const f = ST.addRowFilter(cfg.filters, 'risk', z.filter); assert.equal(f.length, 2); assert.equal(ST.run(two, noEma, { filters: f }, o).stats.all.n, z.stats.all.n); }
+  assert.equal(ST.addRowFilter([{ type: 'time' }], 'time', { type: 'time' }).length, 2, 'hodiny se sčítají');
+  const none = ST.run(rows, noEma, {}, { ...o, simulate: () => null });
+  assert.deepEqual([none.skipped, none.verdict.text], [120, 'S tímhle SL a cílem se nedá počítat žádný obchod.']);
   assert.equal(ST.clean({ by: 'xx' }).by, 'time');
   assert.equal(ST.combos(ST.clean({ stop: 'S1', ex: { slFix: { from: 1, to: 5, step: 1 } } })).total, 1, 'skrytý parametr kombinace nenásobí');
   for (const [k] of ST.BY) assert.ok(ST.run(rows, noEma, { by: k }, o).ok, k);

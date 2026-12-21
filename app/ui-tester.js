@@ -23,8 +23,9 @@
 
   // ------------------------------------------------------------- konfigurace
 
-  const cfgOf = views => ST.clean(views && views.tester);
   const retestParams = views => window.LabScreens.retest.paramsOf(views);
+  // Nastavení uložené s S2 (do 0.5.212) si vezme svůj strop z M2 retestu.
+  const cfgOf = views => { const c = views && views.tester; return ST.clean(c && c.stop === 'S2' ? { ...c, ex: { slMax: retestParams(views).s2MaxPoints } } : c); };
   const dataParams = views => ST.dataParams(retestParams(views), cfgOf(views));
   function save(api, cfg) { api.setView('tester', cfg); }
 
@@ -137,7 +138,7 @@
       <div class="ch-axis"><span>první obchod</span><span>součet R obchod po obchodu${cut > 0 ? ' · svislá čára = začátek novějších dnů' : ''}</span><span>celkem ${r2(eq[eq.length - 1])}</span></div>`;
   }
 
-  function resultCard(res) {
+  function resultCard(res, minSl) {
     if (!res) return '';
     if (!res.ok) return `<div class="card"><div class="error">${esc(res.error)}</div></div>`;
     const v = VERDICT[res.verdict.key], s = res.stats, b = res.baseStats;
@@ -146,6 +147,7 @@
       <p class="st-verdict"><b>${esc(res.verdict.text)}</b></p>
       ${periodTable(s)}
       <p class="hint">1 R = riziko jednoho obchodu, tedy ztráta na SL. Poplatky jsou odečtené.</p>
+      ${res.skipped ? `<p class="hint">${res.skipped} signálů se nepočítá: SL je menší než ${num(minSl)} b (Nejmenší SL v nastavení M2 retestu), nebo nad vstupem není zvolená cílová hladina.</p>` : ''}
       ${filtered ? `<p class="hint">Bez filtrů, průměr na obchod: ${r2(b.all.mean)} z ${b.all.n} obchodů (starší dny ${r2(b.is.mean)}, novější dny ${r2(b.oos.mean)}).</p>` : ''}
       ${res.verdict.low !== undefined ? `<p class="hint">Zkouška náhody: když se ${res.grid.length > 1 ? 'novější dny' : 'dny'} náhodně namíchají, průměr na obchod vyjde v 95 % případů aspoň ${r2(res.verdict.low)}. Nad nulou = výsledek nestojí na pár dnech. Neví ale, kolik filtrů jsi předtím vyzkoušel: čím víc jich zkusíš, tím spíš některý vyjde jen náhodou.${res.grid.length > 1 ? ` Nastavení je vybrané z ${res.grid.length} kombinací podle starších dnů, proto se zkouší jen na novějších.` : ''}</p>` : ''}
       ${equitySvg(res)}</div>`;
@@ -157,11 +159,12 @@
     const b = res.breakdown, name = (ST.BY.find(x => x[0] === b.by) || ['', ''])[1];
     const rows = b.rows.map((h, i) => `<tr class="${h.used ? 'hl' : ''}"><td>${esc(h.label)}</td><td class="num">${h.stats.all.n}</td>${rCell(h.stats.all.mean)}${rCell(h.stats.is.mean)}${rCell(h.stats.oos.mean)}<td class="num ${cls(h.stats.all.sum)}">${r2(h.stats.all.sum)}</td><td class="num">${pct(h.stats.all.win)}</td><td>${h.filter ? `<a href="#" class="goto" data-st-act="by-filter" data-i="${i}">přidat jako filtr</a>` : ''}</td></tr>`).join('');
     const note = b.by === 'time' ? 'Hodina = začátek signální svíčky v Berlíně. ' : b.by === 'level' ? 'U jedné M2 může být víc hladin, řádky se proto překrývají. ' : b.by === 'risk' ? 'Velikost SL = vzdálenost od vstupu, už po úpravě SL nejmíň / nejvýš. ' : '';
+    const adds = b.by === 'time' ? 'Přidané hodiny se sčítají s těmi, které už ve filtrech jsou. ' : 'Přidaný řádek nahradí dosavadní filtr na tuhle vlastnost. ' + (b.by === 'level' ? '' : 'Svíčka, která testuje víc M2, může být ve víc řádcích. ');
     return `<div class="card"><div class="hero-head"><span class="hero-title">Kde setup funguje?</span><span class="muted">rozpad výsledku podle</span>
         <select data-st="by||v">${ST.BY.map(([k, l]) => `<option value="${esc(k)}"${k === cfg.by ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
       ${rows ? '' : '<p class="muted">Není co rozpadnout, filtrům nevyhověl žádný obchod.</p>'}
       <div class="table-scroll"${rows ? '' : ' hidden'}><table class="items"><thead><tr><th>${esc(name)}</th><th class="num">Obchodů</th><th class="num" title="${PER_TRADE_TIP}">${PER_TRADE}</th><th class="num">Starší dny</th><th class="num">Novější dny</th><th class="num">Součet všech obchodů</th><th class="num">Ziskových</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="hint">${note}Ostatní filtry platí, jen filtr na tuhle vlastnost ne. Zvýrazněné jsou řádky, ze kterých je výsledek nahoře. Řádku věř, jen když vydělává ve starších i novějších dnech a má aspoň ${ST.MIN_TRADES} obchodů: z mnoha řádků některý vyjde dobře i náhodou.</p></div>`;
+      <p class="hint">${note}${adds}Ostatní filtry platí, jen filtr na tuhle vlastnost ne. Zvýrazněné jsou řádky, ze kterých je výsledek nahoře. Řádku věř, jen když vydělává ve starších i novějších dnech a má aspoň ${ST.MIN_TRADES} obchodů: z mnoha řádků některý vyjde dobře i náhodou.</p></div>`;
   }
 
   function stepsCard(res) {
@@ -212,7 +215,7 @@
 
   function render(ctx) {
     const views = ctx.views, cfg = cfgOf(views);
-    return dataCard(views) + strategyCard(cfg) + filterCard(cfg, views) + `<p class="hint" id="stRun">${esc(st.running || '')}</p>` + resultCard(st.result) + breakdownCard(st.result, cfg) + stepsCard(st.result) + gridCard(st.result) + tradesCard(st.result, views);
+    return dataCard(views) + strategyCard(cfg) + filterCard(cfg, views) + `<p class="hint" id="stRun">${esc(st.running || '')}</p><div id="stOut"${st.running ? ' class="st-stale"' : ''}>` + resultCard(st.result, retestParams(views).minRiskTicks * ((st.info && st.info.tick) || 0.25)) + breakdownCard(st.result, cfg) + stepsCard(st.result) + gridCard(st.result) + tradesCard(st.result, views) + '</div>';
   }
 
   // ------------------------------------------------------------- běh
@@ -220,13 +223,14 @@
   async function load(api, force) {
     if (!window.labAPI || !window.labAPI.testerPrepare) return;
     st.loading = true; st.error = null; st.progress = null;
-    if (force) { st.info = null; st.result = null; }
+    if (force) { st.info = null; st.result = null; st.runKey = null; }
+    setRunning('');
     api.render();
     const res = await window.labAPI.testerPrepare(dataParams(api.views)).catch(() => null);
     st.loading = false;
     if (res && res.cancelled) st.paramsSeen = JSON.stringify(dataParams(api.views));   // Zastavit = nenačítat hned znovu
     if (res && res.ok) { if (res.key !== st.key) { st.chart = null; st.runKey = null; } st.key = res.key; st.info = res.info; }
-    else { st.error = (res && res.error) || 'Data se nepodařilo načíst.'; st.key = null; st.info = null; st.result = null; st.runKey = null; st.chart = null; }
+    else { st.error = (res && res.error) || 'Data se nepodařilo načíst.'; st.key = null; st.info = null; st.result = null; st.runKey = null; st.chart = null; setRunning(''); }
     api.render();
     if (st.key) compute(api);
   }
@@ -234,8 +238,10 @@
   // Jen text, bez překreslení obrazovky (nesebere rozepsané pole).
   function setRunning(text) {
     st.running = text;
-    const el = typeof document !== 'undefined' && document.getElementById('stRun');
+    if (typeof document === 'undefined') return;
+    const el = document.getElementById('stRun'), out = document.getElementById('stOut');
     if (el) el.textContent = text;
+    if (out) out.classList.toggle('st-stale', !!text);   // starý výsledek k novému nastavení zešedne
   }
 
   async function compute(api) {
@@ -370,7 +376,7 @@
     else if (act === 'by-filter') {
       const cfg = cfgOf(api.views), row = st.result && st.result.ok && st.result.breakdown.rows[Number(t.dataset.i)];
       if (!row || !row.filter) return;
-      cfg.filters.push({ ...row.filter });
+      cfg.filters = ST.addRowFilter(cfg.filters, st.result.breakdown.by, row.filter);
       save(api, ST.clean(cfg));
       api.render(); compute(api);
     }

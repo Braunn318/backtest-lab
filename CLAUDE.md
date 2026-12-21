@@ -310,7 +310,7 @@ customDataDir deníku; Lab 0.5.203):
 - 0.5.210 (21. 12.): starší LTA zóny z XML archivu (lib/lta-xml.js, views.ltaArchiveDir, jen čtení). 327 testů. Vydáno 21. 12. jako v0.5.210-test (Adam „vydat ano“); čeká na ověření.
   Soubor dne D platí od D 12:00 Berlín (od 0.5.211; Adam: zveřejňují se většinou dopoledne; v 0.5.210 až od D+1), max 2 pracovní dny zpět, z každé rodiny nejnovější den s KONTRAKTEM dne (NS_LTL = NS_LTL50). Den s archivem deníku má přednost.
   Archiv nese jen LUDVIK a NS / LTL, deník od 1. 11. i Gamma, W, M… – výsledky „LTA“ obou období NEJSOU stejný soubor zón.
-- 0.5.211 (21. 12.): filtr Market Profile (DIMS s mp: true – dayVa, ib, vaMove; + openVa). 330 testů. Nevydáno.
+- 0.5.211 (21. 12.): filtr Market Profile (DIMS s mp: true – dayVa, ib, vaMove; + openVa). 330 testů. Vydáno 21. 12. jako v0.5.211-test (Adam: „ano, vždy vydat release test“ = trvalý souhlas pro test verze); čeká na ověření.
   mp dimenze NIKDY do subsetsOf / weekContrast (víc pokusů by zvedlo hranici náhody). VA dne = celý den i noc, IB = 60 min RTH.
   Včerejší VA pro vaMove = bg.vaPrev z D.dayLevels (s doplněnými půlhodinami); prev.va / openVa počítá jen z půlhodin s profilem (známá nepřesnost, oprava změní M2 retest).
 

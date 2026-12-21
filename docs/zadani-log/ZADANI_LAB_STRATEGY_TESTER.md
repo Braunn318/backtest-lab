@@ -63,5 +63,8 @@ budeme přidávat postupně.“
 - Pravidla: dnešní VA = profil celého obchodního dne (i noc) do svíčky před testem M2; IB = 60 minut od otevření RTH, dřív „ještě
   není hotová“, s chybějící minutou neznámá; posun VA = obě hrany výš / níž než včera (jen stejný kontrakt a předchozí pracovní den).
 - Výsledek (ES, 100 dnů, zóny z profilu, cíl 1:2, S1, R průměr na obchod; starší dny do 20. 10. / novější od 21. 10.):
-  cena mimo dnešní VA ve směru obchodu 31 obchodů +0,11 / 33 obchodů +0,57; VA posunutá ve směru 85 +0,02 / 75 +0,24;
-  základ 248 −0,21 / 158 +0,13. Vyzkoušeno 14 hodnot filtru, takže první z nich je kandidát k ověření na delší historii, ne závěr.
+  cena mimo dnešní VA ve směru obchodu 31 obchodů +0,11 / 33 obchodů +0,57; VA posunutá ve směru 95 +0,15 / 76 +0,15 (po opravě včerejší VA; před ní 85 +0,02 / 75 +0,24);
+  základ 248 −0,21 / 158 +0,13. Vyzkoušeno 14 hodnot filtru, takže obě jsou kandidáti k ověření na delší historii, ne závěr.
+- Nezávislá kontrola: žádný pohled do budoucna, směr i short v pořádku, M2 retest shodný s předchozí verzí. Opraveno: včerejší VA
+  se počítá stejně jako dnešní (doplněné půlhodiny), svátek CME se přeskočí, konec první hodiny podle začátku testovací svíčky,
+  nové sloupce CSV na konci. OTEVŘENÉ: „Otevření × VA včera“ má stejnou nepřesnost včerejší VA už dřív; oprava změní čísla M2 retestu.

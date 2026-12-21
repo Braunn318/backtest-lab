@@ -95,7 +95,7 @@
   // chybí-li v první hodině minuta, je neznámá.
   function ibOf(d, b, bg, side) {
     const end = d.open + 60 * D.MIN;
-    if (d.end[b] < end) return 3;
+    if (d.end[b + 1] - D.MIN < end) return 3;   // začátek testovací svíčky
     let n = 0, hi = -Infinity, lo = Infinity;
     for (let i = Math.max(0, bg.openIdx); bg.openIdx >= 0 && i <= b && d.end[i] <= end; i++) { n++; if (d.h[i] > hi) hi = d.h[i]; if (d.l[i] < lo) lo = d.l[i]; }
     return n === 60 ? side(lo, hi) : null;
@@ -140,7 +140,7 @@
     out.vwap = s.vwap === null ? null : d.c[b] >= s.vwap ? 0 : 1;
     out.open = open === null ? null : d.c[b] >= open ? 0 : 1;
     // Market Profile: dnešní VA = celý obchodní den (i noc) do svíčky b; IB = prvních 60 minut RTH.
-    const c = d.c[b], va = s.day, y = bg.prev && bg.prev.va;
+    const c = d.c[b], va = s.day, y = bg.vaPrev;
     const side = (lo, hi) => (c > hi ? 1 : c < lo ? 2 : 0);
     out.dayVa = va ? side(va.val, va.vah) : null;
     out.ib = ibOf(d, b, bg, side);
@@ -155,6 +155,16 @@
   // ------------------------------------------------------------- průchod dny
 
   const hhmm = ms => D.berlin(ms).slice(11);
+
+  // VA předchozího obchodního dne pro posun VA: stejný výpočet jako dnešní (chybějící půlhodiny z minut), jen celý den,
+  // stejný kontrakt, svátek CME se přeskočí. openVa bere dál prev.va (vstupuje do konstelací M2 retestu).
+  function prevVaOf(levels, d) {
+    let want = prevWeekday(d.day);
+    while (closedDay(want)) want = prevWeekday(want);
+    const L = levels.find(x => x.day === want);
+    const z = L && L.ok && L.contract === d.contract ? L.zones.find(x => x.type === 'pVA') : null;
+    return z ? { val: z.lo, vah: z.hi } : null;
+  }
 
   // Dny (soubory) → připravené dny + pozadí; excluded = vyřazené s důvodem.
   function prepareDays(files, p) {
@@ -180,7 +190,7 @@
       if (file && Array.isArray(file.bars) && file.v >= 2) { bars += file.bars.length; nullBars += file.bars.filter(b => b.delta == null).length; }
       const inRange = (!p.from || (file && file.day >= p.from)) && (!p.to || (file && file.day <= p.to));
       if (!d.ok) { if (inRange) excluded.push({ day: d.day, reason: d.reason }); continue; }
-      const bg = dayBackground(d, history);
+      const bg = { ...dayBackground(d, history), vaPrev: prevVaOf(levels, d) };
       history.push(daySummary(d, p));
       if (d.noLta) { if (inRange) excluded.push({ day: d.day, reason: d.noLta }); continue; }
       if (inRange) days.push({ d, bg });
@@ -568,10 +578,10 @@
   const csvTarget = k => { const t = S.TARGETS.find(x => x.key === k); return t.kind === 'r' ? String(t.r).replace('.', ',') + 'R' : t.label; };
 
   function occurrencesCsv(res) {
-    const head = ['Den', 'Část', 'Směr', 'M2 (konec svíčky)', 'Potvrzení', 'Test', 'Číslo testu', 'M2 low', 'M2 high', 'Zóna', 'Zóna z (dnů zpět)', 'Zóna od', 'Zóna do', 'SL velký', 'Návrat (ticků)', 'Zavření testu − VPOC (ticků)', ...DIMS.map(d => d.label),
-      ...S.ENTRIES.flatMap(e => [`${e.key} vstup`, `${e.key} cena`, `${e.key} svíček od testu`, `${e.key} R (S1, 1:2)`])];
-    return csv([head, ...res.occurrences.map(o => [o.day, o.oos ? 'novější dny' : 'starší dny', o.side, o.m2At, o.confirmAt, o.testAt, o.testNo, o.m2Low, o.m2High, zoneLabel(o.zone), o.zone.age || 0, o.zone.lo, o.zone.hi, o.bigS1, o.pullback, o.testVpoc, ...DIMS.map(d => o.ctx[d.key]),
-      ...S.ENTRIES.flatMap(e => { const x = o.entries[e.key]; return [x ? x.at || 'nenaplněno' : null, x && x.filled ? x.price : null, x ? x.bars : null, o.r[e.key]]; })])]);
+    const head = ['Den', 'Část', 'Směr', 'M2 (konec svíčky)', 'Potvrzení', 'Test', 'Číslo testu', 'M2 low', 'M2 high', 'Zóna', 'Zóna z (dnů zpět)', 'Zóna od', 'Zóna do', 'SL velký', 'Návrat (ticků)', 'Zavření testu − VPOC (ticků)', ...DIMS.filter(d => !d.mp).map(d => d.label),
+      ...S.ENTRIES.flatMap(e => [`${e.key} vstup`, `${e.key} cena`, `${e.key} svíček od testu`, `${e.key} R (S1, 1:2)`]), ...DIMS.filter(d => d.mp).map(d => d.label)];
+    return csv([head, ...res.occurrences.map(o => [o.day, o.oos ? 'novější dny' : 'starší dny', o.side, o.m2At, o.confirmAt, o.testAt, o.testNo, o.m2Low, o.m2High, zoneLabel(o.zone), o.zone.age || 0, o.zone.lo, o.zone.hi, o.bigS1, o.pullback, o.testVpoc, ...DIMS.filter(d => !d.mp).map(d => o.ctx[d.key]),
+      ...S.ENTRIES.flatMap(e => { const x = o.entries[e.key]; return [x ? x.at || 'nenaplněno' : null, x && x.filled ? x.price : null, x ? x.bars : null, o.r[e.key]]; }), ...DIMS.filter(d => d.mp).map(d => o.ctx[d.key])])]);
   }
   function constellationsCsv(res) {
     const part = x => [x.n, x.mean, x.win === null ? null : x.win * 100, x.pf, x.maxDD, x.perDay];

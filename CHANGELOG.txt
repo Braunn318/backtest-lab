@@ -11,6 +11,8 @@
 - Starší LTA zóny (XML) jdou zapnout přímo ve Strategy testeru. Soubor platí pro celý svůj den.
 - Když jedna svíčka otestuje víc M2 najednou, počítá se jeden obchod (dřív několik stejných).
 - Oprava: „Otevření × VA včera“ bere včerejší VA i z půlhodin bez profilu. Také mění čísla M2 retestu.
+- Zkrácené dny (svátky v USA) se v testeru počítají do svého konce, nevypadnou.
+- Testy: 340.
 - Čísla testeru se kvůli delšímu dni a M2 bez zóny liší od předchozí verze.
 
 ## 0.5.211 - 2026-12-21

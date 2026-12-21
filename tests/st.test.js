@@ -247,3 +247,11 @@ test('jedna signální svíčka přes víc M2 = jeden obchod podle nejnovější
   assert.deepEqual(f.trades.map(t => t.idx), [0], 'nejnovější M2 bez hladiny nesmí obchod s hladinou schovat');
   assert.equal(f.baseStats.all.n, 2);
 });
+
+test('hladiny minulých dnů: bez předchozího dne neznámé; dvoje hodiny jsou v krocích označené', () => {
+  const f = ST.clean({ filters: [{ type: 'level', level: 'pVPOC', has: 'no' }] }).filters[0];
+  assert.equal(ST.passes(f, { ...lvRow(0, []), prior: false }), false);
+  assert.equal(ST.passes(f, { ...lvRow(0, []), prior: true }), true);
+  const x = ST.run([row(0)], noEma, { filters: [{ type: 'time' }, { type: 'time', from: '18:00', to: '19:00' }] }, opts(1, 1));
+  assert.deepEqual(x.steps.map(s => s.summed), [true, true]);
+});

@@ -643,3 +643,12 @@ test('M2_Zones: 50 % rozpětí, čekání bez limitu, zrušení, gap, outside, n
   assert.deepEqual(find(ob), [[1, 6]]);
   assert.deepEqual(find([[10, 0, 4], [20, 11, 18]], 'best', 1), [], 'M2 před oknem se nebere');
 });
+
+test('Strategy tester: zkrácená seance se měří do svého konce, useknutý soubor vypadne dál', () => {
+  const full = marketDay([M2, CONFIRM, TEST]), end = D.zoned('2026-11-10', '16:00', 'Europe/Berlin');
+  const cut = { ...full, bars: full.bars.filter(b => Date.parse(b.t) <= end) };
+  const free = { ...P({ zoneSource: 'both' }), needZone: false };
+  assert.equal(D.prepareDay({ ...cut, sessionEnd: new Date(end).toISOString() }, free).ok, true);
+  assert.equal(D.prepareDay({ ...cut, sessionEnd: new Date(D.zoned('2026-11-10', '23:00', 'Europe/Berlin')).toISOString() }, free).ok, false);
+  assert.equal(D.prepareDay({ ...cut, sessionEnd: new Date(end).toISOString() }, P()).ok, false, 'M2 retest beze změny');
+});

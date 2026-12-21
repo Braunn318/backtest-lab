@@ -61,11 +61,11 @@
   }
 
   // Kolik obchodů filtr sám pustí a kolik dnů jeho hladinu vůbec má – ať je u nuly hned vidět proč.
-  function filterNote(x, i) {
+  function filterNote(x, i, views) {
     const res = st.result, parts = [];
     if (x.type === 'level' && st.info && ST.levelOf(x.level)[2] === 'LTA') {
       const d = st.info.ltaDays[x.level];
-      parts.push(d ? `Tahle úroveň je v datech ${d.days} z ${st.info.coverage.days} dnů (${esc(czDate(d.from))} – ${esc(czDate(d.to))}), jiné dny filtr vyřadí.` : `Tahle úroveň v načtených datech není v žádném dni.${st.archive ? '' : ' Starší zóny přidáš dole v kartě Data.'}`);
+      parts.push(d ? `Tahle úroveň je v datech ${d.days} z ${st.info.coverage.days} dnů (${esc(czDate(d.from))} – ${esc(czDate(d.to))}), jiné dny filtr vyřadí.` : `Tahle úroveň v načtených datech není v žádném dni.${views.ltaArchiveDir ? '' : ' Starší zóny přidáš dole v kartě Data.'}`);
     }
     if (x.type === 'time' && st.info && (x.from < st.info.hours.from || x.to > st.info.hours.to)) parts.push(`Data jsou načtená jen od ${esc(st.info.hours.from)} do ${esc(st.info.hours.to)}. Rozšíříš je v kartě Data.`);
     const s = res && res.ok && res.steps.find(z => z.i === i);
@@ -73,7 +73,7 @@
     return parts.length ? `<p class="hint">${parts.join(' ')}</p>` : '';
   }
 
-  function filterCard(cfg) {
+  function filterCard(cfg, views) {
     const rows = cfg.filters.map((x, i) => {
       const def = ST.filterOf(x.type);
       const fields = def.fields.filter(f => ST.fieldActive({ ...x, on: true }, f.key)).map(f => field(f, x[f.key], ['f', i, f.key], x)).join('');
@@ -82,7 +82,7 @@
           <select data-st="f|${i}|scope|v" title="Na které obchody filtr platí">${ST.SCOPES.map(([k, l]) => `<option value="${k}"${k === x.scope ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
           <span class="muted st-ftext">${esc(ST.filterText(x))}</span>
           <a href="#" class="goto" data-st-act="remove" data-i="${i}">odebrat</a></div>
-        <div class="st-grid">${fields}</div>${filterNote(x, i)}</div>`;
+        <div class="st-grid">${fields}</div>${filterNote(x, i, views)}</div>`;
     }).join('');
     return `<div class="card"><div class="hero-head"><span class="hero-title">Filtry</span><span class="muted">obchod projde, jen když splní všechny zapnuté; z víc obchodních hodin stačí jedny</span>
         <span style="margin-left:auto"><select data-st-add title="Přidat filtr"><option value="">+ Přidat filtr</option>${ST.FILTERS.map(f => `<option value="${f.type}">${esc(f.label)}</option>`).join('')}</select></span></div>
@@ -100,8 +100,8 @@
     return `<div class="card"><div class="hero-head"><span class="hero-title">Data</span><span class="muted">${esc(p.root)}</span><span style="margin-left:auto">${btn}</span></div>
       <p>${line}</p>${st.error ? `<div class="error">${esc(st.error)}</div>` : ''}
       <div class="st-grid">${hour('from', 'Projít den od (Berlín)')}${hour('to', 'Projít den do (Berlín)')}</div>
-      <p class="hint">V téhle části dne se hledají M2 i vstupy a na jejím konci se otevřený obchod zavře. Kdy opravdu obchoduješ, nastav filtrem Obchodní hodiny.</p>
-      <p class="hint">Instrument a detekci M2 bere tester z obrazovky <a href="#" class="goto" data-goto="retest">M2 retest</a>. M2 tady nepotřebuje zónu, hladiny přidáš filtrem. Když jedna svíčka otestuje víc M2 najednou, počítá se jeden obchod (podle nejnovější M2).</p>
+      <p class="hint">V téhle části dne se hledají M2 i vstupy a na jejím konci se otevřený obchod zavře. Kdy opravdu obchoduješ, nastav filtrem Obchodní hodiny. Čas potvrdíš Enterem nebo kliknutím jinam.</p>
+      <p class="hint">Instrument a detekci M2 bere tester z obrazovky <a href="#" class="goto" data-goto="retest">M2 retest</a>. M2 tady nepotřebuje zónu, hladiny přidáš filtrem. Když jedna svíčka otestuje víc M2 najednou, počítá se jeden obchod (podle nejnovější M2, u které vstup platí).</p>
       ${retest.archiveBox ? retest.archiveBox(views, true) : ''}${i && !st.loading ? `<p class="hint">Historie je rozdělená podle data na dvě části: <b>starší dny</b> ${esc(periodOf('is'))} (${i.split.isDays} dnů) a <b>novější dny</b> ${esc(periodOf('oos'))} (${i.split.oosDays} dnů). Dobré nastavení má vydělávat v obou.</p>` : ''}</div>`;
   }
 
@@ -161,7 +161,7 @@
     const rows = res.steps.map(x => {
       const w = x.without.all, removed = w.n - f.n;
       const diff = w.mean === null || f.mean === null ? null : f.mean - w.mean;
-      return `<tr><td>${esc(x.text)}</td><td class="num">${x.alone.all.n}</td>${rCell(x.alone.all.mean)}${rCell(x.alone.is.mean)}${rCell(x.alone.oos.mean)}<td class="num">${removed}</td>${rCell(w.mean)}${rCell(f.mean)}${rCell(diff)}</tr>`;
+      return `<tr><td>${esc(x.text)}</td><td class="num">${x.alone.all.n}</td>${rCell(x.alone.all.mean)}${rCell(x.alone.is.mean)}${rCell(x.alone.oos.mean)}${x.summed ? '<td class="num muted" colspan="4">hodiny se sčítají</td>' : `<td class="num">${removed}</td>${rCell(w.mean)}${rCell(f.mean)}${rCell(diff)}`}</tr>`;
     }).join('');
     return `<div class="card"><div class="hero-head"><span class="hero-title">Co udělal každý filtr</span></div>
       <div class="table-scroll"><table class="items"><thead><tr><th>Filtr</th><th class="num">Jen tento filtr: obchodů</th><th class="num">Jen tento filtr</th><th class="num">Jen tento: starší dny</th><th class="num">Jen tento: novější dny</th><th class="num">Ubral obchodů</th><th class="num">Bez něj</th><th class="num">S ním</th><th class="num">Změna</th></tr></thead><tbody>${rows}</tbody></table></div>
@@ -201,7 +201,7 @@
 
   function render(ctx) {
     const views = ctx.views, cfg = cfgOf(views);
-    return dataCard(views) + strategyCard(cfg) + filterCard(cfg) + resultCard(st.result) + hoursCard(st.result) + stepsCard(st.result) + gridCard(st.result) + tradesCard(st.result, views);
+    return dataCard(views) + strategyCard(cfg) + filterCard(cfg, views) + resultCard(st.result) + hoursCard(st.result) + stepsCard(st.result) + gridCard(st.result) + tradesCard(st.result, views);
   }
 
   // ------------------------------------------------------------- běh
@@ -213,6 +213,7 @@
     api.render();
     const res = await window.labAPI.testerPrepare(dataParams(api.views)).catch(() => null);
     st.loading = false;
+    if (res && res.cancelled) st.paramsSeen = JSON.stringify(dataParams(api.views));   // Zastavit = nenačítat hned znovu
     if (res && res.ok) { if (res.key !== st.key) { st.chart = null; st.runKey = null; } st.key = res.key; st.info = res.info; }
     else { st.error = (res && res.error) || 'Data se nepodařilo načíst.'; st.key = null; st.info = null; st.result = null; st.runKey = null; st.chart = null; }
     api.render();
@@ -280,8 +281,21 @@
     else if (a === 'f') { const x = cfg.filters[Number(b)]; if (!x) return; x[c] = c === 'on' ? raw === true : read(x, c); if (c === 'dim') x.bucket = 0; }
   }
 
+  // Pole času hlásí změnu po každé číslici; uloží se až po Enteru nebo opuštění pole, jinak by překreslení sebralo psaní.
   function onChange(e, api) {
     const t = e.target;
+    if (t.type === 'time' && t.dataset && t.dataset.st && document.activeElement === t) {
+      if (!t.stWait) {
+        t.stWait = true;
+        t.addEventListener('blur', () => setTimeout(() => apply(t, api), 150), { once: true });
+        t.addEventListener('keydown', k => { if (k.key === 'Enter') t.blur(); });
+      }
+      return true;
+    }
+    return apply(t, api);
+  }
+
+  function apply(t, api) {
     if (t.dataset && t.dataset.stAdd !== undefined) {
       if (!t.value) return true;
       const cfg = cfgOf(api.views);
@@ -296,6 +310,11 @@
     const cfg = cfgOf(api.views);
     setAt(cfg, parts, part, t.type === 'checkbox' ? t.checked : t.value);
     if (parts[0] === 'strategy') cfg.sp = {};
+    if (parts[0] === 'hours') {
+      const ok = ST.clean(cfg).hours;
+      st.error = ok.from === cfg.hours.from && ok.to === cfg.hours.to ? null : 'Čas „do“ musí být aspoň 30 minut po „od“, obojí mezi 1:00 a 23:00.';
+      if (st.error) { api.render(); return true; }
+    }
     save(api, ST.clean(cfg));
     api.render(); compute(api);
     return true;

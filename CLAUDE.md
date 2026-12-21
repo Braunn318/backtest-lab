@@ -313,7 +313,7 @@ customDataDir deníku; Lab 0.5.203):
 - 0.5.211 (21. 12.): filtr Market Profile (DIMS s mp: true – dayVa, ib, vaMove; + openVa). 330 testů. Vydáno 21. 12. jako v0.5.211-test (Adam: „ano, vždy vydat release test“ = trvalý souhlas pro test verze); čeká na ověření.
   mp dimenze NIKDY do subsetsOf / weekContrast (víc pokusů by zvedlo hranici náhody). VA dne = celý den i noc, IB = 60 min RTH.
   Včerejší VA pro vaMove = bg.vaPrev z D.dayLevels (s doplněnými půlhodinami); od 0.5.212 ji bere i openVa.
-- 0.5.212 (21. 12.): tester celý den 8–22 h, tabulka po hodinách, filtr Hladiny (level), M2 bez zóny, pravidla M2 z indikátoru M2_Zones (m2Mode best). 338 testů. Test verze.
+- 0.5.212 (21. 12.): tester celý den 8–22 h, tabulka po hodinách, filtr Hladiny (level), M2 bez zóny, pravidla M2 z indikátoru M2_Zones (m2Mode best). 340 testů. Vydáno 21. 12. jako v0.5.212-test; čeká na ověření.
 
 ## Srozumitelnost (docs/ZADANI_LAB_SROZUMITELNOST.md, 0.5.204, 6. 12.)
 - „Dopad“ zrušen (nedával smysl: zisková skupina mezi ztrátami, číslo větší než celý výsledek). NEVRACET.

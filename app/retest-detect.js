@@ -118,6 +118,7 @@
 
   const toTicks = (price, tick) => Math.round(price / tick);
 
+
   // Soubor dne → den v ticích. Vrací { ok:true, … } nebo { ok:false, reason }.
   function prepareDay(file, p) {
     const day = file && file.day;
@@ -149,7 +150,9 @@
       to = i;
       if (Number.isNaN(d.delta[i])) nulls++;
     }
-    const count = from < 0 ? 0 : to - from + 1, expected = (w.to - w.from) / MIN;
+    // Strategy tester prochází celý den: zkrácená seance (svátky v USA) se měří jen do svého konce, jinak by den vypadl.
+    const sessEnd = Date.parse(file.sessionEnd), until = p.needZone === false && sessEnd > w.from ? Math.min(w.to, sessEnd) : w.to;
+    const count = from < 0 ? 0 : to - from + 1, expected = (until - w.from) / MIN;
     if (!count) return bad('v okně nejsou svíčky');
     if (nulls / count * 100 > p.maxNullPct) return bad(`bez delty ${nulls} z ${count} svíček v okně`);
     if (count < expected * 0.9) return bad(`v okně jen ${count} z ${expected} svíček`);

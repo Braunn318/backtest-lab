@@ -101,6 +101,11 @@ budeme přidávat postupně.“
   barva svíčky místo 50 % rozpětí a potvrzení do 5 svíček (tahle M2 se potvrdila za 10). Ze tří režimů indikátoru dává přesně boxy
   ze snímku jen HH/LL/OB/GAP → výchozí. Port × indikátor: 413 dnů, 165 615 M2 (best + all), žádná neshoda. M2 před začátkem okna se dál nebere.
 - Živé M2_OF obchody (112): stejný vstup 45 → 58, bez odpovídající M2 20 → 8 (náhoda: stejný vstup 11 %). Všech pět sporných se našlo.
-- Výsledek (ES, 358 dnů, 19. 5. 2025 – 18. 12. 2026, S1, 1:2, R průměr na obchod): bez filtrů 19 937 obchodů −0,26; 15:30–17:00 2 614
-  obchodů −0,21. Žádná hodina nevydělává, nejméně špatná 18:30–19:30 (−0,16) a 16:30–17:30 (−0,17). LTA u M2 v 15:30–17:00: 873 obchodů
-  −0,17, LUDVIK 685 −0,19. ID (35 obchodů) a W (21) jsou jen od 3. 11., příliš málo na závěr.
+- Výsledek (ES, 371 dnů, 19. 5. 2025 – 18. 12. 2026, S1, 1:2, R průměr na obchod): bez filtrů 20 364 obchodů −0,26; 15:30–17:00 2 663
+  obchodů −0,21. Žádná hodina nevydělává, nejméně špatná 18:30–19:30 (−0,16) a 16:30–17:30 (−0,17). LTA u M2 v 15:30–17:00: 881 obchodů
+  −0,17, LUDVIK 692 −0,19. ID a W jsou jen od 3. 11., příliš málo obchodů na závěr.
+- Nezávislá kontrola: vlastní přepočet ze surových souborů přes 12 000 řádků bez neshody, žádný pohled do budoucna, M2 retest se starými
+  pravidly shodný (až na openVa). Opraveno: psaní času z klávesnice, zkrácené dny, „není u M2“ bez předchozího dne, dvoje hodiny v tabulce
+  filtrů, pozdní limit v grafu, Zastavit, hláška u špatných hodin.
+  Neopraveno (vědomě): „je“ a „není u M2“ se můžou o pár obchodů překrývat (svíčka přes dvě M2); signál před koncem hodin může vstoupit
+  limitem až po nich (59 z 2 614); ráno test zná LTA zóny z XML, které mohly vyjít až během dopoledne (Adam: platí pro celý den).

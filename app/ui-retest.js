@@ -121,7 +121,7 @@
     const tick = data.tick || (st.result && st.result.coverage.tick) || 0.25, long = o.side === 'long';
     const all = data.bars, i0 = Math.max(0, all.findIndex(b => b[0] >= o.t.m2) - 30), i1e = all.findIndex(b => b[0] >= o.t.end);
     // Strategy tester (o.levels): M2 platí i celý den, graf končí 90 minut po testu a dlouhý se posouvá do strany.
-    const i1t = o.levels ? all.findIndex(b => b[0] >= o.t.test) + 75 : Infinity;
+    const ea = o.entries.A, i1t = o.levels ? Math.max(all.findIndex(b => b[0] >= o.t.test) + 75, ea && ea.filled ? all.findIndex(b => b[0] >= ea.t) + 30 : 0) : Infinity;
     const list = all.slice(i0, Math.min(all.length, Math.min(i1t, i1e < 0 ? all.length - 1 : i1e) + 16));
     if (!list.length) return '<p class="muted">V datech dne nejsou svíčky výskytu.</p>';
     const en = o.entries[strat.e], idxOf = t => list.findIndex(b => b[0] >= t);

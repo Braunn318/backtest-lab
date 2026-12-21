@@ -257,6 +257,7 @@
   // row.known = skupiny LTA, které v okamžiku potvrzení M2 v archivu byly.
   function hasLevel(row, key) {
     const l = levelOf(key);
+    if (l[2][0] === 'p') return row.prior !== false;   // hladiny minulých dnů (díra v datech, roll = neznámé)
     return l[2] !== 'LTA' || (l[3] ? (row.known || []).includes(l[3]) : (row.known || []).length > 0);
   }
   // Všechny filtry najednou: víc obchodních hodin se sčítá (stačí jedny z těch, které na obchod platí), ostatní musí platit všechny.
@@ -349,7 +350,9 @@
     const steps = active.map(({ x, i }) => {
       const without = ev.apply(ev.base, dcfg.filters.filter((_, k) => k !== i));
       const alone = ev.apply(ev.base, [x]);
-      return { i, text: filterText(x), without: ev.statsOf(without), alone: ev.statsOf(alone) };
+      // Víc obchodních hodin se sčítá, „bez něj“ by tedy ukazovalo něco jiného než u ostatních filtrů.
+      const summed = x.type === 'time' && active.filter(z => z.x.type === 'time').length > 1;
+      return { i, summed, text: filterText(x), without: ev.statsOf(without), alone: ev.statsOf(alone) };
     });
     let eq = 0;
     const equity = ev.final.map(t => { eq += t.r; return Math.round(eq * 100) / 100; });

@@ -321,12 +321,12 @@
   function ltaZones(file, tick, p) {
     const lta = file.lta, out = [], root = ltaRoot(file.root), month = String(file.instrumentFull || '').split(/\s+/)[1] || null;
     if (!lta || !Array.isArray(lta.versions)) return out;
+    // NT8 drží úrovně ve dvou složkách. Místní kopie (Local) se sama neobnovuje: když je tentýž soubor v System v kterékoli verzi dne,
+    // platí jen System (Local/LUDVIK měl od 1. 11. 2026 stále stejných 13 starých zón; 19. 11. chyběl v jedné verzi System úplně).
+    const system = new Set(lta.versions.flatMap(v => (v.levels || []).filter(l => l.root === root && /^System\//i.test(l.source || '')).map(l => l.source.slice(7).toUpperCase())));
     for (const v of lta.versions) {
       const from = Date.parse(v.from), seen = new Set(), zones = [];
       if (!Number.isFinite(from)) continue;
-      // NT8 drží úrovně ve dvou složkách. Místní kopie (Local) se sama neobnovuje: když je tentýž soubor i v System, platí jen ten
-      // (Local/LUDVIK měl od 1. 11. 2026 stále stejných 13 starých zón).
-      const system = new Set((v.levels || []).filter(l => l.root === root && /^System\//i.test(l.source || '')).map(l => l.source.slice(7).toUpperCase()));
       for (const l of v.levels || []) {
         if (/^Local\//i.test(l.source || '') && system.has(l.source.slice(6).toUpperCase())) continue;
         if (l.root !== root || (month && String(l.instrument || '').split(/\s+/)[1] !== month) || LTA_SKIP.test(String(l.name || '').trim()) || LTA_SKIP_SRC.test(String(l.source || '')) || !Number.isFinite(l.price)) continue;

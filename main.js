@@ -87,7 +87,9 @@ const retestCache = new Map();   // klíč → výsledek (posledních 6 běhů)
 // Starší LTA zóny: složka s XML a / nebo ZIP; co kde je.
 function ltaArchiveInfo({ dir, zip }) {
   const info = list => ({ files: list.length, from: list.length ? list[0].day : null, to: list.length ? list[list.length - 1].day : null });
-  return { dir: dir ? { path: dir, ...info(LX.listArchive(fs, dir)) } : null, zip: zip ? { path: zip, ...info(LX.listArchive(fs, null, zip)) } : null };
+  let broken = null;
+  if (zip) try { LX.zipEntries(fs.readFileSync(zip)); } catch (error) { broken = error.code === 'ENOENT' ? 'Soubor neexistuje.' : `ZIP nejde přečíst (${error.message})`; }
+  return { dir: dir ? { path: dir, ...info(LX.listArchive(fs, dir)) } : null, zip: zip ? { path: zip, error: broken, ...info(LX.listArchive(fs, null, zip)) } : null };
 }
 
 function marketRoots() {

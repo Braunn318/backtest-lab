@@ -135,3 +135,8 @@ budeme přidávat postupně.“
 - Mimo zadání, rozhodl Claude: definice LVN (vyhlazený objem nejvýš 0,5 × medián, uvnitř profilu), SL se posouvá za nejbližší vybranou hladinu,
   obchod bez hladiny (do 400 ticků) nebo s SL nad „SL nejvýš“ se nepočítá, výchozí hladiny LUDVIK, NS / LTL, HVN, LVN.
 - Výsledek (ES, 371 dnů, bez filtrů, 1:2, průměr na obchod): SL pod M2 −0,26 R, vždy za hladinou −0,14 R; pořád ztrátové v obou obdobích.
+- Nezávislá kontrola: ceny 52 443 LTA zón proti surovým XML a deníku 0 neshod, graf × test 376 obchodů 0 neshod, stop „za hladinou“
+  63 600 porovnání a filtr 48 nastavení bez neshody, M2 retest se zdrojem profil beze změny, žádný pohled do budoucna.
+  Opraveno: Local/LUDVIK se bral, když v jedné verzi dne chyběl System (19. 11.), poškozený ZIP hlásí chybu, v grafu obchodu nejde
+  vypnout hladina, kterou používá SL nebo filtr, popisek času před první svíčkou, slovo „výběr“.
+  Neopraveno (Adam: „Z archivu jsou zóny platné vždy pro daný den.“): soubory na Discordu mají čas 14:00 nebo 16:30, 55 % signálů je dřív.

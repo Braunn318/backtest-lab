@@ -129,10 +129,11 @@
   // ------------------------------------------------------------- zóny v grafu
 
   // Přepínače druhů hladin, které v daném dni jsou.
-  function legend(levels, show) {
+  // locked = druhy, které používá SL nebo filtr: v grafu obchodu jsou vždy.
+  function legend(levels, show, locked = []) {
     const n = {};
     for (const z of levels) n[z.kind] = (n[z.kind] || 0) + 1;
-    return `<div class="zc-legend">${ST.KINDS.filter(k => n[k]).map(k => `<label class="zc-${ZC.cls(k)}"><input type="checkbox" data-st="show|m" data-key="${esc(k)}"${show.includes(k) ? ' checked' : ''}><i></i>${esc(ST.KIND_LABEL[k])} (${n[k]})</label>`).join('')}</div>`;
+    return `<div class="zc-legend">${ST.KINDS.filter(k => n[k]).map(k => `<label class="zc-${ZC.cls(k)}"${locked.includes(k) ? ' title="Používá ji SL nebo filtr, v grafu obchodu zůstává."' : ''}><input type="checkbox" data-st="show|m" data-key="${esc(k)}"${show.includes(k) ? ' checked' : ''}${locked.includes(k) ? ' disabled' : ''}><i></i>${esc(ST.KIND_LABEL[k])} (${n[k]})</label>`).join('')}</div>`;
   }
   const zoomBox = () => `<select data-st="zoom|v" title="Šířka grafu">${[[1, 'graf 1×'], [2, 'graf 2×'], [4, 'graf 4×']].map(([k, l]) => `<option value="${k}"${k === st.zoom ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
   function ltaSource(z) {
@@ -155,7 +156,7 @@
         <select data-st="zday|v">${[...days].reverse().map(x => `<option value="${x}"${x === z.day ? ' selected' : ''}>${esc(czDate(x))}</option>`).join('')}</select>${step(1, '›')}
         <label>stav v <input type="time" data-st="zat|v" value="${esc(z.at)}"></label>${zoomBox()}<span style="margin-left:auto"><a href="#" class="goto" data-st-act="zones-close">zavřít</a></span></div>
       ${z.error ? `<p class="error">${esc(z.error)}</p>` : !d ? '<p class="muted">Načítám den…</p>' : `${legend(d.levels, cfg.show)}${ZC.svg({ bars: d.bars.filter(b => b[0] > from && b[0] <= to), tick: d.tick, levels: d.levels, show: cfg.show, zoom: st.zoom })}
-      <p class="hint">${ltaSource(d)} Kontrakt ${esc(d.contract)}. HVN, LVN, VPOC a VA jsou spočítané z objemu do ${esc(z.at)}, stejně je v tu chvíli zná test. Čára bez rozsahu (Gamma, LTL…) je nakreslená s tolerancí z nastavení M2 retestu.</p>${levelTable(d, cfg.show)}`}</div>`;
+      <p class="hint">${ltaSource(d)} Kontrakt ${esc(d.contract)}. HVN, LVN, VPOC a VA jsou spočítané z objemu do konce svíčky ${esc(new Date(d.at).toLocaleTimeString('cs-CZ', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' }))}, stejně je v tu chvíli zná test. Čára bez rozsahu (Gamma, LTL…) je nakreslená s tolerancí z nastavení M2 retestu.</p>${levelTable(d, cfg.show)}`}</div>`;
   }
 
   // ------------------------------------------------------------- výsledek
@@ -256,7 +257,7 @@
     const at = t => d.bars.findIndex(b => b[0] >= t), a = Math.max(0, at(o.t.m2) - 30), b = Math.max(at(o.t.test) + 90, at(o.entries.A.t) + 45);
     const bars = c.full ? d.bars : d.bars.slice(a, b + 1);
     const trade = tr && { side: o.side, m2Low: o.m2Low, m2High: o.m2High, t: o.t, entryT: o.entries.A.t, entry: tr.price, sl: tr.sl, target: tr.target };
-    return `<div class="rt-chart">${head}<div class="hero-head">${zoomBox()}<label><input type="checkbox" data-st="full|v"${c.full ? ' checked' : ''}> celý den</label></div>${legend(d.levels, show)}${ZC.svg({ bars, tick: d.tick, levels: d.levels, show, main: usedKinds(res.cfg), zoom: st.zoom, trade })}
+    return `<div class="rt-chart">${head}<div class="hero-head">${zoomBox()}<label><input type="checkbox" data-st="full|v"${c.full ? ' checked' : ''}> celý den</label></div>${legend(d.levels, show, usedKinds(res.cfg))}${ZC.svg({ bars, tick: d.tick, levels: d.levels, show, main: usedKinds(res.cfg), zoom: st.zoom, trade })}
       ${tr ? `<p class="hint">SL ${num(tr.risk)} b · ${tr.how === 'time' ? 'zavřeno na konci dne' : 'konec: ' + HOW[tr.how]} · výsledek ${r2(tr.r)}${tr.target === null ? ' · dělený cíl se v grafu nekreslí' : ''}. M2 = obdélník, P = potvrzení, T = test, tečka = vstup. Hladiny jsou ve stavu při signálu. ${ltaSource(d)}</p>` : ''}${levelTable(d, show)}</div>`;
   }
   // Druhy hladin, které používá SL nebo filtr – v grafu jsou vždy a výrazně.

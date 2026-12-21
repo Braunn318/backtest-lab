@@ -82,4 +82,6 @@ test('místní kopie úrovní NT8 (Local) se nebere, když je tentýž soubor i 
   const z = (...levels) => D.ltaZones({ root: 'ES', instrumentFull: 'ES 12-26', lta: { versions: [{ from: '2026-11-12T08:00:00Z', levels }] } }, 0.25, { ltaWidth: 0 })[0].zones.map(x => x.price);
   assert.deepEqual(z(l('System/LUDVIK_NT8.xml', 7000), l('Local/LUDVIK_NT8.xml', 6000)), [7000]);
   assert.deepEqual(z(l('System/WVA_NT8.xml', 7000), l('Local/LUDVIK_NT8.xml', 6000)), [7000, 6000], 'jen místní = platí');
+  const two = D.ltaZones({ root: 'ES', instrumentFull: 'ES 12-26', lta: { versions: [{ from: '2026-11-19T08:00:00Z', levels: [l('System/LUDVIK_NT8.xml', 7000)] }, { from: '2026-11-19T12:00:00Z', levels: [l('Local/LUDVIK_NT8.xml', 6000)] }] } }, 0.25, { ltaWidth: 0 });
+  assert.deepEqual(two.map(v => v.zones.map(x => x.price)), [[7000], []], 'System v jiné verzi dne stačí');
 });

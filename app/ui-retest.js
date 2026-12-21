@@ -346,7 +346,7 @@
     if (!always && paramsOf(views).zoneSource === 'profile') return '';
     const line = (key, kind, label, pick) => {
       const file = views[key], a = st.archive && st.archive[kind], own = a && a.path === file ? a : null;
-      return `<p class="hint" style="overflow-wrap:anywhere"><b>${label}:</b> ${file ? `${esc(file)}${own ? `<br>${own.files ? `${own.files} souborů, ${esc(czDate(own.from))} – ${esc(czDate(own.to))}` : 'Nejsou tu soubory typu Ludvik_NT8_14.9.2026.xml.'}` : ''}` : 'nevybráno'}</p>
+      return `<p class="hint" style="overflow-wrap:anywhere"><b>${label}:</b> ${file ? `${esc(file)}${own ? `<br>${own.error ? `<span class="error">${esc(own.error)}</span>` : own.files ? `${own.files} souborů, ${esc(czDate(own.from))} – ${esc(czDate(own.to))}` : 'Nejsou tu soubory typu Ludvik_NT8_14.9.2026.xml.'}` : ''}` : 'nevybráno'}</p>
       <button class="btn" type="button" data-rt="lta-pick" data-kind="${kind}">${file ? 'Změnit' : 'Vybrat'} ${pick}…</button>${file ? ` <button class="btn" type="button" data-rt="lta-off" data-kind="${kind}">Nepoužívat</button>` : ''}`;
     };
     return `<div class="rt-group"><span class="side-label">Starší LTA zóny</span>
@@ -364,7 +364,7 @@
     api.setView(key, file || undefined);
     // Uložit hned: hlavní proces bere složku z views.json při plánu.
     const res = await window.labAPI.saveViews(api.views);
-    if (!res || !res.ok) { st.error = (res && res.error) || 'Výběr nejde uložit.'; api.setView(key, old); api.render(); return; }
+    if (!res || !res.ok) { st.error = (res && res.error) || 'Nastavení nejde uložit.'; api.setView(key, old); api.render(); return; }
     st.archive = await window.labAPI.ltaArchiveInfo();
     const tester = window.LabScreens.tester;
     if (tester) tester._state.paramsSeen = null;

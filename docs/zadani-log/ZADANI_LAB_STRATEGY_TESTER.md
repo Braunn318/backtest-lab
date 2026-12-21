@@ -77,3 +77,13 @@ budeme přidávat postupně.“
 - Starší zóny má Adam na Discordu, stažení řeší samostatné vlákno.
 - Nezávislá kontrola: pravidlo 12:00 bez chyby, čísla sedí. Čas zveřejnění data nedokazují → ověřit podle časů zpráv na Discordu.
 - Adam 21. 12.: „Z archivu jsou zóny platné vždy pro daný den.“ Čas zveřejnění se neověřuje. Hranice 12:00 v kódu zůstává, na okno 15:30–17:00 nemá vliv; pro okno před 12:00 by se musela zrušit.
+
+## Dlouhá historie ES (21. 12. 2026)
+- Adam stáhl 413 dnů (19. 5. 2025 – 18. 12. 2026), 367 použitelných, jen 25. 12. a 1. 1. chybí. 37 dnů má deltu neúplnou (hlavně
+  červen a červenec 2026), proto většina ze 46 vyřazených.
+- 267 dnů před 8. 7. 2026 při volbě filtrů nikdo neviděl = poctivá zkouška. Cíl 1:2, S1, R průměr na obchod:
+  základ 1026 obchodů −0,17; cena mimo dnešní VA ve směru 195 −0,04; VA posunutá ve směru 413 −0,19; EMA 50/5 sklon 658 −0,16;
+  zavření ≥ 4 ticky nad VPOC 437 −0,06. Nic z dřívějších kandidátů neobstálo.
+- Celá historie: základ 1432 −0,14; bez poplatku −0,05; bez poplatku i skluzu −0,01 → hrubá výhoda nula, ztráta = náklady.
+- LTA zóny (od 1. 1. 2026, 193 dnů): 466 obchodů −0,13; leden – 7. 7. 258 obchodů −0,21.
+- M2 retest, 755 809 konstelací: všech 20 nejlepších má štítek náhoda.

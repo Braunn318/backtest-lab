@@ -124,7 +124,7 @@
       ${periodTable(s)}
       <p class="hint">1 R = riziko jednoho obchodu, tedy ztráta na SL. Poplatky jsou odečtené.</p>
       ${filtered ? `<p class="hint">Bez filtrů, průměr na obchod: ${r2(b.all.mean)} z ${b.all.n} obchodů (starší dny ${r2(b.is.mean)}, novější dny ${r2(b.oos.mean)}).</p>` : ''}
-      ${res.verdict.low !== undefined ? `<p class="hint">Zkouška náhody: když se ${res.grid.length > 1 ? 'novější dny' : 'dny'} náhodně namíchají, průměr na obchod vyjde v 95 % případů aspoň ${r2(res.verdict.low)}. Nad nulou = výsledek nestojí na pár dnech.${res.grid.length > 1 ? ` Nastavení je vybrané z ${res.grid.length} kombinací podle starších dnů, proto se zkouší jen na novějších.` : ''}</p>` : ''}
+      ${res.verdict.low !== undefined ? `<p class="hint">Zkouška náhody: když se ${res.grid.length > 1 ? 'novější dny' : 'dny'} náhodně namíchají, průměr na obchod vyjde v 95 % případů aspoň ${r2(res.verdict.low)}. Nad nulou = výsledek nestojí na pár dnech. Neví ale, kolik filtrů jsi předtím vyzkoušel: čím víc jich zkusíš, tím spíš některý vyjde jen náhodou.${res.grid.length > 1 ? ` Nastavení je vybrané z ${res.grid.length} kombinací podle starších dnů, proto se zkouší jen na novějších.` : ''}</p>` : ''}
       ${equitySvg(res)}</div>`;
   }
 
@@ -243,7 +243,7 @@
     else if (a === 'stop') cfg.stop = raw;
     else if (a === 'target') cfg.target = raw;
     else if (a === 'sp') cfg.sp[b] = read(cfg.sp, b);
-    else if (a === 'f') { const x = cfg.filters[Number(b)]; if (!x) return; x[c] = c === 'on' ? raw === true : read(x, c); }
+    else if (a === 'f') { const x = cfg.filters[Number(b)]; if (!x) return; x[c] = c === 'on' ? raw === true : read(x, c); if (c === 'dim') x.bucket = 0; }
   }
 
   function onChange(e, api) {

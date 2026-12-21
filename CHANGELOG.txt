@@ -1,3 +1,11 @@
+## 0.5.211 - 2026-12-21
+Market Profile ve Strategy testeru.
+- Nový filtr „Market Profile“: cena vůči dnešní value area, cena vůči Initial Balance (první hodina po otevření v New Yorku),
+  posun dnešní value area proti včerejší a otevření vůči včerejší value area. Pro všechny obchody, jen long nebo jen short.
+- Při změně toho, co filtr sleduje, se hodnota vrátí na první možnost (dřív zůstala, ale znamenala něco jiného).
+- M2 retest se nemění: nové údaje jsou v detailu výskytu a v CSV, do hledání konstelací nevstupují.
+- Testy: 329.
+
 ## 0.5.210 - 2026-12-21
 Starší LTA zóny z XML archivu.
 - M2 retest → parametry: při zdroji zón „LTA úrovně“ nebo „obojí“ jde vybrat složku se soubory typu

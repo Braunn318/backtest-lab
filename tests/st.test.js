@@ -181,3 +181,13 @@ test('views: konfigurace testeru se uloží jen jako čisté JSON rozumné velik
   assert.equal(V.sanitizeViews({ tester: [1, 2] }).tester, undefined);
   assert.equal(V.sanitizeViews({ tester: { x: 'a'.repeat(30000) } }).tester, undefined);
 });
+
+test('filtr Market Profile: hodnoty, neznámé neprojde, text', () => {
+  const c = ST.clean({ filters: [{ type: 'mp', dim: 'ib', bucket: 1, scope: 'long' }, { type: 'mp', dim: 'zoneTest', bucket: 9 }] });
+  assert.equal(c.filters[0].dim, 'ib');
+  assert.deepEqual([c.filters[1].dim, c.filters[1].bucket], ['dayVa', 0]);
+  assert.deepEqual([1, 0, null].map(v => ST.passes(c.filters[0], row(0, { ctx: { ib: v } }))), [true, false, false]);
+  assert.equal(ST.passes(c.filters[0], row(0, { side: 'short', ctx: { ib: 0 } })), true);
+  assert.match(ST.filterText(c.filters[0]), /Initial Balance: mimo IB ve směru/);
+  assert.ok(ST.CTX_DIMS.every(d => !d.mp));
+});

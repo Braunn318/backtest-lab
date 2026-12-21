@@ -38,6 +38,8 @@
     { term: 'Spodní hranice', text: 'Opatrný odhad průměru: kdyby se dny namíchaly jinak, v 95 % případů by vyšel lepší. Malý vzorek má hranici nízko, i když průměr vypadá dobře.', formula: '5. percentil průměru z 1 000 náhodných výběrů dnů' },
     { term: 'Síla', text: 'Jak daleko je průměr od nuly vzhledem k nejistotě. Porovnává se s tím, co nejlepší konstelace dokáže na zamíchaných výsledcích.', formula: 'průměr R ÷ (chyba průměru po dnech + 0,05)' },
     { term: 'Náhoda / předběžně / drží', aliases: ['Štítek', 'Náhoda', 'Drží'], text: 'Náhoda: stejně dobrou konstelaci najde stroj i v zamíchaných datech, nebo v novějších dnech nevydělala. Předběžně: nad hranicí náhody, ale v novějších dnech je pod 30 obchodů. Drží: nad hranicí náhody a kladná i v novějších dnech s aspoň 30 obchody.' },
+    { term: 'Initial Balance', aliases: ['IB', 'Cena × Initial Balance'], text: 'Rozpětí první hodiny po otevření v New Yorku (obvykle 15:30–16:30). Dokud hodina neskončí, je IB „ještě není hotová“.', formula: 'IB = nejvyšší a nejnižší cena prvních 60 minut' },
+    { term: 'Dnešní VA', aliases: ['Cena × dnešní VA', 'Dnešní VA × včerejší'], text: 'Value area celého obchodního dne včetně noci, jak vypadala před testem M2. Posunutá znamená, že horní i dolní hrana jsou obě výš (nebo obě níž) než včera. Ve směru se bere podle směru obchodu.', formula: 'VA = ceny kolem VPOC, na kterých se udělalo 70 % objemu (podíl jde změnit)' },
     { term: 'PF', aliases: ['Profit factor'], text: 'Kolik vydělané R připadá na jedno ztracené. Pod 1 je výsledek ztrátový.', formula: 'součet zisků ÷ součet ztrát' },
     { term: 'Propad', aliases: ['Největší propad'], text: 'Největší pokles equity z vrcholu na dno, v R.' }
   ];

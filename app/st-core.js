@@ -46,7 +46,9 @@
 
   // ------------------------------------------------------------- filtry
 
-  const CTX_DIMS = E.DIMS.filter(d => d.buckets && d.key !== 'side');
+  const CTX_DIMS = E.DIMS.filter(d => d.buckets && d.key !== 'side' && !d.mp);
+  const MP_DIMS = E.DIMS.filter(d => d.mp || d.key === 'openVa');
+  const isDim = x => x.type === 'ctx' || x.type === 'mp';
   const SCOPES = [['all', 'všechny obchody'], ['long', 'jen long'], ['short', 'jen short']];
   const FILTERS = [
     { type: 'ema', label: 'EMA', fields: [
@@ -58,6 +60,10 @@
     ] },
     { type: 'ctx', label: 'Kontext', fields: [
       { key: 'dim', label: 'Co', type: 'choice', def: CTX_DIMS[0].key, options: CTX_DIMS.map(d => [d.key, d.label]) },
+      { key: 'bucket', label: 'Hodnota', type: 'bucket', def: 0 }
+    ] },
+    { type: 'mp', label: 'Market Profile', fields: [
+      { key: 'dim', label: 'Co', type: 'choice', def: MP_DIMS[MP_DIMS.length - 3].key, options: MP_DIMS.map(d => [d.key, d.label]) },
       { key: 'bucket', label: 'Hodnota', type: 'bucket', def: 0 }
     ] },
     { type: 'time', label: 'Čas signálu', fields: [
@@ -96,7 +102,7 @@
     if (!def) return null;
     const out = { type: def.type, on: x.on !== false, scope: SCOPES.some(s => s[0] === x.scope) ? x.scope : 'all' };
     for (const f of def.fields) out[f.key] = cleanField(f, x[f.key]);
-    if (def.type === 'ctx' && out.bucket >= bucketsOf(out.dim).length) out.bucket = 0;
+    if (isDim(def) && out.bucket >= bucketsOf(out.dim).length) out.bucket = 0;
     return out;
   }
   function clean(cfg) {
@@ -196,7 +202,7 @@
       }
       return true;
     }
-    if (x.type === 'ctx') return row.ctx[x.dim] === x.bucket;
+    if (isDim(x)) return row.ctx[x.dim] === x.bucket;
     if (x.type === 'time') { const m = (minutesOf(row.entries.A.signalAt || '00:00') + 1439) % 1440, a = minutesOf(x.from), b = minutesOf(x.to); return a > b ? m >= a || m < b : m >= a && m < b; }
     return true;
   }
@@ -239,7 +245,7 @@
       const what = x.mode === 'slope' ? `jde ve směru (${x.bars} sv.)` : x.mode === 'price' ? 'cena na straně směru' : `jde ve směru (${x.bars} sv.) a cena na jeho straně`;
       return `EMA ${x.period} (${x.tf} min) ${what}${x.mode !== 'slope' && x.maxDist > 0 ? `, nejvýš ${x.maxDist} ticků` : ''}${sc}`;
     }
-    if (x.type === 'ctx') { const d = E.DIMS.find(z => z.key === x.dim); return `${d ? d.label : x.dim}: ${bucketsOf(x.dim)[x.bucket]}${sc}`; }
+    if (isDim(x)) { const d = E.DIMS.find(z => z.key === x.dim); return `${d ? d.label : x.dim}: ${bucketsOf(x.dim)[x.bucket]}${sc}`; }
     if (x.type === 'time') return `Čas ${x.from}–${x.to}${sc}`;
     return x.type;
   };
@@ -276,5 +282,5 @@
     };
   }
 
-  return { STRATEGIES, FILTERS, SCOPES, CTX_DIMS, MAX_COMBOS, MIN_TRADES, strategyOf, filterOf, bucketsOf, clean, combos, fieldActive, valuesOf, isRange, signalOk, emaSeries, closedAt, emaStore, MAX_EMA, passes, evaluate, verdictOf, filterText, run };
+  return { STRATEGIES, FILTERS, SCOPES, CTX_DIMS, MP_DIMS, MAX_COMBOS, MIN_TRADES, strategyOf, filterOf, bucketsOf, clean, combos, fieldActive, valuesOf, isRange, signalOk, emaSeries, closedAt, emaStore, MAX_EMA, passes, evaluate, verdictOf, filterText, run };
 }));

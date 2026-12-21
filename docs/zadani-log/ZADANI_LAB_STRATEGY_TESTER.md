@@ -57,3 +57,11 @@ budeme přidávat postupně.“
   Neopraveno (drobné): nečitelný den zůstane v paměti do restartu.
 - Výsledek po opravách (ES, cíl 1:2, S1, R průměr na obchod): zdroj LTA 29 → 77 dnů, 195 obchodů −0,06; do 31. 10. 95 obchodů
   −0,46; od 1. 11. 100 obchodů +0,32. LUDVIK do 31. 10. −0,55 (67), od 1. 11. +0,50 (35). V obou obdobích nedrží nic.
+
+## Dávka 0.5.211 (21. 12. 2026) – Market Profile
+- Zadání (Adam): „do toho taky zakompponovat Market profile“. Výběr tří filtrů je návrh Claude, Adam ho zatím nepotvrdil.
+- Pravidla: dnešní VA = profil celého obchodního dne (i noc) do svíčky před testem M2; IB = 60 minut od otevření RTH, dřív „ještě
+  není hotová“, s chybějící minutou neznámá; posun VA = obě hrany výš / níž než včera (jen stejný kontrakt a předchozí pracovní den).
+- Výsledek (ES, 100 dnů, zóny z profilu, cíl 1:2, S1, R průměr na obchod; starší dny do 20. 10. / novější od 21. 10.):
+  cena mimo dnešní VA ve směru obchodu 31 obchodů +0,11 / 33 obchodů +0,57; VA posunutá ve směru 85 +0,02 / 75 +0,24;
+  základ 248 −0,21 / 158 +0,13. Vyzkoušeno 14 hodnot filtru, takže první z nich je kandidát k ověření na delší historii, ne závěr.

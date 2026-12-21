@@ -551,3 +551,26 @@ test('maxZoneGap: zóna dál než N ticků pod low M2 se nepočítá (short zrca
   }
   assert.notEqual(PR.detectorKey({ maxZoneGap: 20 }), PR.detectorKey({}));
 });
+
+test('Market Profile: IB až po první hodině, dnešní VA a posun VA, short zrcadlově, do konstelací M2 retestu nevstupuje', () => {
+  const p = P(), quiet = Array.from({ length: 60 }, (_, i) => (i === 5 ? [12, 30, 12, 12, 0, 12] : [12, 12, 12, 12, 0, 12]));
+  const at = (d, b, bg) => E.contextOf(d, { test: b + 1, zone: { type: 'HVN', gap: 0 }, zones: [], hi: 1, lo: 0, pullback: 1, testNo: 1, zonesMore: 0 }, p, { ...E.dayBackground(d.sign > 0 ? d : { ...d, sign: 1 }, []), ...bg });
+  const file = marketDay([...quiet, [12, 32, 12, 32, 0, 32], [12, 12, 5, 5, 0, 5], [12, 12, 12, 12, 0, 12]]), d = prep(file, p), m = D.mirror(d);
+  const prev = { va: { vah: 19990, val: 19980, vpoc: 19985 }, hi: 20000, lo: 19970 };
+  assert.equal(at(d, F + 58).ib, 3, 'v 59. minutě ještě není');
+  assert.deepEqual([59, 60, 61].map(k => at(d, F + k).ib), [0, 1, 2]);
+  assert.deepEqual([60, 61].map(k => at(m, F + k).ib), [2, 1]);
+  assert.equal(at(d, F + 60).dayVa, 1);
+  assert.equal(at(m, F + 60).dayVa, 2);
+  assert.equal(at(d, F + 60, { prev }).vaMove, 0);
+  assert.equal(at(m, F + 60, { prev }).vaMove, 1);
+  assert.equal(at(d, F + 60, { prev: { ...prev, va: { vah: 30000, val: 0 } } }).vaMove, 2);
+  assert.equal(at(d, F + 60).vaMove, null);
+  // Svíčky po okamžiku nic nezmění; chybějící minuta první hodiny = neznámá IB.
+  const cut = prep(marketDay([...quiet, [12, 32, 12, 32, 0, 32], [500, 900, 500, 900, 0, 900]]), p);
+  for (const k of ['ib', 'dayVa']) assert.equal(at(cut, F + 60)[k], at(d, F + 60)[k]);
+  const hole = { ...file, bars: file.bars.filter((_, i) => i !== F + 20) };
+  assert.equal(at(prep(hole, p), F + 60).ib, null);
+  const rows = [0, 1, 2, 3].map(i => ({ ctx: { ...Object.fromEntries(E.DIMS.map(x => [x.key, null])), ib: i % 2 } }));
+  assert.equal(E.subsetsOf(rows, 1).length, 1);
+});

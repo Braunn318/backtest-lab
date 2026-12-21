@@ -44,7 +44,11 @@
     { key: 'openVa', label: 'Otevření × VA včera', buckets: ['uvnitř VA', 'mimo VA ve směru', 'mimo VA proti směru', 'gap mimo rozpětí'] },
     { key: 'rangeAtr', label: 'Rozpětí dne × ATR 20', buckets: ['do 0,5', '0,5–1', 'nad 1'] },
     { key: 'vwap', label: 'Cena × VWAP', buckets: ['ve směru', 'proti směru'] },
-    { key: 'open', label: 'Cena × otevření RTH', buckets: ['ve směru', 'proti směru'] }
+    { key: 'open', label: 'Cena × otevření RTH', buckets: ['ve směru', 'proti směru'] },
+    // Market Profile (mp) = jen filtry Strategy testeru. Do hledání konstelací M2 retestu nevstupují (víc pokusů = vyšší hranice náhody).
+    { key: 'dayVa', label: 'Cena × dnešní VA', mp: true, buckets: ['uvnitř VA', 'mimo VA ve směru', 'mimo VA proti směru'] },
+    { key: 'ib', label: 'Cena × Initial Balance', mp: true, buckets: ['uvnitř IB', 'mimo IB ve směru', 'mimo IB proti směru', 'IB ještě není hotová'] },
+    { key: 'vaMove', label: 'Dnešní VA × včerejší', mp: true, buckets: ['posunutá ve směru', 'posunutá proti směru', 'bez posunu (jedna uvnitř druhé)'] }
   ];
   const DIM = Object.fromEntries(DIMS.map(d => [d.key, d]));
   const ZONE_LABEL = { VA30: 'VA 30M', VPOC30: 'VPOC 30M', HVN: 'HVN', pVA: 'VA dne (dřív)', pVPOC: 'VPOC dne (dřív)', pHVN: 'HVN (dřív)', pVPOC30: 'VPOC 30M (dřív)', LTA: 'LTA' };
@@ -87,6 +91,16 @@
     };
   }
 
+  // Initial Balance (15:30–16:30 Berlín, mimo změny času posun s NY). Před otevřením a během první hodiny „ještě není“;
+  // chybí-li v první hodině minuta, je neznámá.
+  function ibOf(d, b, bg, side) {
+    const end = d.open + 60 * D.MIN;
+    if (d.end[b] < end) return 3;
+    let n = 0, hi = -Infinity, lo = Infinity;
+    for (let i = Math.max(0, bg.openIdx); bg.openIdx >= 0 && i <= b && d.end[i] <= end; i++) { n++; if (d.h[i] > hi) hi = d.h[i]; if (d.l[i] < lo) lo = d.l[i]; }
+    return n === 60 ? side(lo, hi) : null;
+  }
+
   // Koše jednoho výskytu. Vše krom test:true se bere k poslední svíčce PŘED testem.
   function contextOf(d, o, p, bg) {
     const b = o.test - 1, T = o.test, s = D.stateAt(d, b, p), sign = d.sign, out = {};
@@ -125,6 +139,16 @@
     out.rangeAtr = bg.atr ? band((s.high - s.low) / bg.atr, [0.5, 1]) : null;
     out.vwap = s.vwap === null ? null : d.c[b] >= s.vwap ? 0 : 1;
     out.open = open === null ? null : d.c[b] >= open ? 0 : 1;
+    // Market Profile: dnešní VA = celý obchodní den (i noc) do svíčky b; IB = prvních 60 minut RTH.
+    const c = d.c[b], va = s.day, y = bg.prev && bg.prev.va;
+    const side = (lo, hi) => (c > hi ? 1 : c < lo ? 2 : 0);
+    out.dayVa = va ? side(va.val, va.vah) : null;
+    out.ib = ibOf(d, b, bg, side);
+    out.vaMove = null;
+    if (va && y) {
+      const up = Math.sign(va.vah - (sign > 0 ? y.vah : -y.val)), down = Math.sign(va.val - (sign > 0 ? y.val : -y.vah));
+      out.vaMove = up > 0 && down > 0 ? 0 : up < 0 && down < 0 ? 1 : 2;
+    }
     return out;
   }
 
@@ -251,6 +275,7 @@
   function subsetsOf(rows, minN) {
     const conds = [];
     for (const dim of DIMS) {
+      if (dim.mp) continue;
       const vals = [...new Set(rows.map(r => r.ctx[dim.key]).filter(v => v !== null && v !== undefined))].sort();
       for (const v of vals) {
         const idx = [];
@@ -420,7 +445,7 @@
     const good = new Set(weeks.filter(w => w.sum > 0).map(w => w.key)), bad = new Set(weeks.filter(w => w.sum < 0).map(w => w.key));
     const a = list.filter(x => good.has(weekOf(x.row.day))), b = list.filter(x => bad.has(weekOf(x.row.day)));
     const out = [];
-    if (a.length >= 10 && b.length >= 10) for (const dim of DIMS) {
+    if (a.length >= 10 && b.length >= 10) for (const dim of DIMS.filter(x => !x.mp)) {
       for (const v of new Set([...a, ...b].map(x => x.row.ctx[dim.key]).filter(v => v !== null))) {
         const pa = a.filter(x => x.row.ctx[dim.key] === v).length / a.length, pb = b.filter(x => x.row.ctx[dim.key] === v).length / b.length;
         out.push({ dim: dim.label, bucket: bucketLabel(dim.key, v), good: pa, bad: pb });

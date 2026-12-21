@@ -306,7 +306,7 @@ customDataDir deníku; Lab 0.5.203):
 - 0.5.207 (20. 12.): LTA úrovně jako zdroj zón. 313 testů. Den bez LTA = d.noLta, vyřadí se až po history (ATR, včerejšek).
   Podpis detektoru bere zoneSource/ltaWidth jen mimo profil. Vydáno jako v0.5.207-test.
 - 0.5.208 (20. 12.): maxZoneGap (výchozí 8 ticků) – zóna nejdál N ticků pod low M2 (zonesFor). 314 testů.
-- 0.5.209 (21. 12.): Strategy tester fáze 1 (viz sekce níže). 324 testů.
+- 0.5.209 (21. 12.): Strategy tester fáze 1 (viz sekce níže). 324 testů. Vydáno 21. 12. jako v0.5.209-test (Adam „ano, vydat“); čeká na ověření.
 
 ## Srozumitelnost (docs/ZADANI_LAB_SROZUMITELNOST.md, 0.5.204, 6. 12.)
 - „Dopad“ zrušen (nedával smysl: zisková skupina mezi ztrátami, číslo větší než celý výsledek). NEVRACET.

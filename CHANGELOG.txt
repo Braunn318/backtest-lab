@@ -3,7 +3,7 @@ Strategy tester – fáze 1 (docs/zadani-log/ZADANI_LAB_STRATEGY_TESTER.md).
 - Nová obrazovka „Strategy tester“: vyber strategii (zatím M2 + OF), nastav parametry signální svíčky (zavření nad VPOC,
   delta, objem, číslo testu) jako hodnotu nebo rozsah, SL a cíl. „+ Přidat filtr“: EMA (perioda, TF, sklon / cena vůči
   EMA, vzdálenost), kontext z M2 retestu, čas signálu – každý pro všechny obchody, jen long nebo jen short.
-- Výsledek: verdikt jednou větou, výběr × ověření, equity v R, co udělal každý filtr, mřížka rozsahů, obchody s grafem.
+- Výsledek: verdikt jednou větou, starší × novější dny, vývoj R v čase, co udělal každý filtr, mřížka rozsahů, obchody s grafem.
 - Srozumitelnost: místo „výběr / ověření“ všude „starší dny / novější dny“ s daty (tester i M2 retest, i CSV), výsledek je
   tabulka po obdobích a u R je vždy vidět, jestli jde o průměr na obchod, nebo součet všech obchodů.
 - Data a detektor bere z nastavení M2 retestu; načtou se jednou na pozadí, filtry se pak přepočítají hned.

@@ -316,7 +316,7 @@ customDataDir deníku; Lab 0.5.203):
 - 0.5.212 (21. 12.): tester celý den 8–22 h, tabulka po hodinách, filtr Hladiny (level), M2 bez zóny, pravidla M2 z indikátoru M2_Zones (m2Mode best). 340 testů. Vydáno 21. 12. jako v0.5.212-test; čeká na ověření.
 - 0.5.213 (21. 12.): SL a cíl jako parametry testeru (hodnota / rozsah), filtr Velikost SL, rozpad výsledku podle zvolené vlastnosti. 342 testů. Vydáno 21. 12. jako v0.5.213-test; čeká na ověření.
   Adam: „Tady nic nechci ručně počítat. Chtěl bych vždy takovouto možnost zanést globálně do testeru.“ → nové nápady = parametr / filtr / rozpad, ne jednorázový výpočet.
-- 0.5.214 (21. 12.): zóny a hladiny v grafu (karta dne i graf obchodu), SL vždy za hladinou + filtr SL za hladinou, LVN, starší zóny přímo ze ZIPu, oprava zastaralých Local zón, tabulka Co je k dispozici (pokrytí dat). 348 testů.
+- 0.5.214 (21. 12.): zóny a hladiny v grafu (karta dne i graf obchodu), SL vždy za hladinou + filtr SL za hladinou, LVN, starší zóny přímo ze ZIPu, oprava zastaralých Local zón, tabulka Co je k dispozici (pokrytí dat). 348 testů. Vydáno 21. 12. jako v0.5.214-test; čeká na ověření.
 
 ## Srozumitelnost (docs/ZADANI_LAB_SROZUMITELNOST.md, 0.5.204, 6. 12.)
 - „Dopad“ zrušen (nedával smysl: zisková skupina mezi ztrátami, číslo větší než celý výsledek). NEVRACET.

@@ -4,6 +4,7 @@ Market Profile ve Strategy testeru.
   posun dnešní value area proti včerejší a otevření vůči včerejší value area. Pro všechny obchody, jen long nebo jen short.
 - Při změně toho, co filtr sleduje, se hodnota vrátí na první možnost (dřív zůstala, ale znamenala něco jiného).
 - M2 retest se nemění: nové údaje jsou v detailu výskytu a v CSV (tři sloupce na konci), do hledání konstelací nevstupují.
+- Starší LTA zóny z XML archivu platí už od 12:00 svého dne (dřív až od dalšího), protože se zveřejňují dopoledne.
 - Testy: 330.
 
 ## 0.5.210 - 2026-12-21

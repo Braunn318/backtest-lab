@@ -68,3 +68,10 @@ budeme přidávat postupně.“
 - Nezávislá kontrola: žádný pohled do budoucna, směr i short v pořádku, M2 retest shodný s předchozí verzí. Opraveno: včerejší VA
   se počítá stejně jako dnešní (doplněné půlhodiny), svátek CME se přeskočí, konec první hodiny podle začátku testovací svíčky,
   nové sloupce CSV na konci. OTEVŘENÉ: „Otevření × VA včera“ má stejnou nepřesnost včerejší VA už dřív; oprava změní čísla M2 retestu.
+- Zóny z archivu: Adam 21. 12.: „Zvěřejňují se většinou dopoledne.“ → soubor dne platí od 12:00 Berlín téhož dne, dřív předchozí
+  soubor (lib/lta-xml.js PUBLISHED). Pozor: deník od listopadu zachytil změnu LUDVIK zón většinou až mezi 16. a 18. h, tedy
+  u Adama v NT8 byly často až během okna nebo po něm. Archiv tedy testuje zóny dřív, než je Adam reálně měl.
+- Výsledek zdroje LTA po změně: 78 dnů, 208 obchodů −0,03; do 31. 10. 108 obchodů −0,36 (dřív 95 / −0,46); od 1. 11. beze změny
+  100 obchodů +0,32. LUDVIK do 31. 10. −0,48 (62). Závěr stejný: v obou obdobích nedrží nic.
+- Market Profile filtry: Adam „To ještě nevím. Necháme otevřené.“ – další zatím nepřidávat.
+- Starší zóny má Adam na Discordu, stažení řeší samostatné vlákno.

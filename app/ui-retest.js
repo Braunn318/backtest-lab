@@ -344,7 +344,7 @@
     const a = st.archive;
     return `<div class="rt-group"><span class="side-label">Starší LTA zóny (XML)</span>
       <p class="hint" style="overflow-wrap:anywhere">${views.ltaArchiveDir ? `${esc(views.ltaArchiveDir)}${a ? `<br>${a.files ? `${a.files} souborů, ${esc(czDate(a.from))} – ${esc(czDate(a.to))}` : 'Ve složce nejsou soubory typu Ludvik_NT8_14.9.2026.xml.'}` : ''}` : 'Deník ukládá úrovně až od 1. 11. 2026. Pro starší dny vyber složku se soubory typu Ludvik_NT8_14.9.2026.xml.'}</p>
-      <p class="hint">Soubor platí až od dalšího dne, protože nové zóny vznikají teprve odpoledne. Když chybí, vezme se nejvýš 2 pracovní dny starý.</p>
+      <p class="hint">Soubor platí od 12:00 svého dne, protože zóny vychází většinou dopoledne. Do té doby platí předchozí. Když soubor chybí, vezme se nejvýš 2 pracovní dny starý.</p>
       <button class="btn" type="button" data-rt="lta-dir">${views.ltaArchiveDir ? 'Změnit složku…' : 'Vybrat složku…'}</button>${views.ltaArchiveDir ? ' <button class="btn" type="button" data-rt="lta-dir-off">Nepoužívat</button>' : ''}</div>`;
   }
 

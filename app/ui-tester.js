@@ -388,7 +388,7 @@
     api.render();
     const res = await window.labAPI.testerPrepare(dataParams(api.views)).catch(() => null);
     st.loading = false;
-    if (res && res.ok) { if (res.key !== st.key) { st.chart = null; st.zones = null; st.runKey = null; } st.key = res.key; st.info = res.info; }
+    if (res && res.ok) { if (res.key !== st.key) { st.chart = null; st.last = null; st.zones = null; st.runKey = null; } st.key = res.key; st.info = res.info; }
     else { st.error = (res && res.error) || 'Data se nepodařilo načíst.'; st.key = null; st.info = null; st.result = null; st.runKey = null; st.chart = null; setRunning(''); }
     api.render();
     if (st.key) compute(api);

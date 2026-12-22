@@ -226,3 +226,10 @@ budeme přidávat postupně.“
   a až potvrdím, že jsem vybral, co chci testovat to teprve načetlo.“
 - Hotovo: data jen tlačítkem, zastaralý výsledek zešedne. Přepočet bez načítání (signál, SL, cíl, filtry) zůstává okamžitý (koordinátor se Adama doptává).
 - Kontrola: load jen z tlačítka, stale nemůže viset, Zastavit OK. Známé: nové soubory na disku stav nezašedí (tlačítko „Načíst data znovu“).
+
+## Dávka 0.5.222 (22. 12. 2026) – vstup u M2
+- Adam 22. 12. (graf 17. 12. short): „naprosto mimo ten vstup, ten musí být už na testu M2, ne kdesi úplně mimo, uprostřed ničeho.“
+- Příčina: signální svíčka 20:01 (6 po testu 19:55) zavřela 10 ticků od VPOC, limit VPOC − offset naplněný 20:03 na 7241,50, 4 body za M2.
+- Hotovo: entryMax (výchozí 4 ticky, zvolil koordinátor podle mého návrhu) a sigBars (vypnuto). Kontrola: 0 = beze změny proti 0.5.221 u všech předvoleb,
+  znaménka long / short ověřena v cenách. Dopad (15–21 h, bez filtrů): A 8288 → 4690, B 9714 → 7703, C 15027 → 9624, D 2396 → 1634, DS 6129 → 3268, E 7887 → 5828.
+  Otevřené: hledat při zahození další kandidát? DS má vstup přirozeně dál od M2.

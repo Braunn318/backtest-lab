@@ -1,3 +1,10 @@
+## 0.5.222 - 2026-12-22
+- Signál: „Vstup nejdál od hrany M2“ (výchozí 4 ticky) – obchod, jehož vstup leží dál za M2 ve směru obchodu, se nepočítá
+  (dřív mohl limit pod VPOC odjeté svíčky vstoupit body od M2). Platí i pro uložená nastavení, výsledky A–E proto vyjdou s méně obchody.
+  0 = nehlídá (dřívější chování). Vstup limitem na hranu (P, KULDA) se nehlídá.
+- Signál: „Signál nejpozději svíček po testu“ (výchozí vypnuto).
+- Testy: 358.
+
 ## 0.5.221 - 2026-12-22
 - Tab Strategie: otevření ani výběr strategie nic nenačítá. Data se načtou až tlačítkem „Načíst a spočítat“.
   Po změně nastavení dat (předvolba, M2, Data, Náklady, složka zón) starý výsledek zešedne a tlačítko „Načíst podle nastavení“ načte znovu.

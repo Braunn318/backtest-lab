@@ -130,3 +130,16 @@ test('KULDA: 1. obchod cíl tr1, pak jen opačný směr s cílem tr2, konec po S
   assert.equal(ST.exitActive(ST.clean({ ex: { day: 'kulda' } }), 'tr'), false);
   assert.equal(ST.presetOf(ST.clean({ sp: { pattern: 'edge' } }).sp, ST.clean({}).ex).key, 'P');
 });
+
+test('vstup nejdál od hrany M2 a signál nejpozději N svíček po testu (Adam 22. 12.: vstup musí být na testu M2)', () => {
+  // M2 lo 396, výška 4 → hrana 400. Testovací svíčka 5 nesplní VPOC, svíčka 9 (4 po testu) ano a limit je 5 ticků nad M2.
+  const far = cand(9, { rule: en(9, 405, 'limit') }), test5 = cand(5, { poc: 0, rule: en(5, 402) });
+  const r = row({ none: [test5, far], hi: 400 });
+  assert.equal(ST.signalRow(r, v({ where: 'after', entryMax: 4 })), null, '5 ticků za hranou > 4');
+  assert.equal(ST.signalRow(r, v({ where: 'after', entryMax: 5 })).x.price, 405);
+  assert.equal(ST.signalRow(r, v({ where: 'after', entryMax: 0 })).x.price, 405, '0 = nehlídá');
+  assert.equal(ST.signalRow(r, v({ where: 'after', entryMax: 0, sigBars: 3 })), null, 'signál 4 svíčky po testu');
+  assert.equal(ST.signalRow(r, v({ where: 'after', entryMax: 0, sigBars: 4 })).x.price, 405);
+  assert.equal(ST.signalRow(row({ none: [cand(5, { rule: en(5, 399) })], hi: 400 }), v({ entryMax: 1 })).x.price, 399, 'vstup uvnitř M2 projde vždy');
+  assert.equal(ST.spActive(v({ where: 'test' }), 'sigBars'), false);
+});

@@ -334,6 +334,8 @@ customDataDir deníku; Lab 0.5.203):
   Adam: SL tick za M2, M2 potvrzená v US seanci (svíčka může být dřív), zavřít ve 22:00, ZS neřešit. ES 22. 12.: 579 obchodů, 38 %, −0,24 R/obchod.
 - 0.5.221 (22. 12.): tester načítá data JEN tlačítkem (load), isStale = dataParams ≠ loadedWant nebo archiveStale → zešedne, compute nejede.
   Adam: „Potřebuju, aby to nenačítalo nic a až potvrdím, že jsem vybral, co chci testovat to teprve načetlo.“ NEVRACET automatické načítání.
+- 0.5.222 (22. 12.): sp.entryMax (výchozí 4, volba koordinátora, ne Adama; 0 = staré chování) a sp.sigBars; C.hi z candOf. Obchod mimo se zahodí, další kandidát se nehledá.
+  Adam: vstup „musí být už na testu M2, ne kdesi úplně mimo“. ES 15–21 h: A 8288 → 4690 obchodů, −0,19 → −0,23 R/obch.
 
 ## Srozumitelnost (docs/ZADANI_LAB_SROZUMITELNOST.md, 0.5.204, 6. 12.)
 - „Dopad“ zrušen (nedával smysl: zisková skupina mezi ztrátami, číslo větší než celý výsledek). NEVRACET.

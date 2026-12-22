@@ -307,7 +307,7 @@
     // Limit na hranu M2: hladiny a „signál“ (EMA) ze svíčky před testem, stejně jako LabRetestSim.simulate.
     const edge = entry(C.edge);
     if (edge && o.test > 0) { edge.tab = tab(o.test - 1); edge.st = d.end[o.test - 1]; edge.cl = price(d.c[o.test - 1]); }
-    return { T: o.test, lo: o.lo, tl: d.l[o.test], none: C.none.map(cand), ib: C.ib.map(cand), ibc: C.ibc.map(cand), edge };
+    return { T: o.test, lo: o.lo, hi: o.hi, tl: d.l[o.test], none: C.none.map(cand), ib: C.ib.map(cand), ibc: C.ibc.map(cand), edge };
   }
 
   function sigOf(d, b, price) {

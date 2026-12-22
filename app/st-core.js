@@ -32,7 +32,11 @@
       { key: 'deltaUnit', label: 'Velikost delty v', type: 'choice', def: 'pct', options: [['pct', '% objemu svíčky'], ['abs', 'kontraktech'], ['med', 'násobcích běžné |delta| (medián 20 svíček)']] },
       { key: 'deltaMin', label: 'Velikost delty aspoň (0 = nehlídá)', type: 'num', def: 0, min: 0, max: 100000, hint: 'U otočení se hlídá velikost delty signální svíčky. 20 % objemu = převaha kupců (u shortu prodejců) o pětinu objemu svíčky.' },
       { key: 'volK', label: 'Objem × medián 20 svíček', type: 'num', def: 0, min: 0, max: 20 },
-      { key: 'testMax', label: 'Nejvýš kolikátý test M2', type: 'num', def: 10, min: 1, max: 10, int: true }
+      { key: 'testMax', label: 'Nejvýš kolikátý test M2', type: 'num', def: 10, min: 1, max: 10, int: true },
+      // Adam 22. 12.: vstup „musí být už na testu M2, ne kdesi úplně mimo“ (limit pod VPOC odjeté svíčky 4 body od M2).
+      { key: 'entryMax', label: 'Vstup nejdál od hrany M2 (ticků, 0 = nehlídá)', type: 'num', def: 4, min: 0, max: 200, int: true, range: { from: 0, to: 8, step: 2 },
+        hint: 'Obchod, jehož vstup (market nebo limit) leží dál za hranou M2 ve směru obchodu, se nepočítá. Vstup uvnitř M2 projde vždy.' },
+      { key: 'sigBars', label: 'Signál nejpozději svíček po testu (0 = nehlídá)', type: 'num', def: 0, min: 0, max: 30, int: true, range: { from: 1, to: 5, step: 1 } }
     ]
   }];
   // Dřívější varianty vstupu M2 retestu jako hotová nastavení podmínek.
@@ -50,6 +54,7 @@
   // Používá se parametr při tomhle nastavení? (Skrytý se nezkouší v rozsazích a v okně se neukazuje.)
   function spActive(sp, key) {
     if (sp.pattern === 'edge') return key === 'pattern' || key === 'testMax';
+    if (key === 'sigBars') return sp.where !== 'test';
     if (key === 'fill') return sp.pattern !== 'ib';
     if (key === 'deltaUnit' || key === 'deltaMin') return sp.delta !== 'any';
     return true;
@@ -144,9 +149,11 @@
     else {
       cand = pickCand(C, v);
       if (!cand) return null;
+      if (v.sigBars > 0 && cand.b - C.T > v.sigBars) return null;
       en = v.pattern === 'ib' ? cand.stop : v.fill === 'market' ? cand.market : cand.rule;
     }
     if (!en || !en.filled) return null;
+    if (v.entryMax > 0 && v.pattern !== 'edge' && C.hi !== undefined && en.p - C.hi > v.entryMax) return null;
     const out = Object.create(row);
     out.sig = cand ? { t: cand.t, close: cand.close } : { t: en.t - MIN, close: en.price };
     out.en = { t: en.t, minT: cand ? cand.t : en.t, price: en.price, kind: en.kind, bars: en.bars };

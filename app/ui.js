@@ -265,11 +265,14 @@
       let body;
       try { body = screen.render({ views: state.views }); } catch (err) { body = `<div class="error">Obrazovku nejde vykreslit: ${esc(err && err.message)}</div>`; }
       // Překreslení po změně hodnoty nesmí odscrollovat okno (Adam 22. 12.): stejná obrazovka = stejná pozice.
-      const keep = lastStandalone === currentScreen() ? { y: window.scrollY, inner: [...content.querySelectorAll('.table-scroll, .ch-scroll')].map(el => [el.scrollTop, el.scrollLeft]) } : null;
+      // Posuvné boxy s data-scroll se vrací podle klíče (graf nad seznamem obchodů přidá jiné boxy, Adam 22. 12.), ostatní podle pořadí.
+      const boxes = () => [...content.querySelectorAll('.table-scroll, .ch-scroll')];
+      const keep = lastStandalone === currentScreen() ? { y: window.scrollY, inner: boxes().filter(el => !el.dataset.scroll).map(el => [el.scrollTop, el.scrollLeft]), keyed: new Map(boxes().filter(el => el.dataset.scroll).map(el => [el.dataset.scroll, [el.scrollTop, el.scrollLeft]])) } : null;
       content.innerHTML = (body.includes('class="st st-') ? window.LabUI.stateLegend() : '') + body;
       if (keep) {
-        const inner = content.querySelectorAll('.table-scroll, .ch-scroll');
+        const inner = boxes().filter(el => !el.dataset.scroll);
         if (inner.length === keep.inner.length) inner.forEach((el, i) => { [el.scrollTop, el.scrollLeft] = keep.inner[i]; });
+        for (const el of boxes().filter(el => el.dataset.scroll && keep.keyed.has(el.dataset.scroll))) [el.scrollTop, el.scrollLeft] = keep.keyed.get(el.dataset.scroll);
         // Stránka může být chvíli kratší (načítání dat): pozice se vrátí, až zase naroste, pokud mezitím uživatel sám neposunul.
         const want = Math.max(keep.y, wantY || 0);
         window.scrollTo(0, want);

@@ -1,3 +1,8 @@
+## 0.5.225 - 2026-12-23
+- Strategy tester, Obchody a graf: otevření a zavření grafu už neposune seznam obchodů na začátek. Seznam drží místo, kde jsi byl.
+- Otevřený obchod zůstane v seznamu zvýrazněný i po „zavřít graf“.
+- Testy: 361.
+
 ## 0.5.224 - 2026-12-22
 - Strategy tester: nová skupina Risk se stejnými pravidly dne jako Co kdyby. Nejvýš obchodů za den, konec po SL za sebou, po SL za den, denní ztráta a denní zisk v R, vrácení zisku z maxima dne, konec po cílech za den a volba „najednou nejvýš 1 obchod“.
 - Pravidlo zabere po zavření obchodu, další vstupy ten den už nejsou. Platí po filtrech a jde i jako rozsah.

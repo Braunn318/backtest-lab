@@ -245,3 +245,8 @@ budeme přidávat postupně.“
 - Adam 22. 12.: „Přidej Risk management, co už v Labu máme. Limit trades na den, max SL za sebou atd.“ (porovnání s deníkem zatím ne).
 - Hotovo: skupina Risk s pravidly z Co kdyby. Kontrola: nezávislý výpočet 9 sad 0 rozdílů, bez pravidel 16/16 shodně s 0.5.223, Electron OK.
 - ES 15–21 h, A: bez 2139 obch. −0,27 R/obch.; nejvýš 2 za den 720 −0,25; konec po 2 SL za sebou 1145 −0,25.
+
+## Dávka 0.5.225 (23. 12. 2026) – seznam obchodů drží místo
+- Adam 22. 12.: „Když otevřu obchod a graf z výběru, tak se to vyscrolluje nahoru a já pak nevím, kde jsem skončil.“
+- Příčina: graf přidá nad seznam další posuvné boxy, obnova pozice v ui.js párovala boxy podle pořadí a při jiném počtu je vynechala.
+- Electron, ES červen–září: stará verze seznam 1500 → 0 po otevření grafu, nová 1500 → 1500 po otevření i zavření.

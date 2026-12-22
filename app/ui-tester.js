@@ -312,9 +312,9 @@
 
   function tradesCard(res, views) {
     if (!res || !res.ok || !res.trades.length) return '';
-    const rows = res.trades.map(t => `<tr class="rt-occ${st.chart && st.chart.idx === t.idx ? ' hl' : ''}" data-st-occ="${t.idx}" title="Klik = graf"><td class="mono">${esc(czDate(t.day))}</td><td><span class="pill side ${t.side}">${t.side}</span></td><td class="mono">${esc(t.at || '—')} <span class="muted">${KIND[t.kind] || ''}</span></td><td class="num mono">${price(t.price)}</td><td class="num mono">${price(t.sl)}</td><td class="num">${num(t.risk)}</td><td class="num mono">${price(t.target)}</td>${rCell(t.r)}<td>${HOW[t.how] || '—'}</td><td class="muted">${t.oos ? 'novější dny' : 'starší dny'}</td></tr>`).join('');
+    const rows = res.trades.map(t => `<tr class="rt-occ${st.chart && st.chart.idx === t.idx ? ' hl' : st.last === t.idx ? ' last' : ''}" data-st-occ="${t.idx}" title="Klik = graf"><td class="mono">${esc(czDate(t.day))}</td><td><span class="pill side ${t.side}">${t.side}</span></td><td class="mono">${esc(t.at || '—')} <span class="muted">${KIND[t.kind] || ''}</span></td><td class="num mono">${price(t.price)}</td><td class="num mono">${price(t.sl)}</td><td class="num">${num(t.risk)}</td><td class="num mono">${price(t.target)}</td>${rCell(t.r)}<td>${HOW[t.how] || '—'}</td><td class="muted">${t.oos ? 'novější dny' : 'starší dny'}</td></tr>`).join('');
     return `<details class="card" open><summary class="hero-title">Obchody (${res.trades.length})</summary>${chartPanel(res, views)}
-      <div class="table-scroll rt-list"><table class="items"><thead><tr><th>Den</th><th>Směr</th><th>Vstup</th><th class="num">Cena</th><th class="num">SL</th><th class="num">Velikost SL (b)</th><th class="num">Cíl</th><th class="num">Výsledek obchodu</th><th>Konec</th><th>Období</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
+      <div class="table-scroll rt-list" data-scroll="st-trades"><table class="items"><thead><tr><th>Den</th><th>Směr</th><th>Vstup</th><th class="num">Cena</th><th class="num">SL</th><th class="num">Velikost SL (b)</th><th class="num">Cíl</th><th class="num">Výsledek obchodu</th><th>Konec</th><th>Období</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
   }
 
   const KIND = { market: 'market', limit: 'limit', stop: 'stop' };
@@ -417,8 +417,19 @@
     api.render();
   }
 
+  // Po zavření grafu zůstane otevřený obchod zvýrazněný (st.last) a ve výhledu, ať je jasné, kde se skončilo.
+  function backToRow(idx) {
+    if (idx === null || idx === undefined) return;
+    st.last = idx;
+    const row = document.querySelector(`[data-st-occ="${idx}"]`);
+    if (!row) return;
+    row.classList.add('last');
+    const r = row.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > window.innerHeight) row.scrollIntoView({ block: 'center' });
+  }
   async function showChart(api, idx) {
-    if (st.chart && st.chart.idx === idx) { st.chart = null; api.render(); return; }
+    if (st.chart && st.chart.idx === idx) { st.chart = null; api.render(); backToRow(idx); return; }
+    st.last = idx;
     st.chart = { idx, loading: true };
     api.render();
     const o = await window.labAPI.testerOccurrence(st.key, idx), tr = st.result && st.result.ok && st.result.trades.find(t => t.idx === idx);
@@ -426,6 +437,9 @@
     if (!st.chart || st.chart.idx !== idx) return;
     st.chart = !o ? { idx, error: 'Výskyt už není v paměti – načti data znovu.' } : !res || !res.ok ? { idx, o, error: (res && res.error) || 'Den se nepodařilo načíst.' } : { idx, o, data: res };
     api.render();
+    // Graf je nad seznamem: když je jeho začátek nad oknem, posune se na něj; seznam si drží svou pozici (data-scroll).
+    const box = document.querySelector('.rt-chart');
+    if (box && box.getBoundingClientRect().top < 0) box.scrollIntoView({ block: 'start' });
   }
 
   async function showZones(api, day, at) {
@@ -570,7 +584,7 @@
     else if (act === 'zones-open') { const d = st.info.days; showZones(api, d[d.length - 1], cfgOf(api.views).hours.to); }
     else if (act === 'zones-day') { if (t.dataset.day) showZones(api, t.dataset.day, st.zones.at); }
     else if (act === 'zones-close') { st.zones = null; api.render(); }
-    else if (act === 'chart-close') { st.chart = null; api.render(); }
+    else if (act === 'chart-close') { const idx = st.chart && st.chart.idx; st.chart = null; api.render(); backToRow(idx); }
     else if (act === 'by-use') {
       const cfg = cfgOf(api.views), row = st.result && st.result.ok && st.result.breakdown.rows[Number(t.dataset.i)];
       if (!row || !row.use) return;

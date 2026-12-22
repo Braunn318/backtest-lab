@@ -342,6 +342,8 @@ customDataDir deníku; Lab 0.5.203):
 - 0.5.224 (22. 12.): risk management v testeru: st-core RISK + riskSeq (pravidla = LabDaySim.triggerOf, stav dne jen ze zavřených
   obchodů podle t.at), daySeq = riskSeq(kulda), cfg.risk v clean/combos, skupina Risk v ui-tester. exitSingle/exitSplit vrací at.
   Adam: „Přidej Risk management, co už v Labu máme. Limit trades na den, max SL za sebou atd.“ Hledání/Citlivost jsou M2 retest, risk tam není.
+- 0.5.225 (23. 12.): ui.js vrací posuvné boxy s data-scroll podle klíče (graf nad seznamem měnil počet boxů → seznam na 0);
+  seznam obchodů testeru data-scroll="st-trades", st.last + tr.last zvýrazní poslední otevřený obchod. Adam: „vyscrolluje nahoru a já pak nevím, kde jsem skončil“.
 
 ## Srozumitelnost (docs/ZADANI_LAB_SROZUMITELNOST.md, 0.5.204, 6. 12.)
 - „Dopad“ zrušen (nedával smysl: zisková skupina mezi ztrátami, číslo větší než celý výsledek). NEVRACET.

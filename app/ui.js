@@ -48,7 +48,9 @@
   }
 
   function currentScreen() {
-    return SCREENS.includes(state.views.screen) ? state.views.screen : SM.START_SCREEN;
+    // M2 retest je od 0.5.217 součástí tabu Strategie (záložka Hledání kombinací).
+    const s = state.views.screen === 'retest' ? 'tester' : state.views.screen;
+    return SCREENS.includes(s) ? s : SM.START_SCREEN;
   }
 
   function goTo(screen, anchor) {
@@ -331,6 +333,8 @@
       if (V.isOpen(state.views, screen, section) === d.open) return;
       setView('openSections', V.withSection(state.views, screen, section, d.open));
     }, true);
+    // Vlastní sbalitelné části obrazovky (skupiny nastavení tabu Strategie).
+    $('content').addEventListener('toggle', e => { const s = window.LabScreens[currentScreen()]; if (s.onToggle) s.onToggle(e); }, true);
     // Rámeček „Jak číst tuto obrazovku“ – sbalení se pamatuje (views.howToClosed).
     $('content').addEventListener('toggle', e => {
       const d = e.target;

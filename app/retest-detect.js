@@ -18,8 +18,8 @@
 
   // ------------------------------------------------------------- čas
 
-  const fmtCache = new Map();
-  function localMs(ms, zone) {
+  const fmtCache = new Map(), offCache = new Map();
+  function localExact(ms, zone) {
     let f = fmtCache.get(zone);
     if (!f) {
       f = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -27,6 +27,18 @@
     }
     const p = Object.fromEntries(f.formatToParts(ms).map(x => [x.type, Number(x.value)]));
     return Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second);
+  }
+  // Posun pásma se mění jen na celou hodinu UTC (letní čas), proto stačí jeden výpočet na hodinu. Výsledek je
+  // stejný jako přímý převod (na celé sekundy dolů).
+  function localMs(ms, zone) {
+    const h = Math.floor(ms / 3600000), key = zone + h;
+    let off = offCache.get(key);
+    if (off === undefined) {
+      if (offCache.size > 50000) offCache.clear();
+      off = localExact(h * 3600000, zone) - h * 3600000;
+      offCache.set(key, off);
+    }
+    return Math.floor(ms / 1000) * 1000 + off;
   }
   // Místní čas dne (YYYY-MM-DD, HH:MM) v pásmu → ms UTC.
   function zoned(day, hhmm, zone) {
@@ -93,7 +105,7 @@
   }
   function medianOf(list) {
     if (!list.length) return null;
-    const a = [...list].sort((x, y) => x - y), m = a.length >> 1;
+    const a = Float64Array.from(list).sort(), m = a.length >> 1;
     return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
   }
 
@@ -499,5 +511,5 @@
     return { occurrences: out, stats };
   }
 
-  return { ltaRoot, LTA_GROUPS: LTA_GROUPS.map(g => g[0]).concat('jiné'), ltaZones, prepareDay, dayLevels, priorZones, mirror, stateAt, findM2, zonesFor, levelsNear, levelsAt, levelsUnder, LEVEL_KINDS, ltaAt, lvnZones, detectSide, valueArea, hvnZones, toProfile, medianOf, windowOf, zoned, berlin, MIN };
+  return { UNDER_MAX, ltaRoot, LTA_GROUPS: LTA_GROUPS.map(g => g[0]).concat('jiné'), ltaZones, prepareDay, dayLevels, priorZones, mirror, stateAt, findM2, zonesFor, levelsNear, levelsAt, levelsUnder, LEVEL_KINDS, ltaAt, lvnZones, detectSide, valueArea, hvnZones, toProfile, medianOf, windowOf, zoned, berlin, MIN };
 }));

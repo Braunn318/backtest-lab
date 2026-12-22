@@ -1,3 +1,14 @@
+## 0.5.217 - 2026-12-22
+- M2 retest a Strategy tester jsou jeden tab Strategie. Vlevo nastavení ve skupinách (Data, M2 a hladiny, Signál, SL a cíl, Filtry, Náklady),
+  vpravo záložky Výsledek, Kde to funguje, Rozsahy, Obchody a graf, Zóny v grafu, Hledání kombinací, Citlivost, Kontrola detektoru, Data.
+- Signál M2 + OF se skládá z podmínek: kde ho hledat, vzor (libovolná svíčka, Break IB stopem nad inside barem, Break IB se zavřením, limit
+  na hranu M2), vstup na zavření, zavření nad VPOC, delta ve směru / otočení / proti a její velikost (% objemu, kontrakty, násobek běžné
+  delty), objem, kolikátý test. Každé číslo jde zadat jako rozsah. Dřívější vstupy A až P jsou předvolby.
+- Kde to funguje rozpadne výsledek i podle vstupu a typu SL, s tlačítkem Použít. Výsledek má týdny, měsíce, kontext ziskových týdnů a MFE / MAE.
+- Hledání kombinací se pouští tlačítkem a bere okno z filtru Obchodní hodiny. Nové nastavení začíná s filtrem 15:30–17:00.
+- Data se načtou rychleji (68 → 45 s na 371 dnech) a s menší pamětí.
+- Testy: 356.
+
 ## 0.5.216 - 2026-12-21
 - Složka se staršími zónami se prochází i s podsložkami a čte i ZIPy, které v ní leží. Nově stažené soubory stačí dát vedle ZIPu
   nebo do podsložky, nic se nepřebaluje. Samostatný XML má před ZIPem přednost.

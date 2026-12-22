@@ -322,6 +322,8 @@ customDataDir deníku; Lab 0.5.203):
 - 0.5.215 (21. 12.): vydané zóny jen pro svůj den (LX.publishedForDay, MAX_BACK 0), VWAP ±1–3σ jako hladiny. 349 testů. Vydáno 21. 12. jako v0.5.215-test; čeká na ověření.
   Adam: „Zóny, které jsou vydané pro nějaký den, platí jen pro ten daný den.“ Profilové hladiny minulých dnů (pVPOC…) se toho netýkají.
 
+- 0.5.217 (22. 12.): jeden tab Strategie (viz Strategy tester níž), signál z podmínek. 356 testů. Čeká na Adamovo ok ke snímkům a vydání.
+
 ## Srozumitelnost (docs/ZADANI_LAB_SROZUMITELNOST.md, 0.5.204, 6. 12.)
 - „Dopad“ zrušen (nedával smysl: zisková skupina mezi ztrátami, číslo větší než celý výsledek). NEVRACET.
   Každá částka v $ na kartě = součet P/L obchodů v jejím rozbalení – jediné pravidlo pro $.
@@ -389,6 +391,18 @@ customDataDir deníku; Lab 0.5.203):
 - Filtr level: den bez úrovně v row.known = neprojde ani „není u M2“. Časové filtry se mezi sebou sčítají (passesAll), ostatní musí platit všechny.
 - Jedna signální svíčka přes víc M2 = jeden obchod (oneTrade, nejnovější M2), až PO filtrech.
 - Konfigurace views.tester (views.js jen hrubá pojistka JSON ≤ 20 kB, tvar čistí ST.clean při čtení).
+
+## Tab Strategie (0.5.217, 22. 12.)
+- Obrazovka 'tester' (nav „Strategie“) = dřívější Strategy tester + M2 retest; screen 'retest' se přesměruje (ui.js currentScreen),
+  LabScreens.retest zůstává jako knihovna: tabParts (Hledání kombinací, Citlivost, Kontrola detektoru), paramField, archiveBox, searchParams.
+  Okno hledání = jedny zapnuté obchodní hodiny se scope all (tester.searchWindow), jinak cfg.hours.
+- Signál: worker ukládá row.c = { T, lo, tl, none, ib, ibc, edge } (retest-sim candidatesOf + retest-eval candOf, do 30 kandidátů na vzor),
+  ST.signalRow(row, sp) vybere prvního kandidáta (condOk / pickCand) a vrátí řádek dědící z výskytu (Object.create) s sig, en, x.
+  Řádky bez c (testy, starý tvar) umí jen test / none / rule. Nová podmínka = pole v STRATEGIES + condOk (+ statistika v candOf).
+- Předvolby PRESETS = dřívější vstupy; A–D, DS, P ověřené proti row.entries (0 neshod), E záměrně jen „další“ svíčky, F a AF nejsou.
+  tOnly: testovací svíčka mimo pravidlo signální svíčky platí jen pro where 'test'. C nebere p.minDelta (parametr jen pro hledání).
+- row.lv je ST.packLv (Int32Array čtveřice), čti ho jen přes ST.anyLevel. main drží jen 1 sadu dat (testerData.clear před novou).
+- Parametry jen pro hledání (SEARCH_ONLY v ui-tester) jdou do dat testeru jako výchozí, aby nenačítaly znovu.
 
 ## Konvence
 - Číslování verzí (pokyn uživatele 22. 10. 2026): po 0.5.1 jde 0.5.201, 0.5.202, 0.5.203 … (čte se

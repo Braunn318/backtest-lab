@@ -1,7 +1,8 @@
 'use strict';
-// Obrazovka „M2 retest – průchod historií“ (docs/ZADANI_LAB_M2_RETEST.md §7).
-// Nic nepočítá: výsledek dává LabRetestEval.run ve workeru, tady se jen kreslí.
-// Na deníku nezávisí (standalone) – bere jen soubory dnů trhu z exportu.
+// Hledání kombinací (dřív obrazovka „M2 retest – průchod historií“, docs/ZADANI_LAB_M2_RETEST.md §7).
+// Od 0.5.217 je to záložka tabu Strategie (ui-tester.js): tabParts() dá hledání, kontrolu detektoru a citlivost.
+// Nic nepočítá: výsledek dává LabRetestEval.run ve workeru, tady se jen kreslí. Okno dne bere z obchodních hodin
+// tabu Strategie (searchParams). Na deníku nezávisí – bere jen soubory dnů trhu z exportu.
 
 (function () {
   const UI = window.LabUI, PR = window.LabRetestParams, S = window.LabRetestSim, E = window.LabRetestEval;
@@ -269,6 +270,11 @@
 
   const viewOf = views => (views && views.retest) || {};
   const paramsOf = views => PR.clean(viewOf(views).params);
+  // Parametry hledání: okno dne = obchodní hodiny z tabu Strategie (jedny zapnuté pro všechny obchody, jinak načtené hodiny).
+  function searchParams(views) {
+    const t = window.LabScreens && window.LabScreens.tester, w = t && t.searchWindow ? t.searchWindow(views) : null;
+    return w ? PR.clean({ ...paramsOf(views), window: 'fixed', winFrom: w.from, winTo: w.to }) : paramsOf(views);
+  }
 
   function progressText() {
     const p = st.progress;
@@ -276,14 +282,14 @@
   }
 
   function headCard(views) {
-    const res = st.result, plan = st.plan, p = paramsOf(views);
+    const res = st.result, plan = st.plan, p = searchParams(views);
     const root = plan && plan.roots.find(r => r.root === p.root);
-    const run = st.running ? `<button class="btn" type="button" data-rt="stop">Zastavit</button>` : `<button class="btn primary" type="button" data-rt="run"${plan && !plan.files ? ' disabled' : ''}>${res ? 'Spustit znovu' : 'Spustit průchod'}</button>`;
+    const run = st.running ? `<button class="btn" type="button" data-rt="stop">Zastavit</button>` : `<button class="btn primary" type="button" data-rt="run"${plan && !plan.files ? ' disabled' : ''}>${res ? 'Spustit hledání znovu' : 'Spustit hledání'}</button>`;
     let info;
     if (st.running) info = `<p class="hero-message" id="rtProgress">${esc(progressText())}</p>`;
     else if (!plan) info = '<p class="hero-message muted">Zjišťuji, jaké dny jsou v exportu…</p>';
     else if (!root) info = `<p class="hero-message">V exportu deníku nejsou dny trhu pro <b>${esc(p.root)}</b>${plan.roots.length ? ` (jsou: ${plan.roots.map(r => `${esc(r.root)} ${days(r.days)}`).join(', ')})` : ''}. Stáhneš je v deníku: Nastavení → Hladiny a data trhu → Data z NinjaTraderu → Historie trhu.</p>`;
-    else if (!res) info = `<p class="hero-message">V exportu je <b>${days(root.days)}</b> pro ${esc(p.root)} (${esc(czDate(root.from))} – ${esc(czDate(root.to))}). Průchod trvá obvykle do minuty, s oknem celá RTH několik minut.</p>`;
+    else if (!res) info = `<p class="hero-message">V exportu je <b>${days(root.days)}</b> pro ${esc(p.root)} (${esc(czDate(root.from))} – ${esc(czDate(root.to))}). Hledání projde ${esc(p.winFrom)}–${esc(p.winTo)} a trvá obvykle do minuty, s delším oknem několik minut.</p>`;
     else {
       const c = res.coverage, s = res.stats;
       info = `<div class="hero-stats"><span>Použitých dnů <b>${c.days}</b></span><span>vyřazených <b>${c.excluded.length}</b></span><span>M2 <b>${s.m2}</b></span><span>z toho nad zónou <b>${s.withZone}</b></span><span>návratů k M2 <b>${s.occurrences}</b></span><span>SL nad ${n1(res.params.s1MaxPoints, 0)} body <b>${s.bigS1}</b></span><span>otestovaných konstelací <b>${res.search.tested.toLocaleString('cs-CZ')}</b></span></div>
@@ -291,7 +297,7 @@
     }
     const verified = res && viewOf(views).verified === res.detectorKey;
     const stale = res && st.paramsKey !== st.key;
-    return `<div class="card"><div class="hero-head"><span class="hero-title">Průchod historií</span>${res ? (verified ? '<span class="pill info">detektor ověřen</span>' : '<span class="pill warn">detektor neověřen</span>') : ''}<span style="margin-left:auto" class="btn-row rt-buttons">${run}${res && !st.running ? '<button class="btn" type="button" data-rt="csv-occ">CSV výskyty</button><button class="btn" type="button" data-rt="csv-top">CSV konstelace</button>' : ''}</span></div>
+    return `<div class="card"><div class="hero-head"><span class="hero-title">Hledání kombinací</span>${res ? (verified ? '<span class="pill info">detektor ověřen</span>' : '<span class="pill warn">detektor neověřen</span>') : ''}<span style="margin-left:auto" class="btn-row rt-buttons">${run}${res && !st.running ? '<button class="btn" type="button" data-rt="csv-occ">CSV výskyty</button><button class="btn" type="button" data-rt="csv-top">CSV konstelace</button>' : ''}</span></div>
       ${info}${st.error ? `<div class="error" style="margin:10px 0 0">${esc(st.error)}</div>` : ''}${st.note ? `<p class="hint">${esc(st.note)}</p>` : ''}${stale && !st.running ? '<p class="dg-warn">Parametry nebo data se změnily – výsledek níž je z předchozího běhu.</p>' : ''}</div>`;
   }
 
@@ -322,6 +328,50 @@
         `<div class="table-scroll"><table class="items"><thead><tr><th>Parametr</th><th class="num">Návratů</th><th class="num">Základ N</th><th class="num">Základ na obchod</th><th class="num">1. konstelace N</th><th class="num">1. konstelace na obchod</th></tr></thead><tbody>${res.sensitivity.map(x => `<tr class="${x.current ? 'hl' : ''}"><td>${esc(x.label)}: <b>${esc(x.value)}</b>${x.current ? ' <span class="muted">(teď)</span>' : ''}</td><td class="num">${x.found}</td><td class="num">${x.base.n}</td>${rCell(x.base.mean)}<td class="num">${x.top ? x.top.n : '—'}</td>${x.top ? rCell(x.top.mean) : '<td class="num">—</td>'}</tr>`).join('')}</tbody></table></div><p class="hint">Počítá se přes všechny dny dohromady (starší i novější). R je průměr na jeden obchod.</p>`)
       + sec('excluded', 'Vyřazené dny', 'ok', res.coverage.excluded.length ? days(res.coverage.excluded.length) : 'žádný',
         `${res.coverage.excluded.length ? `<ul class="fill-list">${res.coverage.excluded.map(x => `<li>${esc(czDate(x.day))} – ${esc(x.reason)}</li>`).join('')}</ul>` : '<p class="muted">Všechny dny prošly.</p>'}<p class="hint">Svíček bez delty celkem ${res.coverage.nullBars.toLocaleString('cs-CZ')} z ${res.coverage.bars.toLocaleString('cs-CZ')}.</p>`);
+  }
+
+  // ------------------------------------------------------------- části tabu Strategie
+
+  // Parametry jen pro hledání (M2 tu potřebuje zónu, SL S1–S3 a vyhodnocení konstelací).
+  const SEARCH_KEYS = ['zoneSource', 'maxZoneGap', 's2MaxPoints', 's1MaxPoints', 'minDelta', 'minN', 'perms'];
+  // Pole parametru pro okno tabu Strategie (stejné data-rt-param jako dřív v panelu, změnu vyřídí onChange).
+  function paramField(views, key) {
+    const p = paramsOf(views), f = PR.FIELDS.find(x => x.key === key);
+    if (!f || (key === 'K' && p.m2Mode !== 'last')) return '';
+    const attrs = `data-rt-param="${f.key}"`;
+    const input = f.type === 'choice' ? `<select ${attrs}>${f.options.map(([k, l]) => `<option value="${k}"${k === p[f.key] ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`
+      : f.type === 'num' ? `<input type="number" ${attrs} min="${f.min}" max="${f.max}" step="${f.int ? 1 : 'any'}" value="${p[f.key]}">`
+        : `<input type="${f.type}" ${attrs} value="${esc(p[f.key])}">`;
+    return `<label class="st-field"${f.hint ? ` title="${esc(f.hint)}"` : ''}><span class="st-label">${esc(f.label)}${p[f.key] !== f.def ? ' <b class="rt-changed" title="Jiné než výchozí">●</b>' : ''}</span>${input}</label>`;
+  }
+  const changedCount = views => Object.keys(PR.changed(viewOf(views).params)).length;
+
+  function searchSettings(views) {
+    const p = searchParams(views);
+    return `<div class="card"><div class="hero-head"><span class="hero-title">Jak hledání počítá</span></div>
+      <p class="hint">Hledání projde všechny vstupy A až P, SL S1 až S3 a cíle a k nim podmínky z kontextu (čas, VWAP, otevření, týden…). Hledá jen ve starších dnech, novější dny ukáží, jestli kombinace drží. Okno dne je <b>${esc(p.winFrom)}–${esc(p.winTo)}</b> z filtru Obchodní hodiny (při víc hodinách nebo žádných celé načtené hodiny), obchod se na jeho konci zavře. M2 tady na rozdíl od výsledku vlevo potřebuje zónu.</p>
+      <div class="st-grid">${SEARCH_KEYS.map(k => paramField(views, k)).join('')}</div>
+      <p class="hint">Nalezenou kombinaci si přeneseš do nastavení vlevo: vstup jako předvolbu, SL a cíl, podmínky jako filtry Kontext.</p></div>`;
+  }
+
+  const needRun = what => `<div class="card"><p class="muted">${what} se ukáže po spuštění hledání v záložce Hledání kombinací.</p></div>`;
+  function tabParts(views) {
+    const res = st.result, head = headCard(views) + searchSettings(views);
+    if (!res) return { search: head, detector: needRun('Kontrola detektoru'), sensitivity: needRun('Citlivost'), verified: null };
+    const verified = viewOf(views).verified === res.detectorKey, chosen = res.top[st.selected] || null, shown = chosen || { ...res.base, text: [] };
+    const holds = res.top.filter(c => c.label === 'holds').length, early = res.top.filter(c => c.label === 'early').length;
+    const topHead = !res.top.length ? `žádná s N ≥ ${res.params.minN}` : holds || early ? `${holds} drží · ${early} předběžně · ${res.top.length - holds - early} na úrovni náhody` : 'žádná není lepší než náhoda';
+    const s = res.search;
+    const search = head + (verified ? '' : '<div class="obs-warning">Detektor zatím není ověřený v grafu. Než z čísel níž cokoli vyvodíš, porovnej 20 výskytů v záložce Kontrola detektoru se svým NT8.</div>')
+      + `<div class="card"><h2>Konstelace</h2><p class="section-sub">${esc(topHead)}. Všechna R jsou průměr na jeden obchod.${s.threshold !== null ? ` Nejlepší z ${s.tested.toLocaleString('cs-CZ')} konstelací by na zamíchaných výsledcích měla sílu do ${n1(s.threshold)}${res.top.length ? `; nejsilnější skutečná má ${n1(Math.max(...res.top.map(c => c.power)))}` : ''}.` : ''}</p>${topTable(res)}</div>`
+      + `<div class="card" id="rtDetail"><h2>${chosen ? `Detail konstelace ${st.selected + 1} ${pill(chosen)}` : 'Detail základu'}</h2><p class="section-sub">${esc(nameOf(shown))}${shown.text.length ? ' · ' + esc(shown.text.join(' + ')) : ''}${chosen ? ' · <a href="#" class="goto" data-rt="base">ukázat základ</a>' : res.top.length ? ' · konstelaci vybereš kliknutím na řádek tabulky' : ''}</p>${detailBody(shown)}</div>`;
+    const detector = `<div class="card"><div class="hero-head"><span class="hero-title">Kontrola detektoru</span>${verified ? '<span class="pill info">ověřeno v grafu pro tohle nastavení</span>' : '<span class="pill warn">porovnej 20 výskytů s NT8</span>'}</div>
+      <p class="statement">Časy jsou konec svíčky v Berlíně, stejně jako osa v NT8. Vidíš v grafu stejné M2, potvrzení a test? Výskyty jsou z posledního hledání (okno ${esc(res.params.winFrom)}–${esc(res.params.winTo)}, M2 nad zónou).</p>
+      <div class="section-tools"><button class="btn" type="button" data-rt="rows">${st.lastRows ? 'Ukázat prvních 20' : 'Ukázat posledních 20'}</button>${verified ? '<button class="btn" type="button" data-rt="unverify">Zrušit ověření</button>' : '<button class="btn primary" type="button" data-rt="verify">Sedí, detektor je ověřený</button>'}</div>${checkTable(res)}</div>`;
+    const sensitivity = `<div class="card"><div class="hero-head"><span class="hero-title">Co když se parametr trochu změní?</span><span class="muted">výsledek, který stojí na jednom přesném čísle, je podezřelý</span></div>
+      <div class="table-scroll"><table class="items"><thead><tr><th>Parametr</th><th class="num">Návratů</th><th class="num">Základ N</th><th class="num">Základ na obchod</th><th class="num">1. konstelace N</th><th class="num">1. konstelace na obchod</th></tr></thead><tbody>${res.sensitivity.map(x => `<tr class="${x.current ? 'hl' : ''}"><td>${esc(x.label)}: <b>${esc(x.value)}</b>${x.current ? ' <span class="muted">(teď)</span>' : ''}</td><td class="num">${x.found}</td><td class="num">${x.base.n}</td>${rCell(x.base.mean)}<td class="num">${x.top ? x.top.n : '—'}</td>${x.top ? rCell(x.top.mean) : '<td class="num">—</td>'}</tr>`).join('')}</tbody></table></div>
+      <p class="hint">Z posledního hledání, přes všechny dny dohromady (starší i novější). Základ = vstup A, jinak první z B / C / D, SL pod M2, cíl 1:2. R je průměr na jeden obchod.</p></div>`;
+    return { search, detector, sensitivity, verified };
   }
 
   // Parametry v postranním panelu (#retestParams).
@@ -382,9 +432,9 @@
 
   // Zjistí dny v exportu a vezme hotový výsledek z paměti (parametry + data).
   async function refresh(api) {
-    const params = paramsOf(api.views);
+    const params = searchParams(api.views);
     const plan = await window.labAPI.retestPlan(params);
-    if (PR.keyOf(params) !== PR.keyOf(paramsOf(api.views))) return;
+    if (PR.keyOf(params) !== PR.keyOf(searchParams(api.views))) return;
     st.plan = plan && plan.ok ? plan : { roots: [], files: 0 };
     st.error = plan && !plan.ok ? plan.error : null;
     st.paramsKey = plan && plan.key;
@@ -395,7 +445,7 @@
   async function run(api) {
     st.running = true; st.progress = null; st.error = null; st.note = null;
     api.render();
-    const res = await window.labAPI.retestRun(paramsOf(api.views));
+    const res = await window.labAPI.retestRun(searchParams(api.views));
     st.running = false;
     if (res && res.ok) { st.result = res.result; st.key = res.key; st.selected = firstGood(st.result); st.chart = null; }
     else if (res && res.cancelled) st.note = 'Výpočet byl zastaven.';
@@ -460,5 +510,5 @@
   }
 
   window.LabScreens = window.LabScreens || {};
-  window.LabScreens.retest = { title: 'M2 retest – průchod historií', question: 'Co by M2 na retestu volume zóny udělal na všech dnech v historii?', standalone: true, render, sidebar, mount, refresh, onClick, onChange, onToggle, _state: st, answerList, occChart, paramsOf, archiveBox, chooseArchive, setArchive };
+  window.LabScreens.retest = { title: 'M2 retest – průchod historií', question: 'Co by M2 na retestu volume zóny udělal na všech dnech v historii?', standalone: true, render, sidebar, mount, refresh, onClick, onChange, onToggle, _state: st, answerList, occChart, paramsOf, searchParams, archiveBox, chooseArchive, setArchive, tabParts, paramField, changedCount, SEARCH_KEYS, charts: { bars, histogram } };
 })();

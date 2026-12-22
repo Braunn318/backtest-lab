@@ -213,10 +213,13 @@
       const own = [];
       for (const x of sides) {
         x.memo.clear();
+        x.lvTab = { bars: new Map(), keys: new Map(), list: [], uni: { arr: null }, med: new Map() };
         const { occurrences, stats: st } = D.detectSide(x, p);
         for (const k of Object.keys(stats)) stats[k] += st[k];
         for (const o of occurrences) own.push(rowOf(x, o, p, bg, di));
         x.memo.clear();
+        x.lvTab.uni.arr = Int32Array.from(x.lvTab.list);
+        x.lvTab = null;
       }
       own.sort((a, b) => a.testT - b.testT || (a.side < b.side ? -1 : 1));
       rows.push(...own);
@@ -251,8 +254,60 @@
       })),
       sim,
       // Strategy tester si SL a cíl počítá sám (LabStrategyTester.simulator): vstup A v ticích ve směru obchodu a hladiny pro cíl.
-      ...(p.needZone === false && entries.A && !entries.A.unfilled ? { x: { kind: entries.A.kind, fill: entries.A.fill, price: entries.A.price, m2: o.lo, testLow: d.l[o.test], under: D.levelsUnder(d, entries.A.signal, p, entries.A.price), lv: S.levelsAbove(d, entries.A.signal, p, entries.A.price) } } : null)
+      ...(p.needZone === false && entries.A && !entries.A.unfilled ? { x: { kind: entries.A.kind, fill: entries.A.fill, price: entries.A.price, m2: o.lo, testLow: d.l[o.test], under: D.levelsUnder(d, entries.A.signal, p, entries.A.price), lv: S.levelsAbove(d, entries.A.signal, p, entries.A.price) } } : null),
+      ...(p.needZone === false ? { c: candOf(d, o, p, price) } : null)
     };
+  }
+
+  // Kandidáti skládaného signálu (Strategy tester, LabRetestSim.candidatesOf) se vším, co tester k výběru a obchodu potřebuje:
+  // statistiky signální svíčky, vstupy (ceny v ticích ve směru obchodu) a hladiny dne v tu chvíli. Hladiny jedné svíčky jsou
+  // jeden sdílený objekt, cenu vstupu dosadí tester (LabStrategyTester.underOf).
+  // Hladiny dne jsou jednou v d.lvTab.list ([druh, lo, hi] × n, po straně Int32Array v uni.arr), svíčka drží jen jejich pořadí (ix).
+  function candOf(d, o, p, price) {
+    const C = S.candidatesOf(d, o, p), L = d.lvTab;
+    const tab = b => {
+      let t = L.bars.get(b);
+      if (!t) {
+        const ix = [];
+        for (const z of D.levelsAt(d, b, p)) {
+          const kind = D.LEVEL_KINDS.indexOf(z.kind), k = (kind * 2097152 + z.lo + 1048576) * 2097152 + z.hi + 1048576;
+          let j = L.keys.get(k);
+          if (j === undefined) { j = L.list.length / 3; L.keys.set(k, j); L.list.push(kind, z.lo, z.hi); }
+          ix.push(j);
+        }
+        const up = [];
+        for (const a of S.aboveSources(d, b, p)) up.push(a.length, ...a);
+        t = { u: L.uni, ix: L.list.length < 3 * 65536 ? Uint16Array.from(ix) : Uint32Array.from(ix), up: Int32Array.from(up) };
+        L.bars.set(b, t);
+      }
+      return t;
+    };
+    // Časy jen v ms (konec svíčky); text „HH:MM“ si tester udělá až u obchodů, které ukazuje.
+    const entry = en => (en ? { fill: en.fill, t: en.unfilled ? null : d.end[en.fill], p: en.price, price: price(en.price), kind: en.kind, filled: !en.unfilled, bars: en.unfilled ? null : en.fill - o.test, ...(en.beforeClose ? { beforeClose: true } : null) } : null);
+    // Medián objemu a |delta| 20 svíček před b (jako sigOf).
+    const med = b => {
+      let m = L.med.get(b);
+      if (!m) {
+        const vols = [], dels = [];
+        for (let k = Math.max(0, b - 20); k < b; k++) { vols.push(d.v[k]); if (!Number.isNaN(d.delta[k])) dels.push(Math.abs(d.delta[k])); }
+        m = [D.medianOf(vols), dels.length ? D.medianOf(dels) : null];
+        L.med.set(b, m);
+      }
+      return m;
+    };
+    const cand = x => {
+      const b = x.b, nan = v => (Number.isNaN(v) ? null : v), [vm, dm] = med(b);
+      const out = { b, t: d.end[b], close: price(d.c[b]), poc: Number.isNaN(d.vpHi[b]) ? null : d.c[b] - d.vpHi[b], delta: nan(d.delta[b]), prev: b > 0 ? nan(d.delta[b - 1]) : null,
+        vol: d.v[b], vm, dm, tab: tab(b) };
+      if (x.tOnly) out.tOnly = true;
+      if (x.stop) out.stop = entry(x.stop);
+      else { out.rule = entry(x.rule); out.market = x.rule && x.rule.kind === 'market' ? out.rule : entry(x.market); }
+      return out;
+    };
+    // Limit na hranu M2: hladiny a „signál“ (EMA) ze svíčky před testem, stejně jako LabRetestSim.simulate.
+    const edge = entry(C.edge);
+    if (edge && o.test > 0) { edge.tab = tab(o.test - 1); edge.st = d.end[o.test - 1]; edge.cl = price(d.c[o.test - 1]); }
+    return { T: o.test, lo: o.lo, tl: d.l[o.test], none: C.none.map(cand), ib: C.ib.map(cand), ibc: C.ibc.map(cand), edge };
   }
 
   function sigOf(d, b, price) {
@@ -262,7 +317,7 @@
     return { t: d.end[b], close: price(d.c[b]), delta: Number.isNaN(d.delta[b]) ? null : d.delta[b], closePoc: Number.isNaN(d.vpHi[b]) ? null : d.c[b] - d.vpHi[b], volK: med > 0 ? d.v[b] / med : null };
   }
 
-  const weekOf = day => { const t = new Date(day + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() - (t.getUTCDay() + 6) % 7); return t.toISOString().slice(0, 10); };
+  const weekOf = day => { const t = new Date(day + 'T12:00:00Z'); if (Number.isNaN(t.getTime())) return day; t.setUTCDate(t.getUTCDate() - (t.getUTCDay() + 6) % 7); return t.toISOString().slice(0, 10); };
 
   // ------------------------------------------------------------- statistika
 
@@ -600,5 +655,5 @@
       ...res.top.map((c, i) => [i + 1, LABELS[c.label], c.why, entryLabel(c.e), stopLabel(c.s), csvTarget(c.t), c.text.join(' + ') || 'bez podmínky', c.boot, c.power, ...part(c.is), ...part(c.oos)])]);
   }
 
-  return { DIMS, ZONE_DIMS, BASE, ltaOfRoot, zoneLabel, contextOf, dayBackground, daySummary, prepareDays, scan, statsOf, bootstrapLow, splitAt, subsetsOf, search, labelOf, labelText, detailOf, run, weekOf, occurrencesCsv, constellationsCsv, entryLabel, stopLabel, targetLabel, strat, listFor, seeded };
+  return { groupBy, weekContrast, histogram, DIMS, ZONE_DIMS, BASE, ltaOfRoot, zoneLabel, contextOf, dayBackground, daySummary, prepareDays, scan, statsOf, bootstrapLow, splitAt, subsetsOf, search, labelOf, labelText, detailOf, run, weekOf, occurrencesCsv, constellationsCsv, entryLabel, stopLabel, targetLabel, strat, listFor, seeded };
 }));

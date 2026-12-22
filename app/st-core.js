@@ -16,18 +16,44 @@
   // ------------------------------------------------------------- strategie
 
   // Číselné parametry jdou zadat jako hodnota, nebo rozsah { from, to, step }.
+  // Signál se skládá z podmínek: kde se hledá, vzor svíček, VPOC, delta a objem. Vezme se první svíčka, která je splní.
   const STRATEGIES = [{
     id: 'm2of', label: 'M2 + OF',
-    desc: 'Návrat k M2; testovací svíčka otestuje M2 a zavře nad svým VPOC (vstup A). Zóna pod M2 není podmínka, přidáš ji filtrem Hladiny. Vstup marketem na zavření, nad limitem z nastavení limitem nad VPOC.',
-    entry: 'A',
+    desc: 'Návrat k M2 a signální svíčka podle podmínek. Vezme se první svíčka, která je všechny splní. Zóna pod M2 není podmínka, přidáš ji filtrem Hladiny u M2.',
     params: [
-      { key: 'closePoc', label: 'Zavření nad VPOC svíčky (ticků, aspoň)', type: 'num', def: 1, min: 1, max: 40, int: true },
-      { key: 'delta', label: 'Delta svíčky', type: 'choice', def: 'any', options: [['any', 'libovolná'], ['with', 've směru obchodu'], ['against', 'proti směru obchodu']] },
-      { key: 'deltaMin', label: '|Delta| aspoň', type: 'num', def: 0, min: 0, max: 100000, int: true, hint: 'Platí, když delta není „libovolná“.' },
+      { key: 'where', label: 'Kde signál hledat', type: 'choice', def: 'test', options: [['test', 'jen testovací svíčka'], ['after', 'testovací, jinak další svíčka v M2'], ['later', 'jen další svíčky v M2 (testovací podmínky nesplnila)']],
+        hint: 'Další svíčky v M2 = do dalšího testu, svíčka se M2 dotkne a nezavře za ní (pravidlo signální svíčky je v nastavení M2).' },
+      { key: 'pattern', label: 'Vzor', type: 'choice', def: 'none', options: [['none', 'libovolná svíčka'], ['ib', 'Break IB: stop 1 tick nad inside barem'], ['ibc', 'Break IB se zavřením průrazové svíčky'], ['edge', 'limit na hranu M2 bez order flow']],
+        hint: 'Break IB: podmínky platí pro inside bar, vstupuje se stopem při průrazu, bez čekání na zavření. Se zavřením: podmínky platí pro průrazovou svíčku a vstupuje se na jejím zavření (spíš AVE pattern).' },
+      { key: 'fill', label: 'Vstup na zavření', type: 'choice', def: 'rule', options: [['rule', 'market, daleko od VPOC limit nad VPOC'], ['market', 'vždy market']],
+        hint: 'Když svíčka zavře víc než „Limit nad VPOC“ ticků nad svým VPOC (nastavení Vstup), čeká se limitem.' },
+      { key: 'closePoc', label: 'Zavření nad VPOC svíčky (ticků aspoň, 0 = nehlídá)', type: 'num', def: 1, min: 0, max: 40, int: true },
+      { key: 'delta', label: 'Delta svíčky', type: 'choice', def: 'any', options: [['any', 'libovolná'], ['with', 've směru obchodu'], ['flip', 'otočí se (předchozí svíčka proti směru)'], ['against', 'proti směru obchodu']] },
+      { key: 'deltaUnit', label: 'Velikost delty v', type: 'choice', def: 'pct', options: [['pct', '% objemu svíčky'], ['abs', 'kontraktech'], ['med', 'násobcích běžné |delta| (medián 20 svíček)']] },
+      { key: 'deltaMin', label: 'Velikost delty aspoň (0 = nehlídá)', type: 'num', def: 0, min: 0, max: 100000, hint: 'U otočení se hlídá velikost delty signální svíčky. 20 % objemu = převaha kupců (u shortu prodejců) o pětinu objemu svíčky.' },
       { key: 'volK', label: 'Objem × medián 20 svíček (aspoň)', type: 'num', def: 0, min: 0, max: 20 },
       { key: 'testMax', label: 'Nejvýš kolikátý test M2', type: 'num', def: 10, min: 1, max: 10, int: true }
     ]
   }];
+  // Dřívější varianty vstupu M2 retestu jako hotová nastavení podmínek.
+  const PRESETS = [
+    { key: 'A', label: 'A: testovací svíčka zavře nad VPOC', sp: { where: 'test', pattern: 'none', fill: 'rule', closePoc: 1, delta: 'any', volK: 0 } },
+    { key: 'B', label: 'B: pozdější svíčka v M2 zavře nad VPOC', sp: { where: 'later', pattern: 'none', fill: 'rule', closePoc: 1, delta: 'any', volK: 0 } },
+    { key: 'C', label: 'C: delta se v M2 otočí, bez velikosti delty', sp: { where: 'after', pattern: 'none', fill: 'market', closePoc: 0, delta: 'flip', deltaMin: 0, volK: 0 } },
+    { key: 'D', label: 'D: Break IB se zavřením nad VPOC', sp: { where: 'after', pattern: 'ibc', fill: 'rule', closePoc: 1, delta: 'any', volK: 0 } },
+    { key: 'DS', label: 'Break IB: stop nad inside barem', sp: { where: 'after', pattern: 'ib', closePoc: 0, delta: 'any', volK: 0 } },
+    { key: 'E', label: 'E: pozdější svíčka zavře nad VPOC a otočí deltu', sp: { where: 'later', pattern: 'none', fill: 'rule', closePoc: 1, delta: 'flip', deltaMin: 0, volK: 0 } },
+    { key: 'P', label: 'P: limit na hranu M2 bez order flow', sp: { pattern: 'edge' } }
+  ];
+  // Používá se parametr při tomhle nastavení? (Skrytý se nezkouší v rozsazích a v okně se neukazuje.)
+  function spActive(sp, key) {
+    if (sp.pattern === 'edge') return key === 'pattern' || key === 'testMax';
+    if (key === 'fill') return sp.pattern !== 'ib';
+    if (key === 'deltaUnit' || key === 'deltaMin') return sp.delta !== 'any';
+    return true;
+  }
+  const presetOf = sp => PRESETS.find(x => Object.entries(x.sp).every(([k, v]) => !spActive(sp, k) || sp[k] === v) && (x.key !== 'P' ? sp.pattern !== 'edge' : true));
+  const SIG_KEYS = STRATEGIES[0].params.map(f => f.key);
   // SL a cíl jako parametry; 0 u „nejmíň / nejvýš“ = vypnuto.
   const KINDS = D.LEVEL_KINDS, KIND_LABEL = Object.fromEntries(KINDS.map(k => [k, k.startsWith('lta:') ? 'LTA ' + k.slice(4) : { VPOC30: 'VPOC 30M', pVPOC30: 'VPOC 30M minulých dnů', pVPOC: 'VPOC minulých dnů', VA30: 'VA 30M', pVA: 'VA minulých dnů', HVN: 'HVN', pHVN: 'HVN minulých dnů', LVN: 'LVN', pLVN: 'LVN minulých dnů', VWAP: 'VWAP', VWAP1: 'VWAP ±1σ', VWAP2: 'VWAP ±2σ', VWAP3: 'VWAP ±3σ' }[k]]));
   const KIND_OPTIONS = KINDS.map(k => [k, KIND_LABEL[k]]), KIND_DEF = ['lta:LUDVIK', 'lta:NS / LTL', 'HVN', 'LVN'];
@@ -48,6 +74,73 @@
   const RISK_BANDS = [[0, 2], [2, 3], [3, 4], [4, 6], [6, 1000]];
 
   const strategyOf = id => STRATEGIES.find(s => s.id === id) || STRATEGIES[0];
+
+  // Splní kandidát (LabRetestEval: statistiky signální svíčky) podmínky signálu v?
+  function condOk(c, v) {
+    if (v.closePoc > 0 && !(c.poc !== null && c.poc >= v.closePoc)) return false;
+    if (v.delta !== 'any') {
+      if (c.delta === null) return false;
+      const x = v.delta === 'against' ? -c.delta : c.delta;
+      if (!(x > 0)) return false;
+      if (v.delta === 'flip' && !(c.prev !== null && c.prev < 0)) return false;
+      if (v.deltaMin > 0) {
+        const size = v.deltaUnit === 'abs' ? x : v.deltaUnit === 'pct' ? (c.vol > 0 ? x / c.vol * 100 : null) : c.dm > 0 ? x / c.dm : null;
+        if (!(size !== null && size >= v.deltaMin - 1e-9)) return false;
+      }
+    }
+    if (v.volK > 0 && !(c.vm > 0 && c.vol / c.vm >= v.volK)) return false;
+    return true;
+  }
+  // První kandidát vzoru, který splní podmínky, podle toho, kde se signál hledá.
+  function pickCand(C, v) {
+    const list = C[v.pattern], T = C.T;
+    if (!list || !list.length) return null;
+    if (v.where === 'test') return list[0].b === T && condOk(list[0], v) ? list[0] : null;
+    // „Jen další svíčky“: když podmínky splní už testovací svíčka, signál není (i u Break IB, jehož seznam ji nemá).
+    const t0 = C.none && C.none[0];
+    if (v.where === 'later' && t0 && t0.b === T && condOk(t0, v)) return null;
+    for (const c of list) if ((v.where !== 'later' || c.b > T) && !c.tOnly && condOk(c, v)) return c;
+    return null;
+  }
+  // Hladiny pod vstupem z tabulky svíčky (stejné pořadí a pravidlo jako LabRetestDetect.levelsUnder).
+  function underOf(tab, price) {
+    const a = tab.u.arr, out = [];
+    for (const j of tab.ix) { const lo = a[3 * j + 1]; if (lo < price && price - lo <= D.UNDER_MAX) out.push(a[3 * j], lo, a[3 * j + 2]); }
+    return Int32Array.from(out);
+  }
+  function upOf(tab) {
+    const src = [];
+    for (let i = 0; i < tab.up.length;) { const n = tab.up[i]; src.push(tab.up.subarray(i + 1, i + 1 + n)); i += n + 1; }
+    return src;
+  }
+  // Vstup jako row.x simulátoru; hladiny pod a nad vstupem se spočítají, až je někdo potřebuje.
+  function makeX(en, C, tab) {
+    const x = { kind: en.kind, fill: en.fill, price: en.p, m2: C.lo, testLow: C.tl, beforeClose: !!en.beforeClose };
+    let under = null, lv = null;
+    Object.defineProperty(x, 'under', { get() { return under || (under = underOf(tab, en.p)); } });
+    Object.defineProperty(x, 'lv', { get() { return lv || (lv = S.levelsAboveFrom(upOf(tab), en.p)); } });
+    return x;
+  }
+  // Signál výskytu podle podmínek v → řádek pro filtry a simulaci (dědí z výskytu: den, kontext, hladiny u M2…), null = nevznikl.
+  // Řádky v dřívějším tvaru (row.sig + vstup A, testy) umí jen testovací svíčku bez vzoru.
+  function signalRow(row, v) {
+    if (row.testNo > v.testMax) return null;
+    const C = row.c;
+    if (!C) return v.where === 'test' && v.pattern === 'none' && v.fill === 'rule' && v.delta !== 'flip' && row.entries && row.entries.A && row.entries.A.filled && signalOk(row, { ...v, deltaMin: v.deltaUnit === 'abs' ? v.deltaMin : 0 }) ? row : null;
+    let cand = null, en;
+    if (v.pattern === 'edge') en = C.edge;
+    else {
+      cand = pickCand(C, v);
+      if (!cand) return null;
+      en = v.pattern === 'ib' ? cand.stop : v.fill === 'market' ? cand.market : cand.rule;
+    }
+    if (!en || !en.filled) return null;
+    const out = Object.create(row);
+    out.sig = cand ? { t: cand.t, close: cand.close } : { t: en.t - MIN, close: en.price };
+    out.en = { t: en.t, minT: cand ? cand.t : en.t, price: en.price, kind: en.kind, bars: en.bars };
+    out.x = makeX(en, C, cand ? cand.tab : en.tab);
+    return out;
+  }
 
   // Signál strategie m2of z řádku výskytu; vrací false = signál nevznikl.
   function signalOk(row, v) {
@@ -83,6 +176,19 @@
   const LEVEL_MAX = 40;   // ticků; dál worker hladiny k M2 nehledá
   // Hladina splní vzdálenost a stav filtru?
   const levelFits = (x, z) => isLevel(x.level, z) && z.gap <= x.dist && (x.state === 'any' || (z.tested !== null && z.tested === (x.state === 'tested')));
+  // Hladiny u M2 z workeru jsou kvůli paměti jedno pole čísel: [typ, skupina LTA, vzdálenost, testovaná −1/0/1] × n.
+  const LV_TYPES = [...new Set(LEVELS.map(l => l[2]))];
+  const packLv = list => Int32Array.from((list || []).flatMap(z => [LV_TYPES.indexOf(z.type), z.group ? D.LTA_GROUPS.indexOf(z.group) : -1, z.gap, z.tested === null || z.tested === undefined ? -1 : z.tested ? 1 : 0]));
+  function anyLevel(row, fits) {
+    const lv = row.lv || [];
+    if (!(lv instanceof Int32Array)) return lv.some(fits);
+    const z = {};
+    for (let i = 0; i < lv.length; i += 4) {
+      z.type = LV_TYPES[lv[i]]; z.group = lv[i + 1] >= 0 ? D.LTA_GROUPS[lv[i + 1]] : null; z.gap = lv[i + 2]; z.tested = lv[i + 3] < 0 ? null : lv[i + 3] === 1;
+      if (z.type !== undefined && fits(z)) return true;
+    }
+    return false;
+  }
 
   const SCOPES = [['all', 'všechny obchody'], ['long', 'jen long'], ['short', 'jen short']];
   const FILTERS = [
@@ -113,7 +219,7 @@
       { key: 'state', label: 'Hladina ten den před M2', type: 'choice', def: 'any', options: [['any', 'je to jedno'], ['fresh', 'netestovaná'], ['tested', 'už testovaná']] }
     ] },
     { type: 'ctx', label: 'Kontext', fields: [
-      { key: 'dim', label: 'Co', type: 'choice', def: CTX_DIMS[0].key, options: CTX_DIMS.map(d => [d.key, d.label]) },
+      { key: 'dim', label: 'Co', type: 'choice', def: CTX_DIMS[0].key, options: CTX_DIMS.map(d => [d.key, d.label]), hint: 'Stav trhu před testovací svíčkou (u pozdějšího signálu tedy o pár svíček dřív). Čas a EMA jsou ze signální svíčky.' },
       { key: 'bucket', label: 'Hodnota', type: 'bucket', def: 0 }
     ] },
     { type: 'mp', label: 'Market Profile', fields: [
@@ -122,7 +228,7 @@
     ] }
   ];
   const filterOf = type => FILTERS.find(f => f.type === type);
-  const BY = [['time', 'hodiny'], ['risk', 'velikosti SL'], ['side', 'směru'], ['level', 'hladiny u M2 (do 8 ticků)'], ['behind', 'hladiny, za kterou je SL'], ...[...CTX_DIMS, ...MP_DIMS].filter((d, i, a) => a.findIndex(x => x.key === d.key) === i).map(d => [d.key, d.label])];
+  const BY = [['entry', 'vstupu (předvolby A až P)'], ['stop', 'typu SL'], ['time', 'hodiny'], ['risk', 'velikosti SL'], ['side', 'směru'], ['level', 'hladiny u M2 (do 8 ticků)'], ['behind', 'hladiny, za kterou je SL'], ...[...CTX_DIMS, ...MP_DIMS].filter((d, i, a) => a.findIndex(x => x.key === d.key) === i).map(d => [d.key, d.label])];
   const bucketsOf = dim => { const d = E.DIMS.find(x => x.key === dim); return d && d.buckets ? d.buckets : []; };
 
   // ------------------------------------------------------------- čištění konfigurace
@@ -180,7 +286,10 @@
     const c = cfg && typeof cfg === 'object' ? cfg : {};
     const st = strategyOf(c.strategy);
     const sp = {}, ex = {}, old = { ...(c.ex || {}) };
-    for (const f of st.params) sp[f.key] = cleanField(f, c.sp && c.sp[f.key]);
+    // Uložené do 0.5.216: velikost delty byla v kontraktech.
+    const oldSp = { ...(c.sp || {}) };
+    if (oldSp.deltaMin !== undefined && oldSp.deltaUnit === undefined) oldSp.deltaUnit = 'abs';
+    for (const f of st.params) sp[f.key] = cleanField(f, oldSp[f.key]);
     // Uložené do 0.5.212: S2 = pod M2 nejvýš 4 body, cíl „r2“ = násobek R.
     if (c.stop === 'S2' && old.slMax === undefined) old.slMax = 4;
     const oldR = /^r(\d+(?:\.\d+)?)$/.exec(String(c.target || ''));
@@ -192,12 +301,14 @@
       target: TARGETS.some(t => t[0] === c.target) ? c.target : 'r',
       show: Array.isArray(c.show) ? KINDS.filter(k => c.show.includes(k)) : [...SHOW_DEF],
       ex, by: BY.some(b => b[0] === c.by) ? c.by : 'time',
-      filters: (Array.isArray(c.filters) ? c.filters : []).slice(0, 20).map(cleanFilter).filter(Boolean)
+      // Nové nastavení začíná obchodními hodinami dřívějšího okna M2 retestu (15:30–17:00).
+      filters: (Array.isArray(c.filters) ? c.filters : DEFAULT_FILTERS).slice(0, 20).map(cleanFilter).filter(Boolean)
     };
   }
 
   // ------------------------------------------------------------- rozsahy (mřížka)
 
+  const DEFAULT_FILTERS = [{ type: 'time', from: '15:30', to: '17:00' }];
   const valuesOf = v => { if (!isRange(v)) return [v]; const out = []; for (let x = v.from; x <= v.to + 1e-9 && out.length < 1000; x += v.step) out.push(Math.round(x * 1e6) / 1e6); return out; };
   // Všechny kombinace hodnot; každá = { sp, filters } s čísly místo rozsahů.
   // Rozsah pole, které se teď nepoužije, se nezkouší (jen by násobil stejné kombinace).
@@ -205,7 +316,7 @@
   function combos(cfgIn) {
     const cfg = { ...cfgIn, sp: { ...cfgIn.sp }, ex: { ...cfgIn.ex }, filters: cfgIn.filters.map(x => ({ ...x })) };
     for (const f of EXIT) if (isRange(cfg.ex[f.key]) && !exitActive(cfg, f.key)) cfg.ex[f.key] = cfg.ex[f.key].from;
-    if (cfg.sp.delta === 'any' && isRange(cfg.sp.deltaMin)) cfg.sp.deltaMin = cfg.sp.deltaMin.from;
+    for (const k of Object.keys(cfg.sp)) if (isRange(cfg.sp[k]) && !spActive(cfg.sp, k)) cfg.sp[k] = cfg.sp[k].from;
     for (const x of cfg.filters) for (const f of filterOf(x.type).fields) if (isRange(x[f.key]) && !fieldActive(x, f.key)) x[f.key] = x[f.key].from;
     const dims = [];
     // SL a cíl první: mění se nejpomaleji, simulace se mezi kombinacemi se stejným SL a cílem neopakuje.
@@ -289,7 +400,7 @@
     if (x.type === 'level') {
       // Den bez téhle hladiny v datech = neznámé, neprojde ani „není u M2“.
       if (!hasLevel(row, x.level)) return false;
-      return (row.lv || []).some(z => levelFits(x, z)) === (x.has === 'yes');
+      return anyLevel(row, z => levelFits(x, z)) === (x.has === 'yes');
     }
     if (x.type === 'time') { const m = signalMinute(row), a = minutesOf(x.from), b = minutesOf(x.to); return a > b ? m >= a || m < b : m >= a && m < b; }
     return true;
@@ -313,8 +424,10 @@
     for (const d = new Date(from + 'T12:00:00Z'); from && to && d.toISOString().slice(0, 10) <= to; d.setUTCDate(d.getUTCDate() + 1)) if (d.getUTCDay() % 6) out.push(d.toISOString().slice(0, 10));
     return out;
   }
-  // Začátek signální svíčky v minutách dne (Berlín).
-  const signalMinute = row => (minutesOf(row.entries.A.signalAt || '00:00') + 1439) % 1440;
+  // Začátek signální svíčky v minutách dne (Berlín); u limitu na hranu M2 svíčky, ve které se naplnil.
+  const berlinMinute = ms => minutesOf(D.berlin(ms).slice(11));
+  const signalMinute = row => (row.en ? berlinMinute(row.en.minT - MIN) : (minutesOf(row.entries.A.signalAt || '00:00') + 1439) % 1440);
+  const hhmmOf = ms => (ms ? D.berlin(ms).slice(11) : null);
   // row.known = skupiny LTA, které v okamžiku potvrzení M2 v archivu byly.
   function hasLevel(row, key) {
     const l = levelOf(key);
@@ -341,8 +454,10 @@
       if (!mirrored.has(row.day)) mirrored.set(row.day, { o: neg(d.o), h: neg(d.l), l: neg(d.h), c: neg(d.c), to: d.to, tick: d.tick });
       return mirrored.get(row.day);
     };
-    return (row, cfg) => {
+    const simulate = (row, cfg) => {
       const en = row.x, ex = cfg.ex, d = dayOf(row), pts = v => Math.round(v / d.tick);
+      // Limit na hranu M2 se plní uvnitř testovací svíčky: její low v tu chvíli ještě není známé.
+      if (cfg.stop === 'S3' && en.beforeClose) return null;
       let risk = cfg.stop === 'fix' ? pts(ex.slFix) : en.price - ((cfg.stop === 'S3' ? en.testLow : en.m2) - ex.slOff);
       if (ex.slMin > 0) risk = Math.max(risk, pts(ex.slMin));
       if (cfg.stop === 'level') {
@@ -371,8 +486,16 @@
       }
       if (!res) res = S.exitFast(d, p, en, sl, target);
       const price = v => (v === null ? null : v * (row.side === 'long' ? 1 : -1) * d.tick);
-      return { r: res.ticks / risk - p.feeUsd / (risk * d.tick * p.pointValue), risk: risk * d.tick, sl: price(sl), target: price(target), how: res.how };
+      return { r: res.ticks / risk - p.feeUsd / (risk * d.tick * p.pointValue), risk: risk * d.tick, sl: price(sl), target: price(target), how: res.how, slT: sl, riskT: risk };
     };
+    // Největší pohyb ve směru a proti (v R) do SL nebo konce dne, stejně jako LabRetestSim.simulate.
+    simulate.excursion = (row, t) => {
+      const en = row.x, path = S.pathOf(dayOf(row), en, t.slT);
+      let mfe = 0, mae = 0;
+      for (let i = 0; i < path.n; i++) { if (i !== path.slAt) mfe = Math.max(mfe, path.hi[i] - en.price); mae = Math.max(mae, en.price - path.lo[i]); }
+      return { mfe: mfe / t.riskT, mae: Math.min(1, mae / t.riskT) };
+    };
+    return simulate;
   }
 
   // ------------------------------------------------------------- vyhodnocení
@@ -400,9 +523,22 @@
 
   // rows = řádky scan (s idx), ema = emaStore, opts = { split, dayCount, tick, seed, simulate }.
   // finalOnly (mřížka): jen výsledek po filtrech, SL a cíl se počítají až u řádků, které jimi projdou.
+  // Řádky signálu pro podmínky sp; posledních SIG_CACHE nastavení se drží (stejné objekty = simulace se neopakuje).
+  const SIG_CACHE = 24;
+  function signalsOf(rows, sp, cache) {
+    const key = JSON.stringify(SIG_KEYS.map(k => sp[k]));
+    let list = cache && cache.get(key);
+    if (!list) {
+      list = [];
+      for (const r of rows) { const s = signalRow(r, sp); if (s) list.push(s); }
+      if (cache) { cache.set(key, list); if (cache.size > SIG_CACHE) cache.delete(cache.keys().next().value); }
+    } else if (cache) { cache.delete(key); cache.set(key, list); }
+    return list;
+  }
+
   function evaluate(rows, ema, cfg, opts, finalOnly) {
-    const st = strategyOf(cfg.strategy), tradeOf = (opts.trades || tradeStore(opts.simulate))(cfg);
-    const signals = rows.filter(row => row.entries[st.entry] && row.entries[st.entry].filled && signalOk(row, cfg.sp));
+    const tradeOf = (opts.trades || tradeStore(opts.simulate))(cfg);
+    const signals = signalsOf(rows, cfg.sp, opts.sigCache);
     const tradesOf = list => list.map(tradeOf).filter(Boolean);
     const statsOf = list => {
       const a = list.filter(x => x.di < opts.split), b = list.filter(x => x.di >= opts.split);
@@ -499,7 +635,9 @@
   // Totéž po kombinacích (yield { done, total }), ať hlavní proces mezi nimi může reagovat nebo běh zahodit.
   // opts.cache = objekt pro tatáž data: hotová mřížka se při změně rozpadu nepočítá znovu.
   function* runSteps(rows, ema, cfgIn, optsIn) {
-    const cfg = clean(cfgIn), opts = { ...optsIn, trades: tradeStore(optsIn.simulate) }, cache = optsIn.cache || {};
+    const cache = optsIn.cache || {};
+    if (!cache.sig) cache.sig = new Map();
+    const cfg = clean(cfgIn), opts = { ...optsIn, trades: tradeStore(optsIn.simulate), sigCache: cache.sig };
     const cb = combos(cfg);
     if (cb.error) return { ok: false, error: cb.error };
     const gridKey = JSON.stringify({ ...cfg, by: null, show: null });
@@ -530,12 +668,33 @@
     const equity = ev.final.map(t => { eq += t.r; return Math.round(eq * 100) / 100; });
     const verdict = verdictOf(ev.stats, ev.final, opts.seed, grid.length);
     if (!ev.base.length && ev.skipped) verdict.text = 'S tímhle SL a cílem se nedá počítat žádný obchod.';
+    // Rozpad podle vstupu a typu SL: celé vyhodnocení s jinou předvolbou / jiným SL, ostatní nastavení i filtry zůstávají.
+    let bd;
+    if (dcfg.by === 'entry' || dcfg.by === 'stop') {
+      const final = new Set(ev.final.map(t => t.row.idx + '|' + t.row.sig.t));
+      const now = presetOf(dcfg.sp);
+      const variants = dcfg.by === 'entry' ? PRESETS.map(x => ({ label: x.label, cfg: { ...dcfg, sp: { ...dcfg.sp, ...x.sp } }, use: { sp: x.sp }, current: !!now && now.key === x.key }))
+        : STOPS.map(([k, l]) => ({ label: l, cfg: { ...dcfg, stop: k }, use: { stop: k }, current: dcfg.stop === k }));
+      bd = { by: dcfg.by, rows: variants.map(x => {
+        const e = evaluate(rows, ema, x.cfg, opts);
+        return { label: x.label, stats: e.stats, used: e.final.filter(t => final.has(t.row.idx + '|' + t.row.sig.t)).length, filter: null, use: x.use, current: x.current };
+      }).filter(x => x.stats.all.n) };
+    } else bd = breakdown(ev, dcfg, ev.statsOf);
+    const weeks = E.groupBy(ev.final, t => E.weekOf(t.row.day)), exc = opts.simulate && opts.simulate.excursion ? ev.final.map(t => opts.simulate.excursion(t.row, t)) : [];
+    const detail = {
+      weeks, months: E.groupBy(ev.final, t => t.row.day.slice(0, 7)), contrast: E.weekContrast(ev.final, weeks),
+      mfe: exc.length ? E.histogram(exc.map(x => x.mfe), 0.5, 4) : null, mae: exc.length ? E.histogram(exc.map(x => x.mae), 0.1, 1) : null
+    };
+    const preset = presetOf(dcfg.sp);
     return {
-      ok: true, cfg, pick, pickFallback: !best, dims: cb.dims.map(d => ({ label: d.label, vals: d.vals })), grid,
-      verdict, skipped: ev.skipped, stats: ev.stats, baseStats: ev.baseStats, steps, equity, breakdown: breakdown(ev, dcfg, ev.statsOf),
-      trades: ev.final.map(t => ({ idx: t.row.idx, di: t.di, day: t.row.day, side: t.row.side, at: t.row.entries.A.at, price: t.row.entries.A.price, r: t.r, risk: t.risk, sl: t.sl, target: t.target, how: t.how, oos: t.di >= opts.split }))
+      ok: true, cfg, pick, pickFallback: !best, dims: cb.dims.map(d => ({ label: d.label, vals: d.vals })), grid, preset: preset ? preset.key : null,
+      verdict, skipped: ev.skipped, stats: ev.stats, baseStats: ev.baseStats, steps, equity, breakdown: bd, detail,
+      trades: ev.final.map(t => {
+        const r = t.row, en = r.en;
+        return { idx: r.idx, di: t.di, day: r.day, side: r.side, at: en ? hhmmOf(en.t) : r.entries.A.at, t: en ? en.t : r.entries.A.t, sigT: r.sig.t, kind: en ? en.kind : r.entries.A.kind, bars: en ? en.bars : null, price: en ? en.price : r.entries.A.price, r: t.r, risk: t.risk, sl: t.sl, target: t.target, how: t.how, oos: t.di >= opts.split };
+      })
     };
   }
 
-  return { periodsOf, weekdays, KINDS, KIND_LABEL, STOPS, TARGETS, EXIT, BY, exitActive, simulator, LEVELS, LEVEL_MAX, HOURS, levelOf, isLevel, levelFits, hasLevel, dataParams, passesAll, STRATEGIES, FILTERS, SCOPES, CTX_DIMS, MP_DIMS, MAX_COMBOS, MIN_TRADES, strategyOf, filterOf, bucketsOf, clean, combos, fieldActive, valuesOf, isRange, signalOk, emaSeries, closedAt, emaStore, MAX_EMA, passes, evaluate, verdictOf, filterText, run, runSteps, addRowFilter };
+  return { PRESETS, presetOf, spActive, condOk, pickCand, signalRow, signalsOf, underOf, SIG_KEYS, DEFAULT_FILTERS, packLv, anyLevel, periodsOf, weekdays, KINDS, KIND_LABEL, STOPS, TARGETS, EXIT, BY, exitActive, simulator, LEVELS, LEVEL_MAX, HOURS, levelOf, isLevel, levelFits, hasLevel, dataParams, passesAll, STRATEGIES, FILTERS, SCOPES, CTX_DIMS, MP_DIMS, MAX_COMBOS, MIN_TRADES, strategyOf, filterOf, bucketsOf, clean, combos, fieldActive, valuesOf, isRange, signalOk, emaSeries, closedAt, emaStore, MAX_EMA, passes, evaluate, verdictOf, filterText, run, runSteps, addRowFilter };
 }));

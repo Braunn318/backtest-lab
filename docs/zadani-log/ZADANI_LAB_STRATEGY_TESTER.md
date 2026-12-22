@@ -164,3 +164,32 @@ budeme přidávat postupně.“
 - Nezávislá kontrola: složka záloha = 0.5.215 (ZonesArchive + ZIP) ve všech 413 dnech, 0 rozdílů, navíc LUDVIK 16.–27. 11. (10 dnů,
   ES 12-26). Odolnost (přednost XML, víc ZIPů, poškozený ZIP, prázdné soubory, smyčka) v pořádku. Drobnosti neopraveny: nad 4 ZIPy se ZIP
   čte znovu, smyčka přes junction najde soubor pod delší cestou.
+
+## Dávka 0.5.217 (22. 12. 2026) – jeden tab Strategie, signál z podmínek
+- Adam 21. 12.: „Mám tam 2 taby: M2 retest a Strategy tester. Mělo by to být sjednoceno do jednoho, kde bude například M2+OF a tam budou
+  integrovány všechny ty možnosti, co mám v tabu M2 retest. Než cokoli vydáš, tak to musíme promyslet.“ Návrh (artefakt) schválený 21. 12.
+  („Ano.“): hodiny místo pevného okna (výchozí filtr Obchodní hodiny 15:30–17:00), čtyři odpovědi nahoře nahrazuje Kde to funguje,
+  hledání kombinací zůstává na tlačítko, jeden tab Strategie místo dvou, vydání až po schválení snímků.
+- Adam: „zkoumám tam hlavně ty konstelace: Jestli funguje natupo M2 + OF nebo jestli například Break IB uvnitř M2, který zavře nad VPOC
+  a změní deltu, chybí mi tam ale pak další nastavení, například jaká delta.“ Break IB = průraz inside baru, průrazová svíčka už je vstupní
+  (stop 1 tick nad IB); čekání na zavření jen jako volba („AVE pattern“). Otočení i velikost delty volitelné. Jednotka velikosti: Adam
+  „nevím“ → výchozí % objemu svíčky, přepínatelné na kontrakty a násobek mediánu |delta| 20 svíček.
+- Signál M2 + OF = podmínky: kde hledat (testovací / testovací, jinak další v M2 / jen další), vzor (libovolná, Break IB stopem, Break IB
+  se zavřením, limit na hranu M2), vstup na zavření (pravidlo limitu nad VPOC / market), zavření nad VPOC, delta (ve směru, otočení,
+  proti) a její velikost, objem, kolikátý test. Předvolby A, B, C, D, Break IB, E, P = dřívější vstupy M2 retestu. F a AF nejdou složit
+  z podmínek, vypadly.
+- Worker ukládá ke každému výskytu kandidáty (do 30 svíček na vzor) se statistikami a vstupy; hladiny sdílené tabulkou na svíčku.
+  Ověření: vstup A dává na bit stejné statistiky jako 0.5.216 (20 364 obchodů); vstupy B, C, D, Break IB a P se shodují se vstupy
+  M2 retestu ve všech 23 215 výskytech 120 dnů (do 10. testu), hladiny pod i nad vstupem 0 neshod. E se liší záměrně: dřív „zavře nad VPOC
+  a otočí deltu“ hledalo i v testovací svíčce, teď jen „další“ svíčky.
+- Načtení dat 68 s → 45 s, paměť 2,7 → 1,9 GB (lv v Int32Array, hladiny sdílené, čas Berlína s mezipamětí po hodinách, medián v typovém poli).
+  V paměti hlavního procesu jen poslední sada dat.
+- Mimo zadání, rozhodl Claude: rozpad Kde to funguje navíc podle vstupu (předvolby) a typu SL s tlačítkem Použít; záložka Výsledek má
+  týdny, měsíce, kontext ziskových týdnů a MFE / MAE. Okno hledání kombinací = jedny zapnuté obchodní hodiny pro všechny obchody, jinak
+  načtené hodiny. Parametry jen pro hledání (S1, S2, C: delta, N, zamíchání) data testeru nenačítají znovu.
+- Nezávislá kontrola: kandidáti bez pohledu do budoucna (11 039 kandidátů a 2 892 limitů na hranu při pozměněné budoucnosti beze změny),
+  předvolba A = 0.5.216 v 8 konfiguracích a 3 obdobích (0 rozdílů statistik i obchodů), B, D, Break IB a P shodné i s jinými parametry M2.
+  Opraveno: C se signální svíčkou „zavře uvnitř M2“ brala testovací svíčku zavřenou nad M2 (2 488 neshod, teď 0); „jen další svíčky“ u Break IB
+  nehlídalo testovací svíčku; stará sada dat se v paměti držela při načítání nové; upozornění na Break IB s „jen testovací svíčka“;
+  popis filtru Kontext (stav před testovací svíčkou). Neopraveno, jen řečeno v popisku: předvolba C nebere parametr „C: nejmenší |delta|“
+  (u signální i předchozí svíčky), velikost delty se nastavuje v signálu. Výchozí 0 = beze změny.

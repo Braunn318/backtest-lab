@@ -155,7 +155,7 @@ function runRetest(params) {
 // v paměti podle klíče dat; filtry a rozsahy se pak počítají tady (rychlé).
 
 let testerWorker = null;
-const testerData = new Map();   // klíč → { data, ema } (poslední 2)
+const testerData = new Map();   // klíč → { data, ema } (jen poslední: řádky se signály mají stovky MB)
 
 function stopTester() {
   const w = testerWorker;
@@ -176,8 +176,8 @@ function prepareTester(params) {
       if (testerWorker !== worker) return;
       if (m.type === 'progress') { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('tester:progress', m); return; }
       if (m.type === 'error') return finish({ ok: false, error: m.error });
+      testerData.clear();   // stará sada pryč dřív, než se drží nová (stovky MB)
       testerData.set(plan.key, { data: m.result, ema: ST.emaStore(m.result.bars), simulate: ST.simulator(m.result.ohlc, m.result.params), cache: {}, files: plan.files });
-      if (testerData.size > 2) testerData.delete(testerData.keys().next().value);
       finish({ ok: true, key: plan.key, info: testerInfo(m.result) });
     });
     worker.on('error', error => finish({ ok: false, error: error.message }));
@@ -235,8 +235,8 @@ function testerDay(key, day, at) {
 function testerOccurrence(key, idx) {
   const held = testerData.get(key), row = held && held.data.rows[idx];
   if (!row) return null;
-  const { x, ...rest } = row;
-  return rest;
+  // Bez kandidátů signálu a hladin (sdílené tabulky by se kopírovaly celé).
+  return { idx: row.idx, day: row.day, side: row.side, testNo: row.testNo, t: row.t, m2Low: row.m2Low, m2High: row.m2High };
 }
 
 // Druhý a poslední zápis: CSV, které uživatel ukládá přes dialog.

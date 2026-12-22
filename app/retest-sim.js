@@ -101,18 +101,47 @@
     return d.l[o.test] - 1;
   }
 
-  // Hladiny nad vstupem známé na konci signální svíčky i.
-  function levelsAbove(d, i, p, price) {
-    const s = D.stateAt(d, i, p);
-    const near = list => {
-      let m = null;
-      for (const x of list) { if (x == null) continue; const y = Math.ceil(x - 1e-9); if (y > price && (m === null || y < m)) m = y; }
-      return m;
-    };
+  // Hladiny nad vstupem známé na konci signální svíčky i: kandidáti každého druhu (v ticích, zaokrouhlení nahoru),
+  // nejbližší nad cenou vybere levelsAboveFrom. Strategy tester si zdroje drží a cenu dosadí až u vybraného vstupu.
+  const LEVEL_KEYS = LEVELS.map(l => l[0]);
+  function aboveSources(d, i, p) {
+    const s = D.stateAt(d, i, p), up = list => Int32Array.from(list.filter(x => x != null).map(x => Math.ceil(x - 1e-9)));
+    return [up(s.vpoc30.filter(z => !s.touched(z.end, z.lo, z.hi, i)).map(z => z.lo)), up(s.hvn.map(z => z.lo)), up(s.va30.map(z => z.hi)),
+      up([s.day && s.day.vpoc]), up([s.day && s.day.vah]), up([s.vwap]), up([s.high])];
+  }
+  function levelsAboveFrom(src, price) {
+    const out = {};
+    LEVEL_KEYS.forEach((k, j) => { let m = null; for (const y of src[j]) if (y > price && (m === null || y < m)) m = y; out[k] = m; });
+    return out;
+  }
+  const levelsAbove = (d, i, p, price) => levelsAboveFrom(aboveSources(d, i, p), price);
+
+  // ------------------------------------------------------------- skládaný signál (Strategy tester)
+
+  // Kandidáti signální svíčky výskytu po vzorech, v čase, nejvýš CAND_MAX na vzor. Podmínky (VPOC, delta, objem)
+  // vybírá až tester: vezme prvního kandidáta, který je splní. Svíčky v ticích, směr obchodu nahoru.
+  //   none = testovací svíčka (zavře aspoň na low M2) a každá další, která se M2 dotkne a nezavře za ní,
+  //   ib   = inside bar v M2, který další svíčka prorazí o tick (vstup stopem, podmínky platí pro inside bar),
+  //   ibc  = průrazová svíčka inside baru, která se M2 dotkne (vstup na zavření, podmínky platí pro ni).
+  const CAND_MAX = 30;
+  function candidatesOf(d, o, p) {
+    const { test: T, lo: L, hi: H, sigEnd: E } = o;
+    const at = b => d.l[b] <= H && d.c[b] >= L && (p.signalRule !== 'inside' || d.c[b] <= H);
+    const none = [], ib = [], ibc = [];
+    for (let b = T; b <= E; b++) {
+      if (none.length < CAND_MAX && (b === T ? d.c[T] >= L : at(b))) none.push(b);
+      if (b > T && b + 1 <= E && d.h[b] <= d.h[b - 1] && d.l[b] >= d.l[b - 1] && at(b)) {
+        if (ib.length < CAND_MAX && d.h[b + 1] >= d.h[b] + 1) ib.push(b);
+        if (ibc.length < CAND_MAX && at(b + 1) && d.h[b + 1] > d.h[b]) ibc.push(b + 1);
+      }
+    }
+    const stop = b => ({ signal: b, fill: b + 1, price: Math.max(d.o[b + 1], d.h[b] + 1) + p.slipTicks, kind: 'stop' });
     return {
-      vpoc30: near(s.vpoc30.filter(z => !s.touched(z.end, z.lo, z.hi, i)).map(z => z.lo)),
-      hvn: near(s.hvn.map(z => z.lo)), vah30: near(s.va30.map(z => z.hi)),
-      dvpoc: near([s.day && s.day.vpoc]), dvah: near([s.day && s.day.vah]), vwap: near([s.vwap]), dhigh: near([s.high])
+      // tOnly = testovací svíčka nesplní pravidlo signální svíčky (at): platí jen pro „jen testovací svíčka“ (vstup A).
+      none: none.map(b => ({ b, tOnly: b === T && !at(T), rule: ruleEntry(d, o, p, b), market: marketEntry(d, p, b) })),
+      ib: ib.map(b => ({ b, stop: stop(b) })),
+      ibc: ibc.map(b => ({ b, rule: ruleEntry(d, o, p, b), market: marketEntry(d, p, b) })),
+      edge: { ...limitEntry(d, p, o.test - 1, o.hi, o.test, o.sigEnd), beforeClose: true }
     };
   }
   function nextLevel(lv, above) {
@@ -207,5 +236,5 @@
     return { risk, fee, sl, R, how, both, mfeR: mfe / risk, maeR: Math.min(1, mae / risk) };
   }
 
-  return { ENTRIES, STOPS, TARGETS, R_LEVELS, LEVELS, STRATEGIES, strategyIndex, signals, entriesOf, stopFor, levelsAbove, simulate, pathOf, exitSingle, exitFast, nextLevel, exitSplit };
+  return { ENTRIES, STOPS, TARGETS, R_LEVELS, LEVELS, STRATEGIES, strategyIndex, signals, entriesOf, candidatesOf, CAND_MAX, stopFor, levelsAbove, aboveSources, levelsAboveFrom, simulate, pathOf, exitSingle, exitFast, nextLevel, exitSplit };
 }));

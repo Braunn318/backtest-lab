@@ -406,6 +406,24 @@ details.trades>summary{cursor:pointer;color:var(--blue);font-size:12.5px;user-se
 .st-verdict{font-size:15px;margin:6px 0 12px}
 .st-split{stroke:var(--orange);stroke-dasharray:3 3;stroke-width:1}
 .st-gridcard>summary{cursor:pointer}
+/* Tab Strategie: nastavení vlevo, výsledky vpravo. */
+.sg-layout{display:grid;grid-template-columns:minmax(330px,400px) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:1200px){.sg-layout{grid-template-columns:1fr}}
+.sg-settings{display:flex;flex-direction:column;gap:8px;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;padding-right:4px}
+.sg-settings .st-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.sg-group{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 12px}
+.sg-group>summary{cursor:pointer;font-size:13.5px}
+.sg-group[open]>summary{margin-bottom:6px}
+.sg-group .hint{font-size:11.5px}
+.sg-group select[data-st-add]{margin-top:8px}
+.sg-status{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:12.5px;margin:4px 0}
+.sg-status .btn{flex:none}
+.sg-sub{margin-top:8px}.sg-sub>summary{cursor:pointer;font-size:12.5px;color:var(--text2)}
+.sg-results{min-width:0}
+.sg-tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px;border-bottom:1px solid var(--line)}
+.sg-tab{background:none;border:0;border-bottom:2px solid transparent;color:var(--text2);padding:7px 10px;cursor:pointer;font:inherit;font-size:13px}
+.sg-tab.active{color:var(--text);border-bottom-color:var(--blue);font-weight:700}
+.sg-tab:hover{color:var(--text)}
 /* Aktualizace. */
 .btn.primary{background:var(--blue);color:var(--btn-primary-text);border-color:var(--blue)}
 .btn:disabled{opacity:.5;cursor:default}
@@ -427,8 +445,7 @@ details.trades>summary{cursor:pointer;color:var(--blue);font-size:12.5px;user-se
     <nav class="nav" id="nav">
       <button type="button" data-screen="diagnosis">Diagnóza<span class="q">Kde ztrácím a kde vydělávám?</span></button>
       <button type="button" data-screen="whatif">Co kdyby<span class="q">Jiná pravidla dne, cíl nebo SL</span></button>
-      <button type="button" data-screen="tester">Strategy tester<span class="q">Strategie, parametry a filtry</span></button>
-      <button type="button" data-screen="retest">M2 retest<span class="q">Průchod celou historií trhu</span></button>
+      <button type="button" data-screen="tester">Strategie<span class="q">Signál, filtry a hledání kombinací na historii trhu</span></button>
       <button type="button" data-screen="health">Data<span class="q">Zdraví dat a co vyplnit</span></button>
       <button type="button" class="nav-group" id="navAdvanced" aria-expanded="false" aria-controls="navAdvancedList">Pokročilé <span class="nav-chev">▸</span></button>
       <div class="nav-sub collapsed" id="navAdvancedList">

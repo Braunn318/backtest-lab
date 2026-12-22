@@ -64,7 +64,7 @@
   // Skupina nastavení: záložka v liště nad volbami, vidět jsou volby jen vybrané skupiny (Adam 22. 12.: kompaktní menu přímo nad volbami).
   const group = (id, title, note, body) => ({ id, title, note, body });
   function settings(views, cfg) {
-    const gs = [dataGroup(views), m2Group(views), signalGroup(views, cfg), exitGroup(views, cfg), filterCard(cfg, views), costsGroup(views)];
+    const gs = [dataGroup(views), m2Group(views), signalGroup(views, cfg), exitGroup(views, cfg), riskGroup(cfg), filterCard(cfg, views), costsGroup(views)];
     const cur = gs.find(g => g.id === st.group) || gs[2];
     const bar = gs.map(g => `<button type="button" class="sg-gtab${g.id === cur.id ? ' active' : ''}" data-st-gtab="${g.id}">${esc(g.title)}${g.note ? ` <span class="muted">${g.note}</span>` : ''}</button>`).join('');
     return `<div class="sg-panel"><div class="sg-bar">${bar}${statusLine(views)}</div>${st.error ? `<div class="error">${esc(st.error)}</div>` : ''}<div class="sg-body">${cur.body}</div></div>`;
@@ -111,6 +111,13 @@
     const { slMin, slMax } = cfg.ex, clash = !ST.isRange(slMin) && !ST.isRange(slMax) && slMax > 0 && slMin > slMax;
     return group('exit', 'SL a cíl', '', `<div class="st-grid">${choiceField({ label: 'Stop loss' }, cfg.stop, ['stop'], ST.STOPS)}${exit(['slLevels', 'slFix', 'slOff', 'slMin', 'slMax'])}${cfg.ex.day === 'kulda' ? '' : choiceField({ label: 'Cíl' }, cfg.target, ['target'], ST.TARGETS)}${exit(['tr', 'day', 'm2From', 'tr1', 'tr2', 'dayMax'])}${rtFields(views, ['minRiskTicks'])}</div>
       ${clash ? '<p class="hint"><b>SL nejmíň je větší než SL nejvýš, platí SL nejvýš.</b></p>' : ''}${cfg.stop === 'S3' && cfg.sp.pattern === 'edge' ? '<p class="hint"><b>Limit na hranu M2 se naplní uvnitř testovací svíčky, SL pod její low proto nejde.</b></p>' : ''}`);
+  }
+
+  // Risk management dne (stejná pravidla jako Co kdyby), počítá se nad obchody po filtrech.
+  function riskGroup(cfg) {
+    const on = ST.RISK.filter(f => f.key !== 'one' && (ST.isRange(cfg.risk[f.key]) || cfg.risk[f.key] > 0)).length + (cfg.risk.one === 'yes' ? 1 : 0);
+    return group('risk', 'Risk', on ? String(on) : '', `<div class="st-grid">${ST.RISK.map(f => field(f, cfg.risk[f.key], ['risk', f.key])).join('')}</div>
+      <p class="hint">0 = pravidlo se nepoužívá. R je výsledek obchodu v R (součet za den). Pravidlo zabere po zavření obchodu, další vstupy ten den už nejsou; obchod otevřený dřív doběhne. Platí po filtrech.</p>`);
   }
 
   function costsGroup(views) {
@@ -469,7 +476,7 @@
     else if (a === 'stop') cfg.stop = raw;
     else if (a === 'target') cfg.target = raw;
     else if (a === 'by') cfg.by = raw;
-    else if (a === 'sp' || a === 'ex') cfg[a][b] = read(cfg[a], b);
+    else if (a === 'sp' || a === 'ex' || a === 'risk') cfg[a][b] = read(cfg[a], b);
     else if (a === 'f') { const x = cfg.filters[Number(b)]; if (!x) return; x[c] = c === 'on' ? raw === true : read(x, c); if (c === 'dim') x.bucket = 0; }
   }
 
@@ -548,10 +555,10 @@
     e.preventDefault();
     if (t.dataset.stRange !== undefined) {
       const path = t.dataset.stRange.split('|'), cfg = cfgOf(api.views);
-      const own = path[0] === 'sp' || path[0] === 'ex', holder = own ? cfg[path[0]] : cfg.filters[Number(path[1])], key = path[path.length - 1];
+      const own = path[0] === 'sp' || path[0] === 'ex' || path[0] === 'risk', holder = own ? cfg[path[0]] : cfg.filters[Number(path[1])], key = path[path.length - 1];
       if (!holder) return;
       const cur = holder[key];
-      const def = path[0] === 'ex' ? ST.EXIT.find(f => f.key === key) : path[0] === 'sp' ? ST.strategyOf(cfg.strategy).params.find(f => f.key === key) : ST.filterOf(holder.type).fields.find(f => f.key === key);
+      const def = path[0] === 'risk' ? ST.RISK.find(f => f.key === key) : path[0] === 'ex' ? ST.EXIT.find(f => f.key === key) : path[0] === 'sp' ? ST.strategyOf(cfg.strategy).params.find(f => f.key === key) : ST.filterOf(holder.type).fields.find(f => f.key === key);
       holder[key] = ST.isRange(cur) ? (def.range && cur.from === def.range.from ? def.def : cur.from) : def.range && cur === def.def ? { ...def.range } : { from: cur, to: Math.min(def.max, cur + (def.int ? 4 : 2) * (def.int ? 1 : 0.5)), step: def.int ? 1 : 0.5 };
       save(api, ST.clean(cfg));
       api.render(); compute(api);

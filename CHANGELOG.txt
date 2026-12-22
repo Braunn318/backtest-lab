@@ -1,3 +1,8 @@
+## 0.5.224 - 2026-12-22
+- Strategy tester: nová skupina Risk se stejnými pravidly dne jako Co kdyby. Nejvýš obchodů za den, konec po SL za sebou, po SL za den, denní ztráta a denní zisk v R, vrácení zisku z maxima dne, konec po cílech za den a volba „najednou nejvýš 1 obchod“.
+- Pravidlo zabere po zavření obchodu, další vstupy ten den už nejsou. Platí po filtrech a jde i jako rozsah.
+- Testy: 361.
+
 ## 0.5.223 - 2026-12-22
 - Signál ze svíček (A–E, Break IB) bere vždy jen první test M2. Pole „Nejvýš kolikátý test M2“ zůstává jen u limitu na hranu (P, KULDA).
 - Limit signální svíčky čeká jen do odchodu ceny z M2. První celá svíčka mimo M2 ho zruší, pozdější návrat ceny ho už nenaplní.

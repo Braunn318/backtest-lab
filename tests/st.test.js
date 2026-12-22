@@ -336,3 +336,25 @@ test('SL vždy za hladinou a filtr SL za hladinou', () => {
   assert.equal(pass({ levels: ['HVN'] }, 8), false);
   assert.deepEqual(f({ levels: ['x'] }).levels, ['lta:LUDVIK', 'lta:NS / LTL', 'HVN', 'LVN']);
 });
+
+test('0.5.224: risk management dne v testeru', () => {
+  const T = (day, fill, at, r, how) => ({ di: 0, row: { day, x: { fill } }, at, r, how });
+  const day = [T('d1', 1, 3, -1, 'sl'), T('d1', 5, 7, -1, 'sl'), T('d1', 9, 11, 2, 'target'), T('d1', 13, 15, -1, 'sl'), T('d2', 1, 2, -1, 'sl')];
+  const n = rk => ST.riskSeq(day, { one: 'no', ...rk }).length;
+  assert.equal(n({}), 5, 'bez pravidel beze změny');
+  assert.equal(n({ maxTrades: 2 }), 3);
+  assert.equal(n({ consecutiveSL: 2 }), 3, 'po 2 SL za sebou den končí, druhý den znovu');
+  assert.equal(n({ dailySL: 3 }), 5);
+  assert.equal(n({ dailyLoss: 1 }), 2);
+  assert.equal(n({ dailyTarget: 0.5 }), 5);
+  assert.equal(n({ afterTarget: 1 }), 4);
+  assert.equal(n({ giveBack: 1 }), 2, 'maximum dne začíná na 0 jako v Co kdyby');
+  // Obchod, který ještě běží, do stavu dne nevstupuje: 2. vstup v 2 (1. končí v 3) se vezme i při consecutiveSL 1.
+  const ov = [T('d', 1, 3, -1, 'sl'), T('d', 2, 4, -1, 'sl'), T('d', 5, 6, 1, 'target')];
+  assert.equal(ST.riskSeq(ov, { consecutiveSL: 1 }).length, 2);
+  assert.equal(ST.riskSeq(ov, { one: 'yes' }).length, 2, 'najednou 1 obchod přeskočí překrývající se');
+  const c = ST.clean({ risk: { maxTrades: 3, dailyLoss: -2 } });
+  assert.equal(c.risk.maxTrades, 3); assert.equal(c.risk.dailyLoss, 0); assert.equal(c.risk.one, 'no');
+  const cb = ST.combos(ST.clean({ risk: { maxTrades: { from: 1, to: 3, step: 1 } } }));
+  assert.equal(cb.total, 3); assert.deepEqual(cb.list.map(x => x.risk.maxTrades), [1, 2, 3]);
+});

@@ -240,3 +240,8 @@ budeme přidávat postupně.“
 - Graf 18. 12.: obchod byl na 4. testu M2 19:17 (Adam měl testMax 10 a vstup nejdál 12 ticků). Limit navíc čekal až do konce platnosti M2.
 - Hotovo: signál ze svíček jen na 1. testu, limit do odchodu z M2. Kontrola: M2 retest beze změny (0 rozdílných dnů), K 579 obchodů jako dřív,
   long / short symetricky. Známé: limit nad M2 se ruší i na první svíčce celé nad M2, i kdyby ji naplnila (187 obchodů A při testech 1–10).
+
+## Dávka 0.5.224 (22. 12. 2026) – risk management
+- Adam 22. 12.: „Přidej Risk management, co už v Labu máme. Limit trades na den, max SL za sebou atd.“ (porovnání s deníkem zatím ne).
+- Hotovo: skupina Risk s pravidly z Co kdyby. Kontrola: nezávislý výpočet 9 sad 0 rozdílů, bez pravidel 16/16 shodně s 0.5.223, Electron OK.
+- ES 15–21 h, A: bez 2139 obch. −0,27 R/obch.; nejvýš 2 za den 720 −0,25; konec po 2 SL za sebou 1145 −0,25.

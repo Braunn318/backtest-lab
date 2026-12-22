@@ -176,9 +176,9 @@
   // Výsledek v ticích bez poplatku: { ticks, how, both? } – both = SL i cíl v jedné svíčce.
   function exitSingle(d, p, en, sl, path, target) {
     const t = hitAt(path, target);
-    if (t >= 0 && (path.slAt < 0 || t < path.slAt)) return { ticks: target - en.price, how: 'target' };
-    if (path.slAt >= 0) return { ticks: Math.min(sl, path.open[path.slAt]) - p.slSlipTicks - en.price, how: 'sl', both: t === path.slAt };
-    return { ticks: d.c[d.to] - p.slipTicks - en.price, how: 'time' };
+    if (t >= 0 && (path.slAt < 0 || t < path.slAt)) return { ticks: target - en.price, how: 'target', at: path.start + t };
+    if (path.slAt >= 0) return { ticks: Math.min(sl, path.open[path.slAt]) - p.slSlipTicks - en.price, how: 'sl', both: t === path.slAt, at: path.start + path.slAt };
+    return { ticks: d.c[d.to] - p.slipTicks - en.price, how: 'time', at: d.to };
   }
 
   // pathOf + exitSingle jedním průchodem bez polí (Strategy tester počítá tisíce obchodů × stovky kombinací).
@@ -199,10 +199,10 @@
     for (let i = a, x = path.start + a; x <= d.to; x++, i++) {
       const hi = i === a ? path.hi[a] : d.h[x];
       // Otevření pod vstupem = druhá půlka skončí až tam, ne na vstupu.
-      if (d.l[x] <= en.price) return { ticks: (first + (i === a ? 0 : Math.min(0, d.o[x] - en.price)) - p.slSlipTicks) / 2, how: 'be', both: hi >= t2 };
-      if (hi >= t2) return { ticks: (first + t2 - en.price) / 2, how: 'target' };
+      if (d.l[x] <= en.price) return { ticks: (first + (i === a ? 0 : Math.min(0, d.o[x] - en.price)) - p.slSlipTicks) / 2, how: 'be', both: hi >= t2, at: x };
+      if (hi >= t2) return { ticks: (first + t2 - en.price) / 2, how: 'target', at: x };
     }
-    return { ticks: (first + d.c[d.to] - p.slipTicks - en.price) / 2, how: 'time' };
+    return { ticks: (first + d.c[d.to] - p.slipTicks - en.price) / 2, how: 'time', at: d.to };
   }
 
   // Všechny cíle pro jeden vstup a SL. null = bez vstupu nebo příliš malý SL.

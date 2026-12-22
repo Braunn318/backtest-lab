@@ -1,3 +1,9 @@
+## 0.5.218 - 2026-12-22
+- Tab Strategie: nastavení je kompaktní panel nahoře. Lišta skupin (Data, M2 a hladiny, Signál, SL a cíl, Filtry, Náklady) je přímo nad volbami
+  a vidět jsou volby jen vybrané skupiny. Menší písmo a pole, výsledky hned pod tím přes celou šířku.
+- Po změně hodnoty okno zůstane na místě, včetně posunu v tabulkách a i při změně, která znovu načítá data.
+- Testy: 356.
+
 ## 0.5.217 - 2026-12-22
 - M2 retest a Strategy tester jsou jeden tab Strategie. Vlevo nastavení ve skupinách (Data, M2 a hladiny, Signál, SL a cíl, Filtry, Náklady),
   vpravo záložky Výsledek, Kde to funguje, Rozsahy, Obchody a graf, Zóny v grafu, Hledání kombinací, Citlivost, Kontrola detektoru, Data.

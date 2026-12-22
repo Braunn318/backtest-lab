@@ -324,6 +324,9 @@ customDataDir deníku; Lab 0.5.203):
 
 - 0.5.217 (22. 12.): jeden tab Strategie (viz Strategy tester níž), signál z podmínek. 356 testů. Adam snímky schválil („Dobré to je.“), vydáno 22. 12. jako v0.5.217-test; čeká na ověření.
 
+- 0.5.218 (22. 12.): kompaktní nastavení tabu Strategie (lišta skupin nad volbami, st.group), okno drží pozici po změně (ui.js lastStandalone).
+  Adam: „Potřebuju kompaktnější menu. Nejlépe přímo nad volbami. Celé to zmenšit.“ + skákání okna po změně hodnoty.
+
 ## Srozumitelnost (docs/ZADANI_LAB_SROZUMITELNOST.md, 0.5.204, 6. 12.)
 - „Dopad“ zrušen (nedával smysl: zisková skupina mezi ztrátami, číslo větší než celý výsledek). NEVRACET.
   Každá částka v $ na kartě = součet P/L obchodů v jejím rozbalení – jediné pravidlo pro $.

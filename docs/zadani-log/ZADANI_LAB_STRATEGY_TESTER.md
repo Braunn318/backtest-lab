@@ -193,3 +193,15 @@ budeme přidávat postupně.“
   nehlídalo testovací svíčku; stará sada dat se v paměti držela při načítání nové; upozornění na Break IB s „jen testovací svíčka“;
   popis filtru Kontext (stav před testovací svíčkou). Neopraveno, jen řečeno v popisku: předvolba C nebere parametr „C: nejmenší |delta|“
   (u signální i předchozí svíčky), velikost delty se nastavuje v signálu. Výchozí 0 = beze změny.
+
+## Dávka 0.5.218 (22. 12. 2026) – kompaktní nastavení
+- Adam 22. 12. (projektový chat): „Tak teď je to úplně rozbitý. Na levé straně to vypadá dost strašně. Potřebuju kompaktnější menu. Nejlépe
+  přímo nad volbami. Celé to zmenšit. Další věc, co mě nesmírně rozčilovala, že když změním nějakou hodnotu, abych se podíval co to udělá
+  s obchody, tak se celý okno vyscrolluje někam do pryč.“
+- Hotovo: levý sloupec pryč, nahoře panel s lištou skupin a volbami jen vybrané skupiny (výchozí Signál), menší pole. Překreslení téže
+  obrazovky drží pozici okna i tabulek; dřív levý sloupec s vlastním posuvníkem po každé změně skočil nahoru.
+- Ověřeno v aplikaci: 1600 × 1000 a 1280 × 800 se zoomem 125 %, změna cíle při posunutém okně 600 → 600 px, tabulka obchodů 300 → 300 px.
+- Nezávislá kontrola: pozice drží u čísel, výběrů, předvoleb, času, filtrů, rozpadu i „použít“, přechod z jiné obrazovky začíná nahoře,
+  1280 × 800 se zoomem 125 % i 1920 × 1080 bez přetečení. Opraveno: změna parametru, který znovu načítá data (i Limit nad VPOC ve Signálu),
+  odscrollovala nahoru (teď se výsledek při načítání jen zešedne a pozice se vrátí, ověřeno 700 → 700 px); dvě tlačítka „Načíst znovu“
+  (panel teď „Načíst data znovu“); uříznuté texty voleb. Přepnutí na kratší záložku výsledků okno přirozeně zkrátí, to zůstává.

@@ -349,9 +349,9 @@
   function searchSettings(views) {
     const p = searchParams(views);
     return `<div class="card"><div class="hero-head"><span class="hero-title">Jak hledání počítá</span></div>
-      <p class="hint">Hledání projde všechny vstupy A až P, SL S1 až S3 a cíle a k nim podmínky z kontextu (čas, VWAP, otevření, týden…). Hledá jen ve starších dnech, novější dny ukáží, jestli kombinace drží. Okno dne je <b>${esc(p.winFrom)}–${esc(p.winTo)}</b> z filtru Obchodní hodiny (při víc hodinách nebo žádných celé načtené hodiny), obchod se na jeho konci zavře. M2 tady na rozdíl od výsledku vlevo potřebuje zónu.</p>
+      <p class="hint">Hledání projde všechny vstupy A až P, SL S1 až S3 a cíle a k nim podmínky z kontextu (čas, VWAP, otevření, týden…). Hledá jen ve starších dnech, novější dny ukáží, jestli kombinace drží. Okno dne je <b>${esc(p.winFrom)}–${esc(p.winTo)}</b> z filtru Obchodní hodiny (při víc hodinách nebo žádných celé načtené hodiny), obchod se na jeho konci zavře. M2 tady na rozdíl od záložky Výsledek potřebuje zónu.</p>
       <div class="st-grid">${SEARCH_KEYS.map(k => paramField(views, k)).join('')}</div>
-      <p class="hint">Nalezenou kombinaci si přeneseš do nastavení vlevo: vstup jako předvolbu, SL a cíl, podmínky jako filtry Kontext.</p></div>`;
+      <p class="hint">Nalezenou kombinaci si přeneseš do nastavení nahoře: vstup jako předvolbu, SL a cíl, podmínky jako filtry Kontext.</p></div>`;
   }
 
   const needRun = what => `<div class="card"><p class="muted">${what} se ukáže po spuštění hledání v záložce Hledání kombinací.</p></div>`;

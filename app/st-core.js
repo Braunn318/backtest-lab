@@ -27,11 +27,11 @@
         hint: 'Break IB: podmínky platí pro inside bar, vstupuje se stopem při průrazu, bez čekání na zavření. Se zavřením: podmínky platí pro průrazovou svíčku a vstupuje se na jejím zavření (spíš AVE pattern).' },
       { key: 'fill', label: 'Vstup na zavření', type: 'choice', def: 'rule', options: [['rule', 'market, daleko od VPOC limit nad VPOC'], ['market', 'vždy market']],
         hint: 'Když svíčka zavře víc než „Limit nad VPOC“ ticků nad svým VPOC (nastavení Vstup), čeká se limitem.' },
-      { key: 'closePoc', label: 'Zavření nad VPOC svíčky (ticků aspoň, 0 = nehlídá)', type: 'num', def: 1, min: 0, max: 40, int: true },
+      { key: 'closePoc', label: 'Zavření nad VPOC (ticků, 0 = nehlídá)', type: 'num', def: 1, min: 0, max: 40, int: true },
       { key: 'delta', label: 'Delta svíčky', type: 'choice', def: 'any', options: [['any', 'libovolná'], ['with', 've směru obchodu'], ['flip', 'otočí se (předchozí svíčka proti směru)'], ['against', 'proti směru obchodu']] },
       { key: 'deltaUnit', label: 'Velikost delty v', type: 'choice', def: 'pct', options: [['pct', '% objemu svíčky'], ['abs', 'kontraktech'], ['med', 'násobcích běžné |delta| (medián 20 svíček)']] },
       { key: 'deltaMin', label: 'Velikost delty aspoň (0 = nehlídá)', type: 'num', def: 0, min: 0, max: 100000, hint: 'U otočení se hlídá velikost delty signální svíčky. 20 % objemu = převaha kupců (u shortu prodejců) o pětinu objemu svíčky.' },
-      { key: 'volK', label: 'Objem × medián 20 svíček (aspoň)', type: 'num', def: 0, min: 0, max: 20 },
+      { key: 'volK', label: 'Objem × medián 20 svíček', type: 'num', def: 0, min: 0, max: 20 },
       { key: 'testMax', label: 'Nejvýš kolikátý test M2', type: 'num', def: 10, min: 1, max: 10, int: true }
     ]
   }];

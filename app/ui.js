@@ -252,6 +252,8 @@
     b.classList.toggle('active', pts);
   }
 
+  let lastStandalone = null, wantY = null;
+  for (const ev of ['wheel', 'keydown', 'mousedown', 'touchstart']) window.addEventListener(ev, () => { wantY = null; }, { passive: true, capture: true });
   function render() {
     renderSidebar();
     const screen = window.LabScreens[currentScreen()];
@@ -262,11 +264,23 @@
     if (screen.standalone) {
       let body;
       try { body = screen.render({ views: state.views }); } catch (err) { body = `<div class="error">Obrazovku nejde vykreslit: ${esc(err && err.message)}</div>`; }
+      // Překreslení po změně hodnoty nesmí odscrollovat okno (Adam 22. 12.): stejná obrazovka = stejná pozice.
+      const keep = lastStandalone === currentScreen() ? { y: window.scrollY, inner: [...content.querySelectorAll('.table-scroll, .ch-scroll')].map(el => [el.scrollTop, el.scrollLeft]) } : null;
       content.innerHTML = (body.includes('class="st st-') ? window.LabUI.stateLegend() : '') + body;
+      if (keep) {
+        const inner = content.querySelectorAll('.table-scroll, .ch-scroll');
+        if (inner.length === keep.inner.length) inner.forEach((el, i) => { [el.scrollTop, el.scrollLeft] = keep.inner[i]; });
+        // Stránka může být chvíli kratší (načítání dat): pozice se vrátí, až zase naroste, pokud mezitím uživatel sám neposunul.
+        const want = Math.max(keep.y, wantY || 0);
+        window.scrollTo(0, want);
+        wantY = window.scrollY < want - 1 ? want : null;
+      } else wantY = null;
+      lastStandalone = currentScreen();
       screen.mount(screenApi());
       if (window.LabUpdatesUI) window.LabUpdatesUI.ready();
       return;
     }
+    lastStandalone = null;
     if (!state.journal) {
       content.innerHTML = errorBox + '<div class="card empty-state">Žádný deník k zobrazení. Zkontroluj zdroj dat vlevo.</div>';
       return;

@@ -406,19 +406,25 @@ details.trades>summary{cursor:pointer;color:var(--blue);font-size:12.5px;user-se
 .st-verdict{font-size:15px;margin:6px 0 12px}
 .st-split{stroke:var(--orange);stroke-dasharray:3 3;stroke-width:1}
 .st-gridcard>summary{cursor:pointer}
-/* Tab Strategie: nastavení vlevo, výsledky vpravo. */
-.sg-layout{display:grid;grid-template-columns:minmax(330px,400px) minmax(0,1fr);gap:16px;align-items:start}
-@media(max-width:1200px){.sg-layout{grid-template-columns:1fr}}
-.sg-settings{display:flex;flex-direction:column;gap:8px;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;padding-right:4px}
-.sg-settings .st-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-.sg-group{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 12px}
-.sg-group>summary{cursor:pointer;font-size:13.5px}
-.sg-group[open]>summary{margin-bottom:6px}
-.sg-group .hint{font-size:11.5px}
-.sg-group select[data-st-add]{margin-top:8px}
-.sg-status{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:12.5px;margin:4px 0}
-.sg-status .btn{flex:none}
-.sg-sub{margin-top:8px}.sg-sub>summary{cursor:pointer;font-size:12.5px;color:var(--text2)}
+/* Tab Strategie: kompaktní nastavení (lišta skupin nad volbami), pod ním výsledky. */
+.sg-panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px 8px;margin-bottom:10px}
+.sg-bar{display:flex;flex-wrap:wrap;align-items:center;gap:2px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.sg-gtab{background:none;border:0;border-bottom:2px solid transparent;color:var(--text2);padding:4px 9px;cursor:pointer;font:inherit;font-size:12.5px}
+.sg-gtab.active{color:var(--text);border-bottom-color:var(--blue);font-weight:700}
+.sg-gtab:hover{color:var(--text)}.sg-gtab .muted{font-weight:400;font-size:11px}
+.sg-status{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:11.5px;padding:2px 0}
+.btn.sg-small{padding:3px 9px;font-size:12px}
+.sg-body .st-grid{grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:4px 10px;margin-top:4px;align-items:end}
+#content{overflow-anchor:none}
+.sg-body .st-field>.st-label{font-size:11px;margin-bottom:1px;line-height:1.25}
+.sg-body .st-field input,.sg-body .st-field select,.sg-body .st-filter-head select,.sg-body select[data-st-add]{padding:3px 6px;font-size:12.5px;border-radius:6px}
+.sg-body .st-field.wide{grid-column:span 2}
+.sg-body .hint{font-size:11px;margin:4px 0;line-height:1.35}
+.sg-body .st-filter{padding:5px 0 2px}.sg-body .st-filter-head{gap:8px;font-size:12.5px}
+.sg-body select[data-st-add]{margin-top:4px;width:auto}
+.sg-body .btn{padding:3px 9px;font-size:12px}
+.sg-body .st-multi{gap:2px 10px;margin:2px 0}
+.sg-sub{margin-top:6px}.sg-sub>summary{cursor:pointer;font-size:12px;color:var(--text2)}
 .sg-results{min-width:0}
 .sg-tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px;border-bottom:1px solid var(--line)}
 .sg-tab{background:none;border:0;border-bottom:2px solid transparent;color:var(--text2);padding:7px 10px;cursor:pointer;font:inherit;font-size:13px}

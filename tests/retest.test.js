@@ -678,3 +678,17 @@ test('graf zón: hladiny na svých cenách, jen zapnuté druhy, obchod', () => {
   assert.ok(Math.abs(Number(rect[1]) - (y('tg') + (112 - 97.125) * per)) < 0.3);
   assert.ok(Math.abs(Number(rect[2]) - 2.25 * per) < 0.3);
 });
+
+test('0.5.223: limit signální svíčky v testeru čeká jen do odchodu ceny z M2', () => {
+  const S = require('../app/retest-sim.js');
+  // M2 lo 10, hi 12. Test 3 zavře daleko nad VPOC → limit VPOC + 1 = 13. Svíčka 4 celá nad M2 (odchod), svíčka 5 sáhne na limit.
+  const n = 8, d = { l: [], h: [], c: [], o: [], vpHi: [], v: [], delta: [], end: [], to: n - 1 };
+  const bars = [[11, 14, 13], [12, 15, 14], [13, 16, 15], [11, 20, 19], [14, 22, 21], [12, 21, 15], [15, 22, 20], [16, 23, 22]];
+  bars.forEach(([l, h, c], i) => { d.l.push(l); d.h.push(h); d.c.push(c); d.o.push(c); d.vpHi.push(i === 3 ? 12 : c); d.v.push(100); d.delta.push(0); d.end.push(i); });
+  const o = { test: 3, lo: 10, hi: 12, sigEnd: 7, validEnd: 7 };
+  const p = { limitOffset: 1, limitFill: 'touch', slipTicks: 1, signalRule: 'touch', edgeOff: 0 };
+  const C = S.candidatesOf(d, o, p);
+  assert.equal(C.none[0].b, 3);
+  assert.equal(C.none[0].rule.unfilled, true, 'cena odešla ze M2 ve svíčce 4, pozdější dotek limitu se nepočítá');
+  assert.equal(S.entriesOf ? S.candidatesOf(d, { ...o }, p).none[0].rule.price : 13, 13);
+});

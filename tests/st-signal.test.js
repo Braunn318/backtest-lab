@@ -143,3 +143,13 @@ test('vstup nejdál od hrany M2 a signál nejpozději N svíček po testu (Adam 
   assert.equal(ST.signalRow(row({ none: [cand(5, { rule: en(5, 399) })], hi: 400 }), v({ entryMax: 1 })).x.price, 399, 'vstup uvnitř M2 projde vždy');
   assert.equal(ST.spActive(v({ where: 'test' }), 'sigBars'), false);
 });
+
+test('0.5.223: signál ze svíček jen na 1. testu M2, testMax jen pro limit na hranu', () => {
+  assert.equal(ST.clean({}).sp.testMax, 1);
+  const c = cand(5);
+  assert.equal(ST.signalRow(row({ none: [c] }, { testNo: 2 }), v({ testMax: 10 })), null, 'druhý test se nikdy nebere');
+  assert.ok(ST.signalRow(row({ none: [c] }, { testNo: 1 }), v({ testMax: 10 })));
+  assert.equal(ST.spActive(v({}), 'testMax'), false);
+  assert.equal(ST.spActive(v({ pattern: 'edge' }), 'testMax'), true);
+  assert.equal(ST.PRESETS.find(x => x.key === 'K').sp.testMax, 10);
+});

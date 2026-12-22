@@ -336,6 +336,9 @@ customDataDir deníku; Lab 0.5.203):
   Adam: „Potřebuju, aby to nenačítalo nic a až potvrdím, že jsem vybral, co chci testovat to teprve načetlo.“ NEVRACET automatické načítání.
 - 0.5.222 (22. 12.): sp.entryMax (výchozí 4, volba koordinátora, ne Adama; 0 = staré chování) a sp.sigBars; C.hi z candOf. Obchod mimo se zahodí, další kandidát se nehledá.
   Adam: vstup „musí být už na testu M2, ne kdesi úplně mimo“. ES 15–21 h: A 8288 → 4690 obchodů, −0,19 → −0,23 R/obch.
+- 0.5.223 (22. 12.): signál ze svíček jen testNo 1 (signalRow; testMax jen pattern edge, K má testMax 10, P 1); limit v candidatesOf do odchodu z M2 (leave(b)),
+  M2 retest entriesOf beze změny. Adam: „A je první test M2 … B v rámci M2 jiná … nikdy, že … TESTOVANOU M2 otestuje jiná svíčka a tam je nějaký vstup.“
+  Deník Phidias 1: 70 ze 73 M2_OF na entryTestNo 1. ES 15–21 h: A 4690 → 2139 obchodů, −0,23 → −0,27 R/obch.
 
 ## Srozumitelnost (docs/ZADANI_LAB_SROZUMITELNOST.md, 0.5.204, 6. 12.)
 - „Dopad“ zrušen (nedával smysl: zisková skupina mezi ztrátami, číslo větší než celý výsledek). NEVRACET.

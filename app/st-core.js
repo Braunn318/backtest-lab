@@ -32,7 +32,8 @@
       { key: 'deltaUnit', label: 'Velikost delty v', type: 'choice', def: 'pct', options: [['pct', '% objemu svíčky'], ['abs', 'kontraktech'], ['med', 'násobcích běžné |delta| (medián 20 svíček)']] },
       { key: 'deltaMin', label: 'Velikost delty aspoň (0 = nehlídá)', type: 'num', def: 0, min: 0, max: 100000, hint: 'U otočení se hlídá velikost delty signální svíčky. 20 % objemu = převaha kupců (u shortu prodejců) o pětinu objemu svíčky.' },
       { key: 'volK', label: 'Objem × medián 20 svíček', type: 'num', def: 0, min: 0, max: 20 },
-      { key: 'testMax', label: 'Nejvýš kolikátý test M2', type: 'num', def: 10, min: 1, max: 10, int: true },
+      { key: 'testMax', label: 'Nejvýš kolikátý test M2', type: 'num', def: 1, min: 1, max: 10, int: true,
+        hint: 'Jen pro limit na hranu M2 (P, KULDA). Signál ze svíček bere vždy jen první test M2.' },
       // Adam 22. 12.: vstup „musí být už na testu M2, ne kdesi úplně mimo“ (limit pod VPOC odjeté svíčky 4 body od M2).
       { key: 'entryMax', label: 'Vstup nejdál od hrany M2 (ticků, 0 = nehlídá)', type: 'num', def: 4, min: 0, max: 200, int: true, range: { from: 0, to: 8, step: 2 },
         hint: 'Obchod, jehož vstup (market nebo limit) leží dál za hranou M2 ve směru obchodu, se nepočítá. Vstup uvnitř M2 projde vždy.' },
@@ -47,13 +48,14 @@
     { key: 'D', label: 'D: Break IB se zavřením nad VPOC', sp: { where: 'after', pattern: 'ibc', fill: 'rule', closePoc: 1, delta: 'any', volK: 0 } },
     { key: 'DS', label: 'Break IB: stop nad inside barem', sp: { where: 'after', pattern: 'ib', closePoc: 0, delta: 'any', volK: 0 } },
     { key: 'E', label: 'E: pozdější svíčka zavře nad VPOC a otočí deltu', sp: { where: 'later', pattern: 'none', fill: 'rule', closePoc: 1, delta: 'flip', deltaMin: 0, volK: 0 } },
-    { key: 'P', label: 'P: limit na hranu M2 bez order flow', sp: { pattern: 'edge' } },
+    { key: 'P', label: 'P: limit na hranu M2 bez order flow', sp: { pattern: 'edge', testMax: 1 } },
     // KULDA M2 (Adam 22. 12.): limit tick před M2, SL tick za M2, sled dne (1:1, pak opačný směr 2:1, konec po SL, nejvýš 3).
-    { key: 'K', label: 'KULDA M2: limit tick před M2, střídání směru, konec po SL', sp: { pattern: 'edge' }, stop: 'S1', ex: { day: 'kulda', slOff: 1 }, data: { testTicks: 1, edgeOff: 1 } }
+    { key: 'K', label: 'KULDA M2: limit tick před M2, střídání směru, konec po SL', sp: { pattern: 'edge', testMax: 10 }, stop: 'S1', ex: { day: 'kulda', slOff: 1 }, data: { testTicks: 1, edgeOff: 1 } }
   ];
   // Používá se parametr při tomhle nastavení? (Skrytý se nezkouší v rozsazích a v okně se neukazuje.)
   function spActive(sp, key) {
     if (sp.pattern === 'edge') return key === 'pattern' || key === 'testMax';
+    if (key === 'testMax') return false;
     if (key === 'sigBars') return sp.where !== 'test';
     if (key === 'fill') return sp.pattern !== 'ib';
     if (key === 'deltaUnit' || key === 'deltaMin') return sp.delta !== 'any';
@@ -140,8 +142,9 @@
   }
   // Signál výskytu podle podmínek v → řádek pro filtry a simulaci (dědí z výskytu: den, kontext, hladiny u M2…), null = nevznikl.
   // Řádky v dřívějším tvaru (row.sig + vstup A, testy) umí jen testovací svíčku bez vzoru.
+  // Adam 22. 12.: „nikdy, že za sto let tu TESTOVANOU M2 otestuje jiná svíčka a tam je nějaký vstup“ → signál ze svíček jen na 1. testu.
   function signalRow(row, v) {
-    if (row.testNo > v.testMax) return null;
+    if (row.testNo > (v.pattern === 'edge' ? v.testMax : 1)) return null;
     const C = row.c;
     if (!C) return v.where === 'test' && v.pattern === 'none' && v.fill === 'rule' && v.delta !== 'flip' && row.entries && row.entries.A && row.entries.A.filled && signalOk(row, { ...v, deltaMin: v.deltaUnit === 'abs' ? v.deltaMin : 0 }) ? row : null;
     let cand = null, en;
@@ -315,7 +318,7 @@
     if (oldR) old.tr = Number(oldR[1]);
     for (const f of EXIT) ex[f.key] = cleanField(f, old[f.key]);
     return {
-      strategy: st.id, sp, hours: cleanHours(c.hours),
+      v: 2, strategy: st.id, sp, hours: cleanHours(c.hours),
       stop: STOPS.some(s => s[0] === c.stop) ? c.stop : 'S1',
       target: TARGETS.some(t => t[0] === c.target) ? c.target : 'r',
       show: Array.isArray(c.show) ? KINDS.filter(k => c.show.includes(k)) : [...SHOW_DEF],

@@ -72,9 +72,10 @@
   // Market na zavření poslední svíčky okna už nemá kam běžet.
   const marketEntry = (d, p, signal) => (signal >= d.to ? null : { signal, fill: signal, price: d.c[signal] + p.slipTicks, kind: 'market' });
   // Pravidlo exekuce: > N ticků nad VPOC → limit VPOC + N, jinak market na zavření.
-  function ruleEntry(d, o, p, signal) {
+  // until = poslední svíčka, ve které limit ještě čeká (výchozí do konce platnosti M2).
+  function ruleEntry(d, o, p, signal, until = o.validEnd) {
     const vp = d.vpHi[signal];
-    return d.c[signal] - vp > p.limitOffset ? limitEntry(d, p, signal, vp + p.limitOffset, signal + 1, o.validEnd) : marketEntry(d, p, signal);
+    return d.c[signal] - vp > p.limitOffset ? limitEntry(d, p, signal, vp + p.limitOffset, signal + 1, until) : marketEntry(d, p, signal);
   }
 
   function entriesOf(d, o, p) {
@@ -135,12 +136,15 @@
         if (ibc.length < CAND_MAX && at(b + 1) && d.h[b + 1] > d.h[b]) ibc.push(b + 1);
       }
     }
+    // Tester (Adam 22. 12.: „Pokud je M2 již testovaná, po prvním testu nesplní podmínky, tak už prostě neexistuje“):
+    // limit signální svíčky čeká jen do odchodu ceny z M2 (první celá svíčka nad M2 ho zruší), ne do konce platnosti M2.
+    const leave = b => { let k = b + 1; while (k <= o.validEnd && d.l[k] <= H) k++; return Math.min(o.validEnd, k - 1); };
     const stop = b => ({ signal: b, fill: b + 1, price: Math.max(d.o[b + 1], d.h[b] + 1) + p.slipTicks, kind: 'stop' });
     return {
       // tOnly = testovací svíčka nesplní pravidlo signální svíčky (at): platí jen pro „jen testovací svíčka“ (vstup A).
-      none: none.map(b => ({ b, tOnly: b === T && !at(T), rule: ruleEntry(d, o, p, b), market: marketEntry(d, p, b) })),
+      none: none.map(b => ({ b, tOnly: b === T && !at(T), rule: ruleEntry(d, o, p, b, leave(b)), market: marketEntry(d, p, b) })),
       ib: ib.map(b => ({ b, stop: stop(b) })),
-      ibc: ibc.map(b => ({ b, rule: ruleEntry(d, o, p, b), market: marketEntry(d, p, b) })),
+      ibc: ibc.map(b => ({ b, rule: ruleEntry(d, o, p, b, leave(b)), market: marketEntry(d, p, b) })),
       edge: { ...limitEntry(d, p, o.test - 1, o.hi + (p.edgeOff || 0), o.test, o.sigEnd), beforeClose: true }
     };
   }

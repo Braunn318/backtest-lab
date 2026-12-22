@@ -233,3 +233,10 @@ budeme přidávat postupně.“
 - Hotovo: entryMax (výchozí 4 ticky, zvolil koordinátor podle mého návrhu) a sigBars (vypnuto). Kontrola: 0 = beze změny proti 0.5.221 u všech předvoleb,
   znaménka long / short ověřena v cenách. Dopad (15–21 h, bez filtrů): A 8288 → 4690, B 9714 → 7703, C 15027 → 9624, D 2396 → 1634, DS 6129 → 3268, E 7887 → 5828.
   Otevřené: hledat při zahození další kandidát? DS má vstup přirozeně dál od M2.
+
+## Dávka 0.5.223 (22. 12. 2026) – jen první test M2
+- Adam 22. 12.: „Pokud je M2 již testovaná, po prvním testu nesplní podmínky, tak už prostě neexistuje a vstup se bere pouze na netestované!!“
+  a „Možnost A, je první test M2 … B. V rámci M2 se vytvoří jiná, která zavře nad VPOC … Ale nikdy, že za sto let tu TESTOVANOU M2 otestuje jiná svíčka.“
+- Graf 18. 12.: obchod byl na 4. testu M2 19:17 (Adam měl testMax 10 a vstup nejdál 12 ticků). Limit navíc čekal až do konce platnosti M2.
+- Hotovo: signál ze svíček jen na 1. testu, limit do odchodu z M2. Kontrola: M2 retest beze změny (0 rozdílných dnů), K 579 obchodů jako dřív,
+  long / short symetricky. Známé: limit nad M2 se ruší i na první svíčce celé nad M2, i kdyby ji naplnila (187 obchodů A při testech 1–10).

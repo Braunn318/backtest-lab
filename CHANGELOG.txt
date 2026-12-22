@@ -1,3 +1,9 @@
+## 0.5.221 - 2026-12-22
+- Tab Strategie: otevření ani výběr strategie nic nenačítá. Data se načtou až tlačítkem „Načíst a spočítat“.
+  Po změně nastavení dat (předvolba, M2, Data, Náklady, složka zón) starý výsledek zešedne a tlačítko „Načíst podle nastavení“ načte znovu.
+  Signál, SL, cíl a filtry nad načtenými daty se přepočítají hned jako dosud.
+- Testy: 357.
+
 ## 0.5.220 - 2026-12-22
 - Tab Strategie: předvolba „KULDA M2“. Limit tick před M2 (test už tick nad M2), SL tick za M2, M2 potvrzená od 15:30,
   sled dne: 1. obchod cíl 1R, po zásahu cíle jen opačný směr s cílem 2R, po prvním SL konec dne, nejvýš 3 obchody, zavření ve 22:00.

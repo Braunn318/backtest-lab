@@ -417,7 +417,7 @@
     if (!res || !res.ok) { st.error = (res && res.error) || 'Nastavení nejde uložit.'; api.setView(key, old); api.render(); return; }
     st.archive = await window.labAPI.ltaArchiveInfo();
     const tester = window.LabScreens.tester;
-    if (tester) tester._state.paramsSeen = null;
+    if (tester) tester._state.archiveStale = true;   // data testeru se načtou až tlačítkem
     api.render();
     refresh(api);
   }

@@ -67,13 +67,19 @@
     const gs = [dataGroup(views), m2Group(views), signalGroup(views, cfg), exitGroup(views, cfg), filterCard(cfg, views), costsGroup(views)];
     const cur = gs.find(g => g.id === st.group) || gs[2];
     const bar = gs.map(g => `<button type="button" class="sg-gtab${g.id === cur.id ? ' active' : ''}" data-st-gtab="${g.id}">${esc(g.title)}${g.note ? ` <span class="muted">${g.note}</span>` : ''}</button>`).join('');
-    return `<div class="sg-panel"><div class="sg-bar">${bar}${statusLine()}</div>${st.error ? `<div class="error">${esc(st.error)}</div>` : ''}<div class="sg-body">${cur.body}</div></div>`;
+    return `<div class="sg-panel"><div class="sg-bar">${bar}${statusLine(views)}</div>${st.error ? `<div class="error">${esc(st.error)}</div>` : ''}<div class="sg-body">${cur.body}</div></div>`;
   }
-  function statusLine() {
-    const i = st.info, prog = st.progress ? ` (${st.progress.phase === 'read' ? 'čtu dny' : 'hledám M2'} ${st.progress.done} / ${st.progress.total})` : '';
+  // Data se načítají jen tlačítkem (Adam 22. 12.: „až potvrdím, že jsem vybral, co chci testovat, to teprve načetlo“).
+  // stale = nastavení dat se od načtení změnilo; výsledek se pak nepřepočítává, dokud se data nenačtou znovu.
+  const isStale = views => !!st.key && !st.loading && (JSON.stringify(dataParams(views)) !== st.loadedWant || !!st.archiveStale);
+  function statusLine(views) {
+    const i = st.info, stale = views && isStale(views), prog = st.progress ? ` (${st.progress.phase === 'read' ? 'čtu dny' : 'hledám M2'} ${st.progress.done} / ${st.progress.total})` : '';
     const line = st.loading ? `Načítám data${prog}…` : i ? `${esc(i.coverage.root)} · ${i.coverage.days} dnů ${esc(czDate(i.coverage.from))} – ${esc(czDate(i.coverage.to))} · ${i.occurrences} návratů k M2` : 'Data zatím nejsou načtená.';
-    const btn = st.loading ? '<button class="btn sg-small" type="button" data-st-act="stop">Zastavit</button>' : `<button class="btn sg-small" type="button" data-st-act="load">${i ? 'Načíst data znovu' : 'Načíst data'}</button>`;
-    return `<span class="sg-status"><span class="muted">${line}</span>${btn}</span>`;
+    const btn = st.loading ? '<button class="btn sg-small" type="button" data-st-act="stop">Zastavit</button>'
+      : !i || stale ? `<button class="btn primary sg-small" type="button" data-st-act="load">${i ? 'Načíst podle nastavení' : 'Načíst a spočítat'}</button>`
+      : '<button class="btn sg-small" type="button" data-st-act="load">Načíst data znovu</button>';
+    const note = stale ? '<b>Nastavení dat se změnilo, výsledek platí pro předchozí načtení.</b> ' : !i && !st.loading ? '<b>Vyber, co chceš testovat, a pak načti.</b> ' : '';
+    return `<span class="sg-status"><span class="muted">${note}${line}</span>${btn}</span>`;
   }
   const rtFields = (views, keys) => keys.map(k => R().paramField(views, k)).join('');
 
@@ -345,7 +351,7 @@
   const TABS = [['result', 'Výsledek'], ['where', 'Kde to funguje'], ['ranges', 'Rozsahy'], ['trades', 'Obchody a graf'], ['zones', 'Zóny v grafu'], ['search', 'Hledání kombinací'], ['sens', 'Citlivost'], ['detector', 'Kontrola detektoru'], ['data', 'Data']];
   function tabBody(views, cfg) {
     const res = st.result, minSl = retestParams(views).minRiskTicks * ((st.info && st.info.tick) || 0.25);
-    const wrap = html => `<p class="hint" id="stRun">${esc(st.running || '')}</p><div id="stOut"${st.running || st.loading ? ' class="st-stale"' : ''}>${html || (st.loading || !res ? `<div class="card"><p class="muted">${st.loading ? 'Načítám data…' : 'Výsledek se ukáže po načtení dat.'}</p></div>` : '')}</div>`;
+    const wrap = html => `<p class="hint" id="stRun">${esc(st.running || '')}</p><div id="stOut"${st.running || st.loading || isStale(views) ? ' class="st-stale"' : ''}>${html || (st.loading || !res ? `<div class="card"><p class="muted">${st.loading ? 'Načítám data…' : 'Výsledek se ukáže po načtení dat.'}</p></div>` : '')}</div>`;
     if (st.tab === 'result') return wrap(res && resultCard(res, minSl) + stepsCard(res) + detailCard(res));
     if (st.tab === 'where') return wrap(res && breakdownCard(res, cfg));
     if (st.tab === 'ranges') return wrap(res && (gridCard(res) || '<div class="card"><p class="muted">Zatím žádný rozsah. U čísla v nastavení přepni na „rozsah“ a tester projde všechny hodnoty a porovná je tady.</p></div>'));
@@ -370,11 +376,11 @@
     if (!window.labAPI || !window.labAPI.testerPrepare) return;
     st.loading = true; st.error = null; st.progress = null;
     if (force) { st.info = null; st.result = null; st.runKey = null; }
+    st.loadedWant = JSON.stringify(dataParams(api.views)); st.archiveStale = false;
     setRunning('');
     api.render();
     const res = await window.labAPI.testerPrepare(dataParams(api.views)).catch(() => null);
     st.loading = false;
-    if (res && res.cancelled) st.paramsSeen = JSON.stringify(dataParams(api.views));   // Zastavit = nenačítat hned znovu
     if (res && res.ok) { if (res.key !== st.key) { st.chart = null; st.zones = null; st.runKey = null; } st.key = res.key; st.info = res.info; }
     else { st.error = (res && res.error) || 'Data se nepodařilo načíst.'; st.key = null; st.info = null; st.result = null; st.runKey = null; st.chart = null; setRunning(''); }
     api.render();
@@ -391,7 +397,7 @@
   }
 
   async function compute(api) {
-    if (!st.key) return;
+    if (!st.key || isStale(api.views)) return;
     const cfg = cfgOf(api.views), runKey = st.key + '|' + JSON.stringify({ ...cfg, show: null });
     if (runKey === st.runKey) return;
     st.runKey = runKey;
@@ -424,7 +430,7 @@
     api.render();
   }
 
-  // Data se načtou při prvním otevření a při každé změně nastavení M2 retestu (worker je má v paměti).
+  // Otevření tabu nic nenačítá; data jen tlačítkem (load). Načtená data se přepočítají hned po změně signálu, SL, cíle nebo filtrů.
   function mount(api) {
     if (!window.labAPI || !window.labAPI.testerPrepare) return;
     R().mount(api);
@@ -436,10 +442,7 @@
         if (st.loading) api.render();
       });
     }
-    const want = JSON.stringify(dataParams(api.views));
-    if (st.loading || want === st.paramsSeen) { compute(api); return; }
-    st.paramsSeen = want;
-    load(api, false);
+    if (!st.loading) compute(api);
   }
 
   // ------------------------------------------------------------- ovládání

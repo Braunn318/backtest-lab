@@ -332,6 +332,8 @@ customDataDir deníku; Lab 0.5.203):
 - 0.5.220 (22. 12.): KULDA M2 (PRESETS 'K' s ex / stop / data, presetOf(sp, ex)); sled dne = ex.day 'kulda' → ST kuldaSeq nad obchody PO filtrech
   (cíl tr1, pak tr2 opačný směr, konec po SL / čase, dayMax, row.t.confirm ≥ m2From). Data: testTicks (detect) a edgeOff (limit edge / P).
   Adam: SL tick za M2, M2 potvrzená v US seanci (svíčka může být dřív), zavřít ve 22:00, ZS neřešit. ES 22. 12.: 579 obchodů, 38 %, −0,24 R/obchod.
+- 0.5.221 (22. 12.): tester načítá data JEN tlačítkem (load), isStale = dataParams ≠ loadedWant nebo archiveStale → zešedne, compute nejede.
+  Adam: „Potřebuju, aby to nenačítalo nic a až potvrdím, že jsem vybral, co chci testovat to teprve načetlo.“ NEVRACET automatické načítání.
 
 ## Srozumitelnost (docs/ZADANI_LAB_SROZUMITELNOST.md, 0.5.204, 6. 12.)
 - „Dopad“ zrušen (nedával smysl: zisková skupina mezi ztrátami, číslo větší než celý výsledek). NEVRACET.

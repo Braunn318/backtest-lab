@@ -220,3 +220,9 @@ budeme přidávat postupně.“
 - Nezávislá kontrola: sled zopakovaný vlastním skriptem 579 = 579, testTicks 0 / edgeOff 0 beze změny (84 konfigurací, 0 rozdílů), mřížka = run.
   Opraveno: předvolba ukládá data jedním uložením, odchod z KULDA vrací hodiny 17:00 a testTicks / edgeOff 0, P označený v rozpadu.
   Známé: v týdnech posunu letního času (open 14:30) začíná 15:30 až hodinu po openu; filtr na obchod mění sled dne (vyřazený obchod den neukončí).
+
+## Dávka 0.5.221 (22. 12. 2026) – načítání až po potvrzení
+- Adam 22. 12.: „Při kliknutí na strategie mi to okamžitě načítá M2. Když chci změnit strategii, načítá to znovu. Potřebuju, aby to nenačítalo nic
+  a až potvrdím, že jsem vybral, co chci testovat to teprve načetlo.“
+- Hotovo: data jen tlačítkem, zastaralý výsledek zešedne. Přepočet bez načítání (signál, SL, cíl, filtry) zůstává okamžitý (koordinátor se Adama doptává).
+- Kontrola: load jen z tlačítka, stale nemůže viset, Zastavit OK. Známé: nové soubory na disku stav nezašedí (tlačítko „Načíst data znovu“).

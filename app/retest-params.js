@@ -45,10 +45,13 @@
       hint: 'Úroveň bez rozsahu zóny (Put Wall, YvPOC…) se bere jako cena ± tolik ticků. LUDVIK zóny mají svůj rozsah od–do.' },
     { key: 'vaPct', group: 'setup', label: 'Value area (%)', type: 'num', def: 70, min: 1, max: 100, detect: true },
     { key: 'signalRule', group: 'setup', label: 'Signální svíčka B / C / D', type: 'choice', def: 'touch', options: [['touch', 'dotkne se M2 a nezavře za ní'], ['inside', 'zavře uvnitř M2']] },
+    { key: 'testTicks', group: 'setup', label: 'Test M2 = cena přijde nejdál (ticků nad M2)', type: 'num', def: 0, min: 0, max: 8, int: true, detect: true,
+      hint: '0 = svíčka se M2 dotkne. 1 = stačí přijít tick nad M2 (KULDA: limit tick před M2).' },
     { key: 'minDelta', group: 'setup', label: 'C: nejmenší |delta|', type: 'num', def: 0, min: 0, max: 1000000 },
 
     { key: 'limitOffset', group: 'exec', label: 'Limit nad VPOC (ticků)', type: 'num', def: 3, min: 0, max: 40, int: true },
     { key: 'limitFill', group: 'exec', label: 'Limit se naplní', type: 'choice', def: 'through', options: [['through', 'průchodem o 1 tick'], ['touch', 'dotykem']] },
+    { key: 'edgeOff', group: 'exec', label: 'Limit na hranu M2 + (ticků)', type: 'num', def: 0, min: 0, max: 8, int: true, hint: 'Jen pro vstup limitem na hranu M2: o kolik ticků před M2 limit leží (KULDA 1).' },
     { key: 'slipTicks', group: 'exec', label: 'Skluz marketu (ticků)', type: 'num', def: 1, min: 0, max: 20, int: true },
     { key: 'slSlipTicks', group: 'exec', label: 'Skluz na SL (ticků)', type: 'num', def: 0, min: 0, max: 20, int: true, hint: 'Výchozí 0 = SL přesně na ceně. Zkus 1, ať vidíš, kolik ze zisku skluz sebere.' },
     { key: 'feeUsd', group: 'exec', label: 'Poplatek RT ($ / kontrakt)', type: 'num', def: 1.86, min: 0, max: 100 },

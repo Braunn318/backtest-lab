@@ -61,7 +61,7 @@ test('Break IB stopem, se zavřením a limit na hranu M2; řádek dědí výskyt
 });
 
 test('předvolby a aktivní parametry; uložená delta bez jednotky = kontrakty; nové nastavení má obchodní hodiny 15:30–17:00', () => {
-  assert.deepEqual(ST.PRESETS.map(x => x.key), ['A', 'B', 'C', 'D', 'DS', 'E', 'P']);
+  assert.deepEqual(ST.PRESETS.map(x => x.key), ['A', 'B', 'C', 'D', 'DS', 'E', 'P', 'K']);
   assert.equal(ST.presetOf(base).key, 'A');
   assert.equal(ST.presetOf(v({ pattern: 'edge', closePoc: 5 })).key, 'P');
   assert.equal(ST.presetOf(v({ closePoc: 3 })), undefined);
@@ -101,4 +101,32 @@ test('kontrola 0.5.217: testovací svíčka mimo pravidlo signální svíčky je
   const ib = cand(8);
   assert.equal(ST.signalRow(row({ none: [cand(5)], ib: [ib] }), v({ where: 'later', pattern: 'ib' })), null);
   assert.equal(ST.signalRow(row({ none: [cand(5, { poc: 0 })], ib: [ib] }), v({ where: 'later', pattern: 'ib' })).en.t, ib.stop.t);
+});
+
+test('KULDA: 1. obchod cíl tr1, pak jen opačný směr s cílem tr2, konec po SL a po dayMax, M2 potvrzená od 15:30, signál v otevřeném obchodu se přeskočí', () => {
+  // Výsledek podle cíle a řádku: how a at (svíčka výstupu) určuje fixní tabulka; tr = cíl v R.
+  const plan = {};
+  const sim = (r, cfg) => { const p = plan[r.idx]; const hit = p.hit <= cfg.ex.tr; return { r: hit ? cfg.ex.tr : -1, risk: 2, how: hit ? 'target' : 'sl', at: p.at }; };
+  const conf = h => Date.UTC(2026, 10, 2, h - 1, 0); // zima: Berlín = UTC + 1
+  const mk = (idx, side, fill, at, hit, confH = 16, day = '2026-11-02') => {
+    plan[idx] = { at, hit };
+    const r = row({ edge: { fill, t: T0 + fill * MIN, p: 400, price: 100, kind: 'limit', filled: true, bars: 0, tab } }, { idx, di: day === '2026-11-02' ? 0 : 1, day, side, t: { m2: conf(confH) - 5 * MIN, confirm: conf(confH), test: T0 } });
+    return r;
+  };
+  const rows = [
+    mk(0, 'short', 10, 14, 1),        // 1. obchod: short, cíl 1R dosažen
+    mk(1, 'short', 20, 25, 1),        // stejný směr → přeskočit
+    mk(2, 'long', 12, 13, 1),         // během otevřeného obchodu → přeskočit
+    mk(3, 'long', 30, 40, 2),         // 2. obchod: long, cíl 2R dosažen
+    mk(4, 'long', 45, 46, 2, 15),     // M2 potvrzená 15:00 → nebere se
+    mk(5, 'short', 50, 55, 9),        // 3. obchod: SL → konec dne
+    mk(6, 'long', 60, 70, 1),         // po SL už nic
+    mk(7, 'long', 5, 9, 1, 16, '2026-11-03'), mk(8, 'short', 10, 12, 1, 16, '2026-11-03'), mk(9, 'long', 13, 14, 1, 16, '2026-11-03'), mk(10, 'short', 15, 16, 1, 16, '2026-11-03')
+  ];
+  const ema = { ends: new Float64Array(0), ema: new Float64Array(0) };
+  const res = ST.run(rows, ema, { filters: [], sp: { pattern: 'edge' }, ex: { day: 'kulda' } }, { dayCount: 2, split: 1, tick: 0.25, seed: 7, simulate: sim });
+  assert.equal(res.preset, 'K');
+  assert.deepEqual(res.trades.map(t => [t.idx, t.r, t.how]), [[0, 1, 'target'], [3, 2, 'target'], [5, -1, 'sl'], [7, 1, 'target'], [8, 2, 'target'], [9, 2, 'target']], 'druhý den končí po 3 obchodech');
+  assert.equal(ST.exitActive(ST.clean({ ex: { day: 'kulda' } }), 'tr'), false);
+  assert.equal(ST.presetOf(ST.clean({ sp: { pattern: 'edge' } }).sp, ST.clean({}).ex).key, 'P');
 });

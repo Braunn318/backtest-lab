@@ -88,7 +88,7 @@
     out.AF = s.A >= 0 ? (out.A ? { ...out.A, via: 'A' } : null) : out.F;
     // Limit čeká od potvrzení; naplní se testem. Další návrat je vlastní výskyt.
     // Plní se uvnitř testovací svíčky → její konečné low ještě nezná (SL S3 nejde).
-    out.P = { ...limitEntry(d, p, o.test - 1, o.hi, o.test, o.sigEnd), beforeClose: true };
+    out.P = { ...limitEntry(d, p, o.test - 1, o.hi + (p.edgeOff || 0), o.test, o.sigEnd), beforeClose: true };
     return { entries: out, signals: s };
   }
 
@@ -141,7 +141,7 @@
       none: none.map(b => ({ b, tOnly: b === T && !at(T), rule: ruleEntry(d, o, p, b), market: marketEntry(d, p, b) })),
       ib: ib.map(b => ({ b, stop: stop(b) })),
       ibc: ibc.map(b => ({ b, rule: ruleEntry(d, o, p, b), market: marketEntry(d, p, b) })),
-      edge: { ...limitEntry(d, p, o.test - 1, o.hi, o.test, o.sigEnd), beforeClose: true }
+      edge: { ...limitEntry(d, p, o.test - 1, o.hi + (p.edgeOff || 0), o.test, o.sigEnd), beforeClose: true }
     };
   }
   function nextLevel(lv, above) {
@@ -181,10 +181,10 @@
   function exitFast(d, p, en, sl, target) {
     for (let x = en.kind === 'market' ? en.fill + 1 : en.fill; x <= d.to; x++) {
       const own = x === en.fill;
-      if (d.l[x] <= sl) return { ticks: Math.min(sl, own ? en.price : d.o[x]) - p.slSlipTicks - en.price, how: 'sl' };
-      if ((own ? Math.max(d.c[x], en.price) : d.h[x]) >= target) return { ticks: target - en.price, how: 'target' };
+      if (d.l[x] <= sl) return { ticks: Math.min(sl, own ? en.price : d.o[x]) - p.slSlipTicks - en.price, how: 'sl', at: x };
+      if ((own ? Math.max(d.c[x], en.price) : d.h[x]) >= target) return { ticks: target - en.price, how: 'target', at: x };
     }
-    return { ticks: d.c[d.to] - p.slipTicks - en.price, how: 'time' };
+    return { ticks: d.c[d.to] - p.slipTicks - en.price, how: 'time', at: d.to };
   }
 
   // Půlka na T1, zbytek na T2; po T1 je SL na vstupu.

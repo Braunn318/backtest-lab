@@ -211,3 +211,12 @@ budeme přidávat postupně.“
 - Hotovo: tabulka svíček ±10 min v Zónách v grafu (čísla přímo ze souboru dne), kontrakt, do kdy sahají ticky.
 - Kontrola: čísla bez přepočtu, čas v Berlíně přes změny času OK. Opraveno: VPOC při shodě všechny ceny, ticksUntil v upozornění,
   večerní minuty u dnů se začátkem 23:00 v tabulce. Graf „stav v“ pro ně zůstává (známé, CLAUDE.md).
+
+## Dávka 0.5.220 (22. 12. 2026) – setup KULDA M2
+- Adam 22. 12.: „Prosím přidej do testu Setup ,,KULDA M2“ … Po openu hledejte první testovanou M2 long nebo short … 1:1 … až dají TG 1:1,
+  hledáme následující testovanou LONG. Tu už beru 2:1 … jen do prvního SL … Vždy se vstupuje na testu M2, ale tick nad nebo pod M2 … max 3 M2.“
+  Doplnění: SL 1 tick za opačnou hranou M2 = ano; M2, co se potvrdí během US seance (svíčka může vzniknout dřív); zavřít ve 22:00 = ano; ZS neřešit.
+- Výchozí stav (můj): signál během otevřeného obchodu se přeskočí; obchodní hodiny 15:30–22:00; limit se plní podle „Limit se naplní“ (průchodem).
+- Nezávislá kontrola: sled zopakovaný vlastním skriptem 579 = 579, testTicks 0 / edgeOff 0 beze změny (84 konfigurací, 0 rozdílů), mřížka = run.
+  Opraveno: předvolba ukládá data jedním uložením, odchod z KULDA vrací hodiny 17:00 a testTicks / edgeOff 0, P označený v rozpadu.
+  Známé: v týdnech posunu letního času (open 14:30) začíná 15:30 až hodinu po openu; filtr na obchod mění sled dne (vyřazený obchod den neukončí).

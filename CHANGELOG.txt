@@ -1,3 +1,10 @@
+## 0.5.220 - 2026-12-22
+- Tab Strategie: předvolba „KULDA M2“. Limit tick před M2 (test už tick nad M2), SL tick za M2, M2 potvrzená od 15:30,
+  sled dne: 1. obchod cíl 1R, po zásahu cíle jen opačný směr s cílem 2R, po prvním SL konec dne, nejvýš 3 obchody, zavření ve 22:00.
+- Nová nastavení: Obchody za den (každý signál / sled KULDA), M2 potvrzená od, Cíl 1. obchodu, Cíl dalších, Nejvýš obchodů za den
+  (i jako rozsah), Test M2 = cena přijde nejdál (ticků nad M2), Limit na hranu M2 + (ticků).
+- Testy: 357.
+
 ## 0.5.219 - 2026-12-22
 - Zóny v grafu: tabulka 1min svíček ±10 minut kolem času „stav v“ (Open, High, Low, Close, objem, delta, VPOC, kontrakt) přesně ze souboru dne,
   k ručnímu porovnání se stejnou minutou v NT8. Při shodě objemu ukáže všechny VPOC ceny (long bere vyšší, short nižší).

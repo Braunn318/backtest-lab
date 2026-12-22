@@ -504,11 +504,18 @@
     return true;
   }
 
+  // Víc parametrů najednou (předvolba testeru): jedno uložení = jedno načtení dat.
+  function setParams(api, patch) {
+    saveRetest(api, { params: { ...paramsOf(api.views), ...patch } });
+    api.render();
+    refresh(api);
+  }
+
   function onToggle(e) {
     const g = e.target.dataset && e.target.dataset.rtGroup;
     if (g) st.groups = { ...(st.groups || {}), [g]: e.target.open };
   }
 
   window.LabScreens = window.LabScreens || {};
-  window.LabScreens.retest = { title: 'M2 retest – průchod historií', question: 'Co by M2 na retestu volume zóny udělal na všech dnech v historii?', standalone: true, render, sidebar, mount, refresh, onClick, onChange, onToggle, _state: st, answerList, occChart, paramsOf, searchParams, archiveBox, chooseArchive, setArchive, tabParts, paramField, changedCount, SEARCH_KEYS, charts: { bars, histogram } };
+  window.LabScreens.retest = { title: 'M2 retest – průchod historií', question: 'Co by M2 na retestu volume zóny udělal na všech dnech v historii?', standalone: true, render, sidebar, mount, refresh, onClick, onChange, onToggle, setParams, _state: st, answerList, occChart, paramsOf, searchParams, archiveBox, chooseArchive, setArchive, tabParts, paramField, changedCount, SEARCH_KEYS, charts: { bars, histogram } };
 })();

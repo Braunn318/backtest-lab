@@ -23,7 +23,7 @@ test('clean: výchozí M2 + OF, S1, 1:2, neznámé filtry pryč, rozsah se srovn
   assert.equal(c.strategy, 'm2of');
   assert.equal(c.stop, 'S1');
   assert.equal(c.target, 'r');
-  assert.deepEqual(c.ex, { slFix: 3, slOff: 1, slMin: 0, slMax: 0, tr: 2, slLevels: ['lta:LUDVIK', 'lta:NS / LTL', 'HVN', 'LVN'] });
+  assert.deepEqual(c.ex, { slFix: 3, slOff: 1, slMin: 0, slMax: 0, tr: 2, day: 'all', m2From: '15:30', tr1: 1, tr2: 2, dayMax: 3, slLevels: ['lta:LUDVIK', 'lta:NS / LTL', 'HVN', 'LVN'] });
   const old = ST.clean({ stop: 'S2', target: 'r1.5' });
   assert.deepEqual([old.stop, old.target, old.ex.slMax, old.ex.tr], ['S1', 'r', 4, 1.5], 'uložené z 0.5.212');
   assert.deepEqual(c.sp, { where: 'test', pattern: 'none', fill: 'rule', closePoc: 1, delta: 'any', deltaUnit: 'pct', deltaMin: 0, volK: 0, testMax: 10 });

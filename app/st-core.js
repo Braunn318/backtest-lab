@@ -43,7 +43,9 @@
     { key: 'D', label: 'D: Break IB se zavřením nad VPOC', sp: { where: 'after', pattern: 'ibc', fill: 'rule', closePoc: 1, delta: 'any', volK: 0 } },
     { key: 'DS', label: 'Break IB: stop nad inside barem', sp: { where: 'after', pattern: 'ib', closePoc: 0, delta: 'any', volK: 0 } },
     { key: 'E', label: 'E: pozdější svíčka zavře nad VPOC a otočí deltu', sp: { where: 'later', pattern: 'none', fill: 'rule', closePoc: 1, delta: 'flip', deltaMin: 0, volK: 0 } },
-    { key: 'P', label: 'P: limit na hranu M2 bez order flow', sp: { pattern: 'edge' } }
+    { key: 'P', label: 'P: limit na hranu M2 bez order flow', sp: { pattern: 'edge' } },
+    // KULDA M2 (Adam 22. 12.): limit tick před M2, SL tick za M2, sled dne (1:1, pak opačný směr 2:1, konec po SL, nejvýš 3).
+    { key: 'K', label: 'KULDA M2: limit tick před M2, střídání směru, konec po SL', sp: { pattern: 'edge' }, stop: 'S1', ex: { day: 'kulda', slOff: 1 }, data: { testTicks: 1, edgeOff: 1 } }
   ];
   // Používá se parametr při tomhle nastavení? (Skrytý se nezkouší v rozsazích a v okně se neukazuje.)
   function spActive(sp, key) {
@@ -52,7 +54,9 @@
     if (key === 'deltaUnit' || key === 'deltaMin') return sp.delta !== 'any';
     return true;
   }
-  const presetOf = sp => PRESETS.find(x => Object.entries(x.sp).every(([k, v]) => !spActive(sp, k) || sp[k] === v) && (x.key !== 'P' ? sp.pattern !== 'edge' : true));
+  // ex = nastavení SL a cíle: KULDA se od P liší jen sledem dne.
+  const presetOf = (sp, ex) => (sp.pattern === 'edge' && ex && ex.day === 'kulda' ? PRESETS.find(x => x.key === 'K')
+    : PRESETS.find(x => !x.ex && Object.entries(x.sp).every(([k, v]) => !spActive(sp, k) || sp[k] === v) && (x.key !== 'P' ? sp.pattern !== 'edge' : true)));
   const SIG_KEYS = STRATEGIES[0].params.map(f => f.key);
   // SL a cíl jako parametry; 0 u „nejmíň / nejvýš“ = vypnuto.
   const KINDS = D.LEVEL_KINDS, KIND_LABEL = Object.fromEntries(KINDS.map(k => [k, k.startsWith('lta:') ? 'LTA ' + k.slice(4) : { VPOC30: 'VPOC 30M', pVPOC30: 'VPOC 30M minulých dnů', pVPOC: 'VPOC minulých dnů', VA30: 'VA 30M', pVA: 'VA minulých dnů', HVN: 'HVN', pHVN: 'HVN minulých dnů', LVN: 'LVN', pLVN: 'LVN minulých dnů', VWAP: 'VWAP', VWAP1: 'VWAP ±1σ', VWAP2: 'VWAP ±2σ', VWAP3: 'VWAP ±3σ' }[k]]));
@@ -65,11 +69,19 @@
     { key: 'slOff', label: 'SL za hranou o (ticků)', type: 'num', def: 1, min: 0, max: 100, int: true, hint: 'Kolik ticků za M2 (nebo za testovací svíčkou) SL leží.' },
     { key: 'slMin', label: 'SL nejmíň (bodů, 0 = vypnuto)', type: 'num', def: 0, min: 0, max: 100, range: { from: 0, to: 6, step: 1 }, hint: 'Bližší SL se posune až sem. Obchod zůstane, jen má větší SL. Chceš-li obchody s malým SL vynechat, přidej filtr Velikost SL.' },
     { key: 'slMax', label: 'SL nejvýš (bodů, 0 = vypnuto)', type: 'num', def: 0, min: 0, max: 100, range: { from: 3, to: 8, step: 1 }, hint: 'Vzdálenější SL se zkrátí sem, může tedy ležet uvnitř M2.' },
-    { key: 'tr', label: 'Cíl (násobek R)', type: 'num', def: 2, min: 0.1, max: 50, range: { from: 1, to: 3, step: 0.5 } }
+    { key: 'tr', label: 'Cíl (násobek R)', type: 'num', def: 2, min: 0.1, max: 50, range: { from: 1, to: 3, step: 0.5 } },
+    { key: 'day', label: 'Obchody za den', type: 'choice', def: 'all', options: [['all', 'každý signál zvlášť'], ['kulda', 'sled KULDA: střídat směr, konec po SL']],
+      hint: 'Sled: první obchod dne s cílem 1, po zásahu cíle další jen v opačném směru s cílem 2, po prvním SL (nebo zavření v čase) den končí. Signál během otevřeného obchodu se přeskočí.' },
+    { key: 'm2From', label: 'M2 potvrzená od (Berlín)', type: 'time', def: '15:30', hint: 'Svíčka M2 může vzniknout dřív, potvrzení musí přijít až od tohoto času.' },
+    { key: 'tr1', label: 'Cíl 1. obchodu dne (R)', type: 'num', def: 1, min: 0.1, max: 50, range: { from: 1, to: 2, step: 0.5 } },
+    { key: 'tr2', label: 'Cíl dalších obchodů (R)', type: 'num', def: 2, min: 0.1, max: 50, range: { from: 1, to: 3, step: 0.5 } },
+    { key: 'dayMax', label: 'Nejvýš obchodů za den', type: 'num', def: 3, min: 1, max: 20, int: true, range: { from: 1, to: 4, step: 1 } }
   ];
   // Hladiny zapnuté v grafu (cfg.show); na výpočet nemají vliv.
   const SHOW_DEF = [...KINDS.filter(k => k.startsWith('lta:')), 'HVN', 'LVN', 'VWAP'];
-  const exitActive = (cfg, key) => (key === 'slLevels' ? cfg.stop === 'level' : key === 'slFix' ? cfg.stop === 'fix' : key === 'slOff' ? cfg.stop !== 'fix' : key === 'tr' ? cfg.target === 'r' : true);
+  const SEQ_KEYS = ['m2From', 'tr1', 'tr2', 'dayMax'];
+  const exitActive = (cfg, key) => (key === 'slLevels' ? cfg.stop === 'level' : key === 'slFix' ? cfg.stop === 'fix' : key === 'slOff' ? cfg.stop !== 'fix'
+    : key === 'tr' ? cfg.target === 'r' && cfg.ex.day !== 'kulda' : SEQ_KEYS.includes(key) ? cfg.ex.day === 'kulda' : true);
   // Podle čeho jde výsledek rozpadnout (rows v breakdown).
   const RISK_BANDS = [[0, 2], [2, 3], [3, 4], [4, 6], [6, 1000]];
 
@@ -486,7 +498,7 @@
       }
       if (!res) res = S.exitFast(d, p, en, sl, target);
       const price = v => (v === null ? null : v * (row.side === 'long' ? 1 : -1) * d.tick);
-      return { r: res.ticks / risk - p.feeUsd / (risk * d.tick * p.pointValue), risk: risk * d.tick, sl: price(sl), target: price(target), how: res.how, slT: sl, riskT: risk };
+      return { r: res.ticks / risk - p.feeUsd / (risk * d.tick * p.pointValue), risk: risk * d.tick, sl: price(sl), target: price(target), how: res.how, slT: sl, riskT: risk, at: res.at === undefined ? null : res.at };
     };
     // Největší pohyb ve směru a proti (v R) do SL nebo konce dne, stejně jako LabRetestSim.simulate.
     simulate.excursion = (row, t) => {
@@ -505,6 +517,32 @@
     const best = new Map(), key = t => t.row.day + t.row.side + t.row.sig.t, m2 = t => (t.row.t ? t.row.t.m2 : 0);
     for (const t of list) { const b = best.get(key(t)); if (!b || m2(t) > m2(b)) best.set(key(t), t); }
     return list.filter(t => best.get(key(t)) === t);
+  }
+
+  // Sled dne KULDA nad obchody po filtrech (cíl tr1) – tr2 = obchod téhož řádku s cílem tr2. Svíčky dne jsou indexy v ohlc dne
+  // (row.x.fill = vstup, t.at = svíčka výstupu). Signál během otevřeného obchodu i ve stejném směru jako minulý obchod se přeskočí.
+  function kuldaSeq(list, tr2, ex) {
+    const from = minutesOf(ex.m2From), byDay = new Map(), out = [];
+    for (const t of list) {
+      const c = t.row.t && t.row.t.confirm;
+      if (!c || berlinMinute(c) < from || !t.row.x) continue;
+      if (!byDay.has(t.row.day)) byDay.set(t.row.day, []);
+      byDay.get(t.row.day).push(t);
+    }
+    for (const day of [...byDay.keys()].sort()) {
+      const ts = byDay.get(day).sort((a, b) => a.row.x.fill - b.row.x.fill || a.row.en.t - b.row.en.t);
+      let busy = -1, last = null, n = 0;
+      for (const t of ts) {
+        if (n >= ex.dayMax) break;
+        if (t.row.x.fill <= busy || t.row.side === last) continue;
+        const x = n ? tr2(t.row) : t;
+        if (!x) continue;
+        out.push(n ? x : t);
+        n++; busy = x.at === null ? Infinity : x.at; last = t.row.side;
+        if (x.how !== 'target') break;
+      }
+    }
+    return out.sort((a, b) => a.di - b.di || a.row.x.fill - b.row.x.fill);
   }
 
   // Výsledky pro poslední SL a cíl: kombinace, které mění jen signál nebo filtry, je nepočítají znovu.
@@ -537,7 +575,11 @@
   }
 
   function evaluate(rows, ema, cfg, opts, finalOnly) {
-    const tradeOf = (opts.trades || tradeStore(opts.simulate))(cfg);
+    const seq = cfg.ex.day === 'kulda';
+    const cfg1 = seq ? { ...cfg, target: 'r', ex: { ...cfg.ex, tr: cfg.ex.tr1 } } : cfg;
+    const tradeOf = (opts.trades || tradeStore(opts.simulate))(cfg1);
+    const tr2Of = seq ? (opts.trades2 || tradeStore(opts.simulate))({ ...cfg1, ex: { ...cfg1.ex, tr: cfg.ex.tr2 } }) : null;
+    const daySeq = list => (seq ? kuldaSeq(list, tr2Of, cfg.ex) : list);
     const signals = signalsOf(rows, cfg.sp, opts.sigCache);
     const tradesOf = list => list.map(tradeOf).filter(Boolean);
     const statsOf = list => {
@@ -545,14 +587,14 @@
       return { all: E.statsOf(list, opts.dayCount), is: E.statsOf(a, opts.split), oos: E.statsOf(b, opts.dayCount - opts.split) };
     };
     // base zůstává se všemi M2 (filtr může vybrat jen jednu z nich), sloučení až po filtrech.
-    const apply = (list, filters) => oneTrade(list.filter(t => passesAll(filters, t.row, ema, opts.tick, t)));
+    const apply = (list, filters) => daySeq(oneTrade(list.filter(t => passesAll(filters, t.row, ema, opts.tick, t))));
     if (finalOnly) {
       const onTrade = x => x.type === 'risk' || x.type === 'behind', risk = cfg.filters.filter(onTrade), other = cfg.filters.filter(x => !onTrade(x));
       return { stats: statsOf(apply(tradesOf(signals.filter(row => passesAll(other, row, ema, opts.tick))), risk)) };
     }
     const base = tradesOf(signals);
     const final = apply(base, cfg.filters);
-    return { base, final, tick: opts.tick, skipped: signals.length - base.length, stats: statsOf(final), baseStats: statsOf(oneTrade(base)), statsOf, apply };
+    return { base, final, tick: opts.tick, skipped: signals.length - base.length, stats: statsOf(final), baseStats: statsOf(daySeq(oneTrade(base))), statsOf, apply };
   }
 
   // tried > 1 = kombinace je vybraná podle výběru, jeho čísla jsou tedy nadsazená:
@@ -637,7 +679,7 @@
   function* runSteps(rows, ema, cfgIn, optsIn) {
     const cache = optsIn.cache || {};
     if (!cache.sig) cache.sig = new Map();
-    const cfg = clean(cfgIn), opts = { ...optsIn, trades: tradeStore(optsIn.simulate), sigCache: cache.sig };
+    const cfg = clean(cfgIn), opts = { ...optsIn, trades: tradeStore(optsIn.simulate), trades2: tradeStore(optsIn.simulate), sigCache: cache.sig };
     const cb = combos(cfg);
     if (cb.error) return { ok: false, error: cb.error };
     const gridKey = JSON.stringify({ ...cfg, by: null, show: null });
@@ -672,8 +714,8 @@
     let bd;
     if (dcfg.by === 'entry' || dcfg.by === 'stop') {
       const final = new Set(ev.final.map(t => t.row.idx + '|' + t.row.sig.t));
-      const now = presetOf(dcfg.sp);
-      const variants = dcfg.by === 'entry' ? PRESETS.map(x => ({ label: x.label, cfg: { ...dcfg, sp: { ...dcfg.sp, ...x.sp } }, use: { sp: x.sp }, current: !!now && now.key === x.key }))
+      const now = presetOf(dcfg.sp, dcfg.ex);
+      const variants = dcfg.by === 'entry' ? PRESETS.filter(x => !x.ex).map(x => ({ label: x.label, cfg: { ...dcfg, sp: { ...dcfg.sp, ...x.sp } }, use: { sp: x.sp }, current: !!now && (now.key === x.key || (now.key === 'K' && x.key === 'P')) }))
         : STOPS.map(([k, l]) => ({ label: l, cfg: { ...dcfg, stop: k }, use: { stop: k }, current: dcfg.stop === k }));
       bd = { by: dcfg.by, rows: variants.map(x => {
         const e = evaluate(rows, ema, x.cfg, opts);
@@ -685,7 +727,7 @@
       weeks, months: E.groupBy(ev.final, t => t.row.day.slice(0, 7)), contrast: E.weekContrast(ev.final, weeks),
       mfe: exc.length ? E.histogram(exc.map(x => x.mfe), 0.5, 4) : null, mae: exc.length ? E.histogram(exc.map(x => x.mae), 0.1, 1) : null
     };
-    const preset = presetOf(dcfg.sp);
+    const preset = presetOf(dcfg.sp, dcfg.ex);
     return {
       ok: true, cfg, pick, pickFallback: !best, dims: cb.dims.map(d => ({ label: d.label, vals: d.vals })), grid, preset: preset ? preset.key : null,
       verdict, skipped: ev.skipped, stats: ev.stats, baseStats: ev.baseStats, steps, equity, breakdown: bd, detail,

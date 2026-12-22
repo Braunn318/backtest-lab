@@ -488,11 +488,11 @@
       const free = p.needZone === false, zones = free ? levelsNear(d, m, p) : zonesFor(d, m, p);
       if (!free && !zones.length) continue;
       stats.withZone++;
-      const L = d.l[m.m2], H = d.h[m.m2];
+      const L = d.l[m.m2], H = d.h[m.m2], HT = H + (p.testTicks || 0);
       let outside = true, end = d.to, broken = false, since = m.confirm;
       const tests = [];
       for (let k = m.confirm + 1; k <= d.to; k++) {
-        if (d.l[k] > H) outside = true;
+        if (d.l[k] > HT) outside = true;
         else if (outside) {
           let top = -Infinity;
           for (let x = since; x < k; x++) top = Math.max(top, d.h[x]);

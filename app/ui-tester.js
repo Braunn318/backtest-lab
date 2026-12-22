@@ -92,18 +92,18 @@
   }
 
   function signalGroup(views, cfg) {
-    const s = ST.strategyOf(cfg.strategy), preset = ST.presetOf(cfg.sp);
+    const s = ST.strategyOf(cfg.strategy), preset = ST.presetOf(cfg.sp, cfg.ex);
     const fields = s.params.filter(f => ST.spActive(cfg.sp, f.key)).map(f => field(f, cfg.sp[f.key], ['sp', f.key])).join('');
     const presets = `<label class="st-field wide"><span class="st-label">Předvolba (dřívější vstupy M2 retestu)</span><select data-st-preset>${preset ? '' : '<option value="" selected>vlastní podmínky</option>'}${ST.PRESETS.map(x => `<option value="${x.key}"${preset && preset.key === x.key ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label>`;
     return group('signal', 'Signál', esc(preset ? preset.label.split(':')[0] : 'vlastní'), `<div class="st-grid">${presets}${fields}</div>
-      ${cfg.sp.where === 'test' && (cfg.sp.pattern === 'ib' || cfg.sp.pattern === 'ibc') ? '<p class="hint"><b>Break IB nikdy není testovací svíčka: s „jen testovací svíčka“ nevznikne žádný signál.</b></p>' : ''}${cfg.sp.pattern === 'edge' ? '' : `<div class="st-grid">${rtFields(views, ['signalRule', ...(cfg.sp.pattern !== 'ib' && cfg.sp.fill === 'rule' ? ['limitOffset', 'limitFill'] : [])])}</div>`}
+      ${cfg.sp.where === 'test' && (cfg.sp.pattern === 'ib' || cfg.sp.pattern === 'ibc') ? '<p class="hint"><b>Break IB nikdy není testovací svíčka: s „jen testovací svíčka“ nevznikne žádný signál.</b></p>' : ''}${cfg.sp.pattern === 'edge' ? `<div class="st-grid">${rtFields(views, ['edgeOff', 'testTicks', 'limitFill'])}</div>` : `<div class="st-grid">${rtFields(views, ['signalRule', ...(cfg.sp.pattern !== 'ib' && cfg.sp.fill === 'rule' ? ['limitOffset', 'limitFill'] : [])])}</div>`}
       <p class="hint">${esc(s.desc)} U čísel můžeš přepnout na rozsah, tester pak projde všechny hodnoty (záložka Rozsahy).</p>`);
   }
 
   function exitGroup(views, cfg) {
     const exit = keys => ST.EXIT.filter(f => keys.includes(f.key) && ST.exitActive(cfg, f.key)).map(f => field(f, cfg.ex[f.key], ['ex', f.key])).join('');
     const { slMin, slMax } = cfg.ex, clash = !ST.isRange(slMin) && !ST.isRange(slMax) && slMax > 0 && slMin > slMax;
-    return group('exit', 'SL a cíl', '', `<div class="st-grid">${choiceField({ label: 'Stop loss' }, cfg.stop, ['stop'], ST.STOPS)}${exit(['slLevels', 'slFix', 'slOff', 'slMin', 'slMax'])}${choiceField({ label: 'Cíl' }, cfg.target, ['target'], ST.TARGETS)}${exit(['tr'])}${rtFields(views, ['minRiskTicks'])}</div>
+    return group('exit', 'SL a cíl', '', `<div class="st-grid">${choiceField({ label: 'Stop loss' }, cfg.stop, ['stop'], ST.STOPS)}${exit(['slLevels', 'slFix', 'slOff', 'slMin', 'slMax'])}${cfg.ex.day === 'kulda' ? '' : choiceField({ label: 'Cíl' }, cfg.target, ['target'], ST.TARGETS)}${exit(['tr', 'day', 'm2From', 'tr1', 'tr2', 'dayMax'])}${rtFields(views, ['minRiskTicks'])}</div>
       ${clash ? '<p class="hint"><b>SL nejmíň je větší než SL nejvýš, platí SL nejvýš.</b></p>' : ''}${cfg.stop === 'S3' && cfg.sp.pattern === 'edge' ? '<p class="hint"><b>Limit na hranu M2 se naplní uvnitř testovací svíčky, SL pod její low proto nejde.</b></p>' : ''}`);
   }
 
@@ -489,10 +489,20 @@
     if (t.dataset && t.dataset.stPreset !== undefined) {
       const x = ST.PRESETS.find(p => p.key === t.value);
       if (!x) return true;
-      const cfg = cfgOf(api.views);
+      const cfg = cfgOf(api.views), was = ST.presetOf(cfg.sp, cfg.ex), wasK = !!was && was.key === 'K';
       cfg.sp = { ...cfg.sp, ...x.sp };
+      cfg.ex = { ...cfg.ex, day: 'all', ...(x.ex || {}) };
+      if (x.stop) cfg.stop = x.stop;
+      // KULDA obchoduje celou US seanci: obchodní hodiny 15:30–22:00 (dají se změnit ve Filtrech).
+      if (x.key === 'K') for (const f of cfg.filters) if (f.type === 'time' && f.from === '15:30') f.to = '22:00';
+      if (wasK && x.key !== 'K') for (const f of cfg.filters) if (f.type === 'time' && f.from === '15:30' && f.to === '22:00') f.to = '17:00';
       save(api, ST.clean(cfg));
-      api.render(); compute(api);
+      // Data: KULDA bere test už tick nad M2 a limit tick před ní, ostatní předvolby hranu M2.
+      // Hodnoty KULDA se vrátí na 0 jen při odchodu z KULDA, ručně nastavené jinak zůstanou.
+      const p = retestParams(api.views), want = x.data || (wasK ? { testTicks: 0, edgeOff: 0 } : {});
+      const patch = Object.fromEntries(Object.entries(want).filter(([k, v]) => Number(p[k] || 0) !== v));
+      if (Object.keys(patch).length) R().setParams(api, patch);
+      else { api.render(); compute(api); }
       return true;
     }
     if (t.dataset && t.dataset.stAdd !== undefined) {

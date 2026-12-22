@@ -1,3 +1,9 @@
+## 0.5.219 - 2026-12-22
+- Zóny v grafu: tabulka 1min svíček ±10 minut kolem času „stav v“ (Open, High, Low, Close, objem, delta, VPOC, kontrakt) přesně ze souboru dne,
+  k ručnímu porovnání se stejnou minutou v NT8. Při shodě objemu ukáže všechny VPOC ceny (long bere vyšší, short nižší).
+- Den s neúplnými ticky řekne, do kdy ticky sahají. Tooltip svíčky v grafu má objem, deltu a VPOC.
+- Testy: 356.
+
 ## 0.5.218 - 2026-12-22
 - Tab Strategie: nastavení je kompaktní panel nahoře. Lišta skupin (Data, M2 a hladiny, Signál, SL a cíl, Filtry, Náklady) je přímo nad volbami
   a vidět jsou volby jen vybrané skupiny. Menší písmo a pole, výsledky hned pod tím přes celou šířku.

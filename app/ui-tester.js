@@ -187,6 +187,21 @@
     const rows = z.levels.filter(x => show.includes(x.kind)).sort((a, b) => b.hi - a.hi).map(x => `<tr><td class="zc-${ZC.cls(x.kind)}"><span class="zc-legend" style="display:inline;margin:0"><i></i></span>${esc(ST.KIND_LABEL[x.kind])}</td><td>${esc(ZC.nameOf(x))}</td><td class="num mono">${price(x.lo)}</td><td class="num mono">${price(x.hi)}</td><td class="num">${num(Math.round((x.hi - x.lo) * 100) / 100)}</td></tr>`).join('');
     return `<details><summary>Tabulka hladin s cenami</summary><div class="table-scroll rt-list"><table class="items"><thead><tr><th>Druh</th><th>Název</th><th class="num">Od</th><th class="num">Do</th><th class="num">Šířka (b)</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
   }
+  // Svíčky kolem zvoleného času s objemem, deltou a VPOC: přesně čísla ze souboru dne, k porovnání se stejnou minutou v NT8.
+  function candleTable(d, at) {
+    const [h, m] = at.split(':').map(Number);
+    let dayMs = RD.zoned(d.day, at, 'Europe/Berlin');
+    // Seance začíná večer předchozího dne: čas za koncem dne patří k předchozímu večeru.
+    if (d.bars.length && dayMs > d.bars[d.bars.length - 1][0]) dayMs -= 86400000;
+    const list = d.bars.filter(b => b[0] > dayMs - 10 * 60000 && b[0] <= dayMs + 10 * 60000);
+    if (!list.length || Number.isNaN(h + m)) return '';
+    const hhmm = t => new Date(t).toLocaleTimeString('cs-CZ', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
+    const rows = list.map(b => `<tr class="${b[0] === dayMs ? 'hl' : ''}"><td class="mono">${hhmm(b[0])}</td><td class="num mono">${price(b[1])}</td><td class="num mono">${price(b[2])}</td><td class="num mono">${price(b[3])}</td><td class="num mono">${price(b[4])}</td><td class="num">${b[5] === undefined ? '—' : b[5]}</td><td class="num ${b[6] > 0 ? 'pos' : b[6] < 0 ? 'neg' : ''}">${b[6] === null || b[6] === undefined ? '<span class="muted">bez ticků</span>' : b[6]}</td><td class="num mono">${b[7] === null || b[7] === undefined ? '—' : [].concat(b[7]).map(price).join(' / ')}</td></tr>`).join('');
+    const miss = list.filter(b => b[6] === null).length;
+    return `<details class="sg-sub" open><summary>Svíčky ${esc(hhmm(list[0][0]))}–${esc(hhmm(list[list.length - 1][0]))} pro porovnání s NT8 (${esc(d.instrument || d.contract)}, 1 minuta)</summary><div class="table-scroll rt-list"><table class="items"><thead><tr><th>Konec svíčky</th><th class="num">Open</th><th class="num">High</th><th class="num">Low</th><th class="num">Close</th><th class="num">Objem</th><th class="num">Delta</th><th class="num">VPOC</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="hint">Čas je konec svíčky v Berlíně, stejně jako u svíčky v NT8. Objem, delta a VPOC jsou přesně jak je konektor spočítal z ticků NT8, VPOC = cena s největším objemem ve svíčce; při shodě objemu je cen víc a long bere vyšší, short nižší.${miss ? ` ${miss} svíček nemá ticky, delta a VPOC u nich nejsou a podmínky na ně nikdy neprojdou.` : ''} Čas „stav v“ v hlavičce posune výřez.</p></details>`;
+  }
+
   // Den v grafu se vším, s čím test počítá.
   function zonesCard(cfg) {
     const z = st.zones, days = st.info && st.info.days;
@@ -199,7 +214,8 @@
         <select data-st="zday|v">${[...days].reverse().map(x => `<option value="${x}"${x === z.day ? ' selected' : ''}>${esc(czDate(x))}</option>`).join('')}</select>${step(1, '›')}
         <label>stav v <input type="time" data-st="zat|v" value="${esc(z.at)}"></label>${zoomBox()}<span style="margin-left:auto"><a href="#" class="goto" data-st-act="zones-close">zavřít</a></span></div>
       ${z.error ? `<p class="error">${esc(z.error)}</p>` : !d ? '<p class="muted">Načítám den…</p>' : `${legend(d.levels, cfg.show)}${ZC.svg({ bars: d.bars.filter(b => b[0] > from && b[0] <= to), tick: d.tick, levels: d.levels, show: cfg.show, zoom: st.zoom })}
-      <p class="hint">${ltaSource(d)} Kontrakt ${esc(d.contract)}. HVN, LVN, VPOC a VA jsou spočítané z objemu do konce svíčky ${esc(new Date(d.at).toLocaleTimeString('cs-CZ', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' }))}, stejně je v tu chvíli zná test. Čára bez rozsahu (Gamma, LTL…) je nakreslená s tolerancí LTA čáry ze skupiny M2 a hladiny.</p>${levelTable(d, cfg.show)}`}</div>`;
+      ${candleTable(d, z.at)}
+      <p class="hint">${ltaSource(d)} Kontrakt ${esc(d.instrument || d.contract)}.${d.ticksComplete ? '' : ` <b>Konektor u tohoto dne hlásí neúplná ticková data${d.ticksUntil ? `, ticky jen do ${new Date(d.ticksUntil).toLocaleTimeString('cs-CZ', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' })} (Berlín)` : ''}.</b>`} HVN, LVN, VPOC a VA jsou spočítané z objemu do konce svíčky ${esc(new Date(d.at).toLocaleTimeString('cs-CZ', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' }))}, stejně je v tu chvíli zná test. Čára bez rozsahu (Gamma, LTL…) je nakreslená s tolerancí LTA čáry ze skupiny M2 a hladiny.</p>${levelTable(d, cfg.show)}`}</div>`;
   }
 
   // ------------------------------------------------------------- výsledek

@@ -205,3 +205,9 @@ budeme přidávat postupně.“
   1280 × 800 se zoomem 125 % i 1920 × 1080 bez přetečení. Opraveno: změna parametru, který znovu načítá data (i Limit nad VPOC ve Signálu),
   odscrollovala nahoru (teď se výsledek při načítání jen zešedne a pozice se vrátí, ověřeno 700 → 700 px); dvě tlačítka „Načíst znovu“
   (panel teď „Načíst data znovu“); uříznuté texty voleb. Přepnutí na kratší záložku výsledků okno přirozeně zkrátí, to zůstává.
+
+## Dávka 0.5.219 (22. 12. 2026) – ruční ověření svíček proti NT8
+- Adam 22. 12.: „U starších dnů mi nepřijde, že je to spolehlivé. … Potřebuju to nějak manuálně ověřit. Jde to nějak jednoduše?“
+- Hotovo: tabulka svíček ±10 min v Zónách v grafu (čísla přímo ze souboru dne), kontrakt, do kdy sahají ticky.
+- Kontrola: čísla bez přepočtu, čas v Berlíně přes změny času OK. Opraveno: VPOC při shodě všechny ceny, ticksUntil v upozornění,
+  večerní minuty u dnů se začátkem 23:00 v tabulce. Graf „stav v“ pro ně zůstává (známé, CLAUDE.md).

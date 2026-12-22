@@ -224,7 +224,10 @@ function testerDay(key, day, at) {
     n = n < 0 ? d.n - 1 : Math.max(0, n - 1);
     const v = RD.ltaAt(d.lta, d.end[n]);
     return {
-      ok: true, day, tick: d.tick, contract: d.contract, at: d.end[n], bars: file.bars.map(b => [Date.parse(b.t), b.o, b.h, b.l, b.c]),
+      // Svíčka = [konec, O, H, L, C, objem, delta, VPOC] přesně jak je v souboru dne (null = minuta bez ticků), pro ruční srovnání s NT8.
+      ok: true, day, tick: d.tick, contract: d.contract, instrument: file.instrumentFull || d.contract, ticksComplete: file.ticksComplete !== false, at: d.end[n],
+      bars: file.bars.map(b => [Date.parse(b.t), b.o, b.h, b.l, b.c, b.v, b.delta === undefined ? null : b.delta, b.vpoc && b.vpoc.length ? b.vpoc : null]),
+      ticksUntil: file.ticksComplete === false && file.ticksUntil ? Date.parse(file.ticksUntil) : null,
       levels: RD.levelsAt(d, n, p).map(z => ({ ...z, lo: z.lo * d.tick, hi: z.hi * d.tick })),
       ltaFrom: !v ? null : { journal: held.files[i].lta && !(file.lta.versions.filter(x => Date.parse(x.from) <= d.end[n]).pop() || {}).fill ? v.from : null, files: file.lta.from || [], published: file.lta.published || null }
     };

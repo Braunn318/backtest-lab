@@ -45,7 +45,7 @@
     }).join('');
     const candles = list.map((b, i) => {
       const up = b[4] >= b[1], a = y(Math.max(b[1], b[4])), c = y(Math.min(b[1], b[4]));
-      return `<g class="zc-bar ${up ? 'up' : 'down'}"><line x1="${f(x(i))}" x2="${f(x(i))}" y1="${f(y(b[2]))}" y2="${f(y(b[3]))}"/><rect x="${f(x(i) - cw * 0.35)}" y="${f(a)}" width="${f(cw * 0.7)}" height="${f(Math.max(1, c - a))}"/><title>${hhmm(b[0])} O ${price(b[1])} H ${price(b[2])} L ${price(b[3])} C ${price(b[4])}</title></g>`;
+      return `<g class="zc-bar ${up ? 'up' : 'down'}"><line x1="${f(x(i))}" x2="${f(x(i))}" y1="${f(y(b[2]))}" y2="${f(y(b[3]))}"/><rect x="${f(x(i) - cw * 0.35)}" y="${f(a)}" width="${f(cw * 0.7)}" height="${f(Math.max(1, c - a))}"/><title>${hhmm(b[0])} O ${price(b[1])} H ${price(b[2])} L ${price(b[3])} C ${price(b[4])}${b.length > 5 ? ` · objem ${b[5]} · delta ${b[6] === null ? 'bez ticků' : b[6]} · VPOC ${b[7] === null ? '—' : [].concat(b[7]).map(price).join(' / ')}` : ''}</title></g>`;
     }).join('');
     const every = [15, 30, 60, 120].find(m => m * cw >= 52) || 240;
     const times = list.map((b, i) => ((b[0] / 60000) % every === 0 ? `<text x="${f(x(i))}" y="${H - 6}" class="ch-lab">${hhmm(b[0])}</text>` : '')).join('');

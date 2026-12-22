@@ -326,6 +326,9 @@ customDataDir deníku; Lab 0.5.203):
 
 - 0.5.218 (22. 12.): kompaktní nastavení tabu Strategie (lišta skupin nad volbami, st.group), okno drží pozici po změně (ui.js lastStandalone).
   Adam: „Potřebuju kompaktnější menu. Nejlépe přímo nad volbami. Celé to zmenšit.“ + skákání okna po změně hodnoty.
+- 0.5.219 (22. 12.): tabulka svíček pro ruční porovnání s NT8 (testerDay bars = [konec, O, H, L, C, v, delta, vpoc[]], ticksUntil).
+  Delta v konektoru = tick rule jako LTA footprint, ne bid/ask Volumetric. Kvalita ES 22. 12.: 413 dnů, 371 použitých, díry hlavně 6–7/2026.
+  Známé: „stav v“ v grafu dne se začátkem 23:00 předchozího večera (27. 3., 26. 10., 30. 10. 2026) neumí večerní minuty; tabulka ano.
 
 ## Srozumitelnost (docs/ZADANI_LAB_SROZUMITELNOST.md, 0.5.204, 6. 12.)
 - „Dopad“ zrušen (nedával smysl: zisková skupina mezi ztrátami, číslo větší než celý výsledek). NEVRACET.

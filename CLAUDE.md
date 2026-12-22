@@ -322,7 +322,7 @@ customDataDir deníku; Lab 0.5.203):
 - 0.5.215 (21. 12.): vydané zóny jen pro svůj den (LX.publishedForDay, MAX_BACK 0), VWAP ±1–3σ jako hladiny. 349 testů. Vydáno 21. 12. jako v0.5.215-test; čeká na ověření.
   Adam: „Zóny, které jsou vydané pro nějaký den, platí jen pro ten daný den.“ Profilové hladiny minulých dnů (pVPOC…) se toho netýkají.
 
-- 0.5.217 (22. 12.): jeden tab Strategie (viz Strategy tester níž), signál z podmínek. 356 testů. Čeká na Adamovo ok ke snímkům a vydání.
+- 0.5.217 (22. 12.): jeden tab Strategie (viz Strategy tester níž), signál z podmínek. 356 testů. Adam snímky schválil („Dobré to je.“), vydáno 22. 12. jako v0.5.217-test; čeká na ověření.
 
 ## Srozumitelnost (docs/ZADANI_LAB_SROZUMITELNOST.md, 0.5.204, 6. 12.)
 - „Dopad“ zrušen (nedával smysl: zisková skupina mezi ztrátami, číslo větší než celý výsledek). NEVRACET.

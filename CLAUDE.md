@@ -344,6 +344,9 @@ customDataDir deníku; Lab 0.5.203):
   Adam: „Přidej Risk management, co už v Labu máme. Limit trades na den, max SL za sebou atd.“ Hledání/Citlivost jsou M2 retest, risk tam není.
 - 0.5.225 (23. 12.): ui.js vrací posuvné boxy s data-scroll podle klíče (graf nad seznamem měnil počet boxů → seznam na 0);
   seznam obchodů testeru data-scroll="st-trades", st.last + tr.last zvýrazní poslední otevřený obchod. Adam: „vyscrolluje nahoru a já pak nevím, kde jsem skončil“.
+- 0.5.226 (23. 12.): KULDA ex.m2Src us/eu/asia + euFrom/asiaFrom; kuldaOk (vstup ≥ m2From, M2 z EU/Asie jen s 1. testem v US podle
+  firstTestOf = řádky testNo 1) běží v apply PŘED oneTrade. Rozpad u K: řádek P s testMax K. Data od 00:00 vyřadí dny (bez 30min svíček před oknem).
+  ES: data 08–22 us 579 −0,24 / eu 539 −0,42 R/obch.; 00:30–22 us 558 −0,23 / eu 518 −0,42 / asia 512 −0,44.
 
 ## Srozumitelnost (docs/ZADANI_LAB_SROZUMITELNOST.md, 0.5.204, 6. 12.)
 - „Dopad“ zrušen (nedával smysl: zisková skupina mezi ztrátami, číslo větší než celý výsledek). NEVRACET.

@@ -1,3 +1,9 @@
+## 0.5.226 - 2026-12-23
+- KULDA M2: nová volba „Které M2 brát“. Jen potvrzené v US seanci (jako dosud), i netestované z EU seance, nebo i netestované z EU a Asie. Netestovaná = cena ji do začátku US seance neotestovala, vstup je vždy až v US. Začátky seancí jdou změnit (EU 08:00, Asie 00:00).
+- Pro Asii načti data od 00:30. Od 00:00 nejsou před oknem 30min svíčky a dny vypadnou.
+- Rozpad podle vstupu u KULDA: řádek P teď počítá s testy jako K, rovná se výsledku a „Použít“ K nepřepne.
+- Testy: 362.
+
 ## 0.5.225 - 2026-12-23
 - Strategy tester, Obchody a graf: otevření a zavření grafu už neposune seznam obchodů na začátek. Seznam drží místo, kde jsi byl.
 - Otevřený obchod zůstane v seznamu zvýrazněný i po „zavřít graf“.

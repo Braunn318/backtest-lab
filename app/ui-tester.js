@@ -109,7 +109,7 @@
   function exitGroup(views, cfg) {
     const exit = keys => ST.EXIT.filter(f => keys.includes(f.key) && ST.exitActive(cfg, f.key)).map(f => field(f, cfg.ex[f.key], ['ex', f.key])).join('');
     const { slMin, slMax } = cfg.ex, clash = !ST.isRange(slMin) && !ST.isRange(slMax) && slMax > 0 && slMin > slMax;
-    return group('exit', 'SL a cíl', '', `<div class="st-grid">${choiceField({ label: 'Stop loss' }, cfg.stop, ['stop'], ST.STOPS)}${exit(['slLevels', 'slFix', 'slOff', 'slMin', 'slMax'])}${cfg.ex.day === 'kulda' ? '' : choiceField({ label: 'Cíl' }, cfg.target, ['target'], ST.TARGETS)}${exit(['tr', 'day', 'm2From', 'tr1', 'tr2', 'dayMax'])}${rtFields(views, ['minRiskTicks'])}</div>
+    return group('exit', 'SL a cíl', '', `<div class="st-grid">${choiceField({ label: 'Stop loss' }, cfg.stop, ['stop'], ST.STOPS)}${exit(['slLevels', 'slFix', 'slOff', 'slMin', 'slMax'])}${cfg.ex.day === 'kulda' ? '' : choiceField({ label: 'Cíl' }, cfg.target, ['target'], ST.TARGETS)}${exit(['tr', 'day', 'm2From', 'm2Src', 'euFrom', 'asiaFrom', 'tr1', 'tr2', 'dayMax'])}${rtFields(views, ['minRiskTicks'])}</div>
       ${clash ? '<p class="hint"><b>SL nejmíň je větší než SL nejvýš, platí SL nejvýš.</b></p>' : ''}${cfg.stop === 'S3' && cfg.sp.pattern === 'edge' ? '<p class="hint"><b>Limit na hranu M2 se naplní uvnitř testovací svíčky, SL pod její low proto nejde.</b></p>' : ''}`);
   }
 

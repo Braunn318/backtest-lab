@@ -250,3 +250,8 @@ budeme přidávat postupně.“
 - Adam 22. 12.: „Když otevřu obchod a graf z výběru, tak se to vyscrolluje nahoru a já pak nevím, kde jsem skončil.“
 - Příčina: graf přidá nad seznam další posuvné boxy, obnova pozice v ui.js párovala boxy podle pořadí a při jiném počtu je vynechala.
 - Electron, ES červen–září: stará verze seznam 1500 → 0 po otevření grafu, nová 1500 → 1500 po otevření i zavření.
+
+## Dávka 0.5.226 (23. 12. 2026) – KULDA M2 z EU a Asie
+- Adam 22. 12.: „přidal variantu brát i netestované M2 z EU a případně i z Asie. Brát je v potaz.“ Hranice seancí navrhl koordinátor (EU 08:00, Asie 00:00), měnitelné.
+- Kontrola: us beze změny (579), nález „oneTrade před výběrem zdroje ztrácí platné starší M2“ opraven, nezávislý výpočet sedí (eu 539, 00:30: eu 518, asia 512).
+- Výsledek ES: EU a Asie KULDU zhoršují (−0,42 až −0,44 proti −0,23 až −0,24 R/obch.), ve starších i novějších dnech.

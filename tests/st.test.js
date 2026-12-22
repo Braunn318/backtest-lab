@@ -23,7 +23,7 @@ test('clean: výchozí M2 + OF, S1, 1:2, neznámé filtry pryč, rozsah se srovn
   assert.equal(c.strategy, 'm2of');
   assert.equal(c.stop, 'S1');
   assert.equal(c.target, 'r');
-  assert.deepEqual(c.ex, { slFix: 3, slOff: 1, slMin: 0, slMax: 0, tr: 2, day: 'all', m2From: '15:30', tr1: 1, tr2: 2, dayMax: 3, slLevels: ['lta:LUDVIK', 'lta:NS / LTL', 'HVN', 'LVN'] });
+  assert.deepEqual(c.ex, { slFix: 3, slOff: 1, slMin: 0, slMax: 0, tr: 2, day: 'all', m2From: '15:30', m2Src: 'us', euFrom: '08:00', asiaFrom: '00:00', tr1: 1, tr2: 2, dayMax: 3, slLevels: ['lta:LUDVIK', 'lta:NS / LTL', 'HVN', 'LVN'] });
   const old = ST.clean({ stop: 'S2', target: 'r1.5' });
   assert.deepEqual([old.stop, old.target, old.ex.slMax, old.ex.tr], ['S1', 'r', 4, 1.5], 'uložené z 0.5.212');
   assert.deepEqual(c.sp, { where: 'test', pattern: 'none', fill: 'rule', closePoc: 1, delta: 'any', deltaUnit: 'pct', deltaMin: 0, volK: 0, testMax: 1, entryMax: 4, sigBars: 0 });
@@ -357,4 +357,20 @@ test('0.5.224: risk management dne v testeru', () => {
   assert.equal(c.risk.maxTrades, 3); assert.equal(c.risk.dailyLoss, 0); assert.equal(c.risk.one, 'no');
   const cb = ST.combos(ST.clean({ risk: { maxTrades: { from: 1, to: 3, step: 1 } } }));
   assert.equal(cb.total, 3); assert.deepEqual(cb.list.map(x => x.risk.maxTrades), [1, 2, 3]);
+});
+
+test('0.5.226: KULDA bere i netestované M2 z EU / Asie, vstup jen v US', () => {
+  const D = require('../app/retest-detect.js');
+  const at = hm => D.zoned('2026-03-02', hm, 'Europe/Berlin');
+  // M2 potvrzená v 10:00 (EU), 1. test 15:40 → netestovaná; druhá M2 z 10:00 testovaná už ve 12:00 (1. test), další test 15:45.
+  const row = (side, m2, conf, test, testNo, fill) => ({ day: '2026-03-02', side, testNo, t: { m2: at(m2), confirm: at(conf), test: at(test) }, x: { fill }, en: { t: at(fill === 1 ? '15:41' : '15:46') } });
+  const a = row('long', '09:55', '10:00', '15:40', 1, 1), b = row('short', '09:50', '10:00', '15:45', 2, 2), b1 = row('short', '09:50', '10:00', '12:00', 1, 0);
+  const T = r => ({ di: 0, row: r, r: 1, how: 'target', at: 99 });
+  const ft = ST.firstTestOf([a, b, b1]);
+  const ex = m2Src => ({ m2From: '15:30', m2Src, euFrom: '08:00', asiaFrom: '00:00', dayMax: 3 });
+  assert.equal(ST.kuldaSeq([T(a), T(b)], r => T(r), ex('us'), ft).length, 0, 'US: obě potvrzené před 15:30 → nic');
+  const eu = ST.kuldaSeq([T(a), T(b)], r => T(r), ex('eu'), ft);
+  assert.equal(eu.length, 1); assert.equal(eu[0].row.side, 'long', 'short M2 byla otestovaná ve 12:00');
+  assert.equal(ST.kuldaSeq([T(row('long', '03:00', '03:05', '15:40', 1, 1))], r => T(r), ex('eu'), ft).length, 0, 'Asie jen ve variantě asia');
+  assert.equal(ST.kuldaSeq([T(row('long', '03:00', '03:05', '15:40', 1, 1))], r => T(r), ex('asia'), ST.firstTestOf([row('long', '03:00', '03:05', '15:40', 1, 1)])).length, 1);
 });

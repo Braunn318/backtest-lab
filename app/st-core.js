@@ -79,7 +79,12 @@
     { key: 'tr', label: 'Cíl (násobek R)', type: 'num', def: 2, min: 0.1, max: 50, range: { from: 1, to: 3, step: 0.5 } },
     { key: 'day', label: 'Obchody za den', type: 'choice', def: 'all', options: [['all', 'každý signál zvlášť'], ['kulda', 'sled KULDA: střídat směr, konec po SL']],
       hint: 'Sled: první obchod dne s cílem 1, po zásahu cíle další jen v opačném směru s cílem 2, po prvním SL (nebo zavření v čase) den končí. Signál během otevřeného obchodu se přeskočí.' },
-    { key: 'm2From', label: 'M2 potvrzená od (Berlín)', type: 'time', def: '15:30', hint: 'Svíčka M2 může vzniknout dřív, potvrzení musí přijít až od tohoto času.' },
+    { key: 'm2From', label: 'US seance od (Berlín)', type: 'time', def: '15:30', hint: 'Vstupy jen od tohoto času. M2 z US seance: potvrzení až od tohoto času, svíčka M2 může vzniknout dřív.' },
+    // Adam 22. 12.: „přidal variantu brát i netestované M2 z EU a případně i z Asie“.
+    { key: 'm2Src', label: 'Které M2 brát', type: 'choice', def: 'us', options: [['us', 'jen potvrzené v US seanci'], ['eu', 'i netestované z EU seance'], ['asia', 'i netestované z EU a Asie']],
+      hint: 'Netestovaná = cena ji od potvrzení do začátku US seance neotestovala. Vstup je vždy až v US seanci. M2 tester hledá jen v načtených hodinách (skupina Data): pro EU načti od 08:00, pro Asii od 00:30 (od 00:00 nejsou před oknem 30min svíčky a dny vypadnou).' },
+    { key: 'euFrom', label: 'EU seance od (Berlín)', type: 'time', def: '08:00' },
+    { key: 'asiaFrom', label: 'Asie od (Berlín)', type: 'time', def: '00:00' },
     { key: 'tr1', label: 'Cíl 1. obchodu dne (R)', type: 'num', def: 1, min: 0.1, max: 50, range: { from: 1, to: 2, step: 0.5 } },
     { key: 'tr2', label: 'Cíl dalších obchodů (R)', type: 'num', def: 2, min: 0.1, max: 50, range: { from: 1, to: 3, step: 0.5 } },
     { key: 'dayMax', label: 'Nejvýš obchodů za den', type: 'num', def: 3, min: 1, max: 20, int: true, range: { from: 1, to: 4, step: 1 } }
@@ -101,9 +106,10 @@
 
   // Hladiny zapnuté v grafu (cfg.show); na výpočet nemají vliv.
   const SHOW_DEF = [...KINDS.filter(k => k.startsWith('lta:')), 'HVN', 'LVN', 'VWAP'];
-  const SEQ_KEYS = ['m2From', 'tr1', 'tr2', 'dayMax'];
+  const SEQ_KEYS = ['m2From', 'm2Src', 'euFrom', 'asiaFrom', 'tr1', 'tr2', 'dayMax'];
   const exitActive = (cfg, key) => (key === 'slLevels' ? cfg.stop === 'level' : key === 'slFix' ? cfg.stop === 'fix' : key === 'slOff' ? cfg.stop !== 'fix'
-    : key === 'tr' ? cfg.target === 'r' && cfg.ex.day !== 'kulda' : SEQ_KEYS.includes(key) ? cfg.ex.day === 'kulda' : true);
+    : key === 'tr' ? cfg.target === 'r' && cfg.ex.day !== 'kulda' : key === 'euFrom' ? cfg.ex.day === 'kulda' && cfg.ex.m2Src !== 'us'
+    : key === 'asiaFrom' ? cfg.ex.day === 'kulda' && cfg.ex.m2Src === 'asia' : SEQ_KEYS.includes(key) ? cfg.ex.day === 'kulda' : true);
   // Podle čeho jde výsledek rozpadnout (rows v breakdown).
   const RISK_BANDS = [[0, 2], [2, 3], [3, 4], [4, 6], [6, 1000]];
 
@@ -548,11 +554,22 @@
 
   // Sled dne KULDA nad obchody po filtrech (cíl tr1) – tr2 = obchod téhož řádku s cílem tr2. Svíčky dne jsou indexy v ohlc dne
   // (row.x.fill = vstup, t.at = svíčka výstupu). Signál během otevřeného obchodu i ve stejném směru jako minulý obchod se přeskočí.
-  function kuldaSeq(list, tr2, ex) {
-    const from = minutesOf(ex.m2From), byDay = new Map(), out = [];
+  // firstTest: den|směr|M2 → čas prvního testu M2 (ze všech řádků, ne jen po filtrech); M2 z EU / Asie se bere, jen když první test přišel až v US.
+  // Smí signál do sledu KULDA? Vstup od začátku US; M2 potvrzená v US, nebo (eu / asia) dřív a s 1. testem až v US.
+  function kuldaOk(row, ex, firstTest) {
+    const from = minutesOf(ex.m2From), src = ex.m2Src || 'us', early = src === 'asia' ? minutesOf(ex.asiaFrom) : src === 'eu' ? minutesOf(ex.euFrom) : from;
+    const c = row.t && row.t.confirm;
+    if (!c || !row.x || !row.en || berlinMinute(row.en.t) < from) return false;
+    const cm = berlinMinute(c);
+    if (cm >= from) return true;
+    if (cm < early || !firstTest) return false;
+    const ft = firstTest.get(m2Key(row));
+    return ft !== undefined && berlinMinute(ft) >= from;
+  }
+  function kuldaSeq(list, tr2, ex, firstTest) {
+    const byDay = new Map(), out = [];
     for (const t of list) {
-      const c = t.row.t && t.row.t.confirm;
-      if (!c || berlinMinute(c) < from || !t.row.x) continue;
+      if (!kuldaOk(t.row, ex, firstTest)) continue;
       if (!byDay.has(t.row.day)) byDay.set(t.row.day, []);
       byDay.get(t.row.day).push(t);
     }
@@ -632,12 +649,24 @@
     return list;
   }
 
+  const m2Key = r => r.day + '|' + r.side + '|' + r.t.m2;
+  const FIRST = new WeakMap();
+  function firstTestOf(rows) {
+    if (FIRST.has(rows)) return FIRST.get(rows);
+    const m = new Map();
+    // Jen řádek 1. testu: když chybí (test byl před načtenými hodinami), M2 se jako netestovaná nebere.
+    for (const r of rows) if (r.t && r.testNo === 1) m.set(m2Key(r), r.t.test);
+    FIRST.set(rows, m);
+    return m;
+  }
+
   function evaluate(rows, ema, cfg, opts, finalOnly) {
     const seq = cfg.ex.day === 'kulda';
     const cfg1 = seq ? { ...cfg, target: 'r', ex: { ...cfg.ex, tr: cfg.ex.tr1 } } : cfg;
     const tradeOf = (opts.trades || tradeStore(opts.simulate))(cfg1);
     const tr2Of = seq ? (opts.trades2 || tradeStore(opts.simulate))({ ...cfg1, ex: { ...cfg1.ex, tr: cfg.ex.tr2 } }) : null;
-    const daySeq = list => riskSeq(seq ? kuldaSeq(list, tr2Of, cfg.ex) : list, cfg.risk);
+    const firstTest = seq && cfg.ex.m2Src && cfg.ex.m2Src !== 'us' ? firstTestOf(rows) : null;
+    const daySeq = list => riskSeq(seq ? kuldaSeq(list, tr2Of, cfg.ex, firstTest) : list, cfg.risk);
     const signals = signalsOf(rows, cfg.sp, opts.sigCache);
     const tradesOf = list => list.map(tradeOf).filter(Boolean);
     const statsOf = list => {
@@ -645,14 +674,16 @@
       return { all: E.statsOf(list, opts.dayCount), is: E.statsOf(a, opts.split), oos: E.statsOf(b, opts.dayCount - opts.split) };
     };
     // base zůstává se všemi M2 (filtr může vybrat jen jednu z nich), sloučení až po filtrech.
-    const apply = (list, filters) => daySeq(oneTrade(list.filter(t => passesAll(filters, t.row, ema, opts.tick, t))));
+    // KULDA: zdroj M2 a netestovanost před sloučením M2 se stejnou signální svíčkou (jinak by novější testovaná M2 vytlačila platnou starší).
+    const srcOk = seq ? t => kuldaOk(t.row, cfg.ex, firstTest) : () => true;
+    const apply = (list, filters) => daySeq(oneTrade(list.filter(t => srcOk(t) && passesAll(filters, t.row, ema, opts.tick, t))));
     if (finalOnly) {
       const onTrade = x => x.type === 'risk' || x.type === 'behind', risk = cfg.filters.filter(onTrade), other = cfg.filters.filter(x => !onTrade(x));
       return { stats: statsOf(apply(tradesOf(signals.filter(row => passesAll(other, row, ema, opts.tick))), risk)) };
     }
     const base = tradesOf(signals);
     const final = apply(base, cfg.filters);
-    return { base, final, tick: opts.tick, skipped: signals.length - base.length, stats: statsOf(final), baseStats: statsOf(daySeq(oneTrade(base))), statsOf, apply };
+    return { base, final, tick: opts.tick, skipped: signals.length - base.length, stats: statsOf(final), baseStats: statsOf(daySeq(oneTrade(base.filter(srcOk)))), statsOf, apply };
   }
 
   // tried > 1 = kombinace je vybraná podle výběru, jeho čísla jsou tedy nadsazená:
@@ -773,7 +804,11 @@
     if (dcfg.by === 'entry' || dcfg.by === 'stop') {
       const final = new Set(ev.final.map(t => t.row.idx + '|' + t.row.sig.t));
       const now = presetOf(dcfg.sp, dcfg.ex);
-      const variants = dcfg.by === 'entry' ? PRESETS.filter(x => !x.ex).map(x => ({ label: x.label, cfg: { ...dcfg, sp: { ...dcfg.sp, ...x.sp } }, use: { sp: x.sp }, current: !!now && (now.key === x.key || (now.key === 'K' && x.key === 'P')) }))
+      const variants = dcfg.by === 'entry' ? PRESETS.filter(x => !x.ex).map(x => {
+        // U KULDA je řádek P limit na hranu s testy podle K (testMax 10), ať se rovná výsledku a „Použít“ K nepřepne.
+        const kp = !!now && now.key === 'K' && x.key === 'P', sp = kp ? { ...x.sp, testMax: dcfg.sp.testMax } : x.sp;
+        return { label: x.label, cfg: { ...dcfg, sp: { ...dcfg.sp, ...sp } }, use: { sp }, current: !!now && (now.key === x.key || kp) };
+      })
         : STOPS.map(([k, l]) => ({ label: l, cfg: { ...dcfg, stop: k }, use: { stop: k }, current: dcfg.stop === k }));
       bd = { by: dcfg.by, rows: variants.map(x => {
         const e = evaluate(rows, ema, x.cfg, opts);
@@ -796,5 +831,5 @@
     };
   }
 
-  return { RISK, riskOn, riskSeq, PRESETS, presetOf, spActive, condOk, pickCand, signalRow, signalsOf, underOf, SIG_KEYS, DEFAULT_FILTERS, packLv, anyLevel, periodsOf, weekdays, KINDS, KIND_LABEL, STOPS, TARGETS, EXIT, BY, exitActive, simulator, LEVELS, LEVEL_MAX, HOURS, levelOf, isLevel, levelFits, hasLevel, dataParams, passesAll, STRATEGIES, FILTERS, SCOPES, CTX_DIMS, MP_DIMS, MAX_COMBOS, MIN_TRADES, strategyOf, filterOf, bucketsOf, clean, combos, fieldActive, valuesOf, isRange, signalOk, emaSeries, closedAt, emaStore, MAX_EMA, passes, evaluate, verdictOf, filterText, run, runSteps, addRowFilter };
+  return { RISK, riskOn, riskSeq, kuldaSeq, firstTestOf, PRESETS, presetOf, spActive, condOk, pickCand, signalRow, signalsOf, underOf, SIG_KEYS, DEFAULT_FILTERS, packLv, anyLevel, periodsOf, weekdays, KINDS, KIND_LABEL, STOPS, TARGETS, EXIT, BY, exitActive, simulator, LEVELS, LEVEL_MAX, HOURS, levelOf, isLevel, levelFits, hasLevel, dataParams, passesAll, STRATEGIES, FILTERS, SCOPES, CTX_DIMS, MP_DIMS, MAX_COMBOS, MIN_TRADES, strategyOf, filterOf, bucketsOf, clean, combos, fieldActive, valuesOf, isRange, signalOk, emaSeries, closedAt, emaStore, MAX_EMA, passes, evaluate, verdictOf, filterText, run, runSteps, addRowFilter };
 }));
